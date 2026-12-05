@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Copy, Pencil, Plus, Repeat, Tag, Trash2, Wand2 } from "lucide-react";
 import { useStore } from "../store";
 import { Badge, Button, Card, Check2, ConfirmButton, DistrictMultiSelect, Empty, Field, HelpBox, Input, Modal, PageHeader, Progress, SearchBox, Select, Stat, Toggle, Th, Td } from "../components/ui";
@@ -7,6 +7,35 @@ import { cn } from "../utils/cn";
 import type { Promo } from "../types";
 
 const PAY_METHODS = ["COD", "bKash", "Nagad", "Online Gateway", "Binance Pay"];
+const REPEAT_DRAFT_KEY = "ranonex_repeat_draft";
+
+type RepeatDraft = {
+  repeatEnabled: boolean;
+  repeatType: string;
+  repeatValue: number;
+  repeatCap: number;
+  repeatDays: number;
+  repeatMin: number;
+  repeatFreeShip: boolean;
+};
+
+const pickRepeat = (s: {
+  repeatEnabled: boolean;
+  repeatType: string;
+  repeatValue: number;
+  repeatCap: number;
+  repeatDays: number;
+  repeatMin: number;
+  repeatFreeShip: boolean;
+}): RepeatDraft => ({
+  repeatEnabled: !!s.repeatEnabled,
+  repeatType: s.repeatType || "Flat",
+  repeatValue: Number(s.repeatValue) || 0,
+  repeatCap: Number(s.repeatCap) || 0,
+  repeatDays: Number(s.repeatDays) || 30,
+  repeatMin: Number(s.repeatMin) || 0,
+  repeatFreeShip: !!s.repeatFreeShip,
+});
 
 const blank = (): Promo => ({
   id: "", code: "", visibility: "Public", discountType: "Flat", value: 100, minSpend: 0,
@@ -21,6 +50,68 @@ export function Promos() {
   const [edit, setEdit] = useState<Promo | null>(null);
   const [rep, setRep] = useState(false);
   const [prodSearch, setProdSearch] = useState("");
+  const [repSaving, setRepSaving] = useState(false);
+  const [repErr, setRepErr] = useState<string | null>(null);
+  const [repDraft, setRepDraft] = useState<RepeatDraft>(() => {
+    const base = pickRepeat(settings);
+    try {
+      const raw = localStorage.getItem(REPEAT_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return { ...base, ...parsed };
+      }
+    } catch {}
+    return base;
+  });
+
+  useEffect(() => {
+    let hasLocal = false;
+    try { hasLocal = localStorage.getItem(REPEAT_DRAFT_KEY) !== null; } catch {}
+    if (!hasLocal) setRepDraft(pickRepeat(settings));
+  }, [settings.repeatEnabled, settings.repeatType, settings.repeatValue, settings.repeatCap, settings.repeatDays, settings.repeatMin, settings.repeatFreeShip]);
+
+  const repDirty = JSON.stringify(repDraft) !== JSON.stringify(pickRepeat(settings));
+
+  const patchRep = (p: Partial<RepeatDraft>) => {
+    setRepErr(null);
+    setRepDraft((prev) => {
+      const next = { ...prev, ...p };
+      try { localStorage.setItem(REPEAT_DRAFT_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const discardRep = () => {
+    try { localStorage.removeItem(REPEAT_DRAFT_KEY); } catch {}
+    setRepDraft(pickRepeat(settings));
+    setRepErr(null);
+    toast("Unsaved repeat-reward changes discarded");
+  };
+
+  const saveRep = async () => {
+    if (!canEdit) return toast("Missing edit permission", "err");
+    setRepSaving(true);
+    setRepErr(null);
+    try {
+      const res = await setSettings(repDraft);
+      if (res && res.ok) {
+        try { localStorage.removeItem(REPEAT_DRAFT_KEY); } catch {}
+        log("Repeat coupon config", "Promos");
+        toast("Reward settings saved ✔");
+        setRep(false);
+      } else {
+        const msg = res?.error || "Failed to save reward settings to database";
+        setRepErr(msg);
+        toast("Save failed: " + msg, "err");
+      }
+    } catch (e: any) {
+      const msg = e?.message || "Network error while saving reward settings";
+      setRepErr(msg);
+      toast("Save failed: " + msg, "err");
+    } finally {
+      setRepSaving(false);
+    }
+  };
 
   const canCreate = hasPerm("promos", "create");
   const canEdit = hasPerm("promos", "edit");
@@ -86,13 +177,18 @@ export function Promos() {
         <Stat label="Revenue with coupons" value={money(tot.rev)} sub={`${((tot.disc / (tot.rev + tot.disc || 1)) * 100).toFixed(1)}% cost ratio`} icon={<Tag size={20} />} tone="violet" />
       </div>
 
-      <Card className={cn("mb-5 flex flex-wrap items-center gap-4 p-5", settings.repeatEnabled ? "border-emerald-200 bg-emerald-50/50" : "")}>
+      <Card className={cn("mb-5 flex flex-wrap items-center gap-4 p-5", repDraft.repeatEnabled ? "border-emerald-200 bg-emerald-50/50" : "")}>
         <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-700"><Repeat /></div>
         <div className="min-w-0 flex-1">
-          <div className="font-semibold text-slate-900">Repeat-customer reward {settings.repeatEnabled ? <Badge tone="green">On</Badge> : <Badge>Off</Badge>}</div>
-          <p className="text-sm text-slate-600">When an order is <b>Delivered</b>, the customer’s phone number becomes their personal coupon: {settings.repeatType === "Flat" ? money(settings.repeatValue) : settings.repeatValue + "%"} off for {settings.repeatDays} days{settings.repeatMin ? `, min ${money(settings.repeatMin)}` : ""}{settings.repeatFreeShip ? " + free delivery" : ""}.</p>
+          <div className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
+            <span>Repeat-customer reward</span>
+            {repDraft.repeatEnabled ? <Badge tone="green">On</Badge> : <Badge>Off</Badge>}
+            {repDirty && <Badge tone="amber">Unsaved</Badge>}
+          </div>
+          <p className="text-sm text-slate-600">When an order is <b>Delivered</b>, the customer’s phone number becomes their personal coupon: {repDraft.repeatType === "Flat" ? money(repDraft.repeatValue) : repDraft.repeatValue + "%"} off for {repDraft.repeatDays} days{repDraft.repeatMin ? `, min ${money(repDraft.repeatMin)}` : ""}{repDraft.repeatFreeShip ? " + free delivery" : ""}.</p>
         </div>
-        <Toggle disabled={!canEdit} checked={settings.repeatEnabled} onChange={(v) => setSettings({ repeatEnabled: v })} />
+        <Toggle disabled={!canEdit || repSaving} checked={repDraft.repeatEnabled} onChange={(v) => patchRep({ repeatEnabled: v })} />
+        {canEdit && repDirty && <Button size="sm" variant="primary" disabled={repSaving} onClick={saveRep}>{repSaving ? "Saving…" : "Save"}</Button>}
         {canEdit && <Button onClick={() => setRep(true)} icon={<Pencil size={14} />}>Configure</Button>}
       </Card>
 
@@ -162,7 +258,7 @@ export function Promos() {
               <Field label="Works for"><Select value={edit.brandId} onChange={(e) => setEdit({ ...edit, brandId: e.target.value })}><option value="all">All brands</option>{brands.items.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>
               <Field label="Internal note"><Input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} placeholder="Eid campaign" /></Field>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="space-y-2.5">
               <Toggle checked={edit.freeDelivery} onChange={(v) => setEdit({ ...edit, freeDelivery: v, delReward: v ? "free" : "none" })} label="Free delivery" hint="Customer pays no delivery charge." />
               <Toggle checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label="Active" />
             </div>
@@ -245,17 +341,33 @@ export function Promos() {
         )}
       </Modal>
 
-      <Modal open={rep} onClose={() => setRep(false)} title="Repeat-customer reward" sub="Reward people who received their order — automatically." footer={<Button variant="primary" onClick={() => { setRep(false); toast("Reward settings saved"); log("Repeat coupon config", "Promos"); }}>Done</Button>}>
+      <Modal
+        open={rep}
+        onClose={() => setRep(false)}
+        title="Repeat-customer reward"
+        sub="Reward people who received their order — automatically."
+        footer={
+          <>
+            {repDirty && <Button onClick={discardRep} disabled={repSaving}>Discard</Button>}
+            <Button onClick={() => setRep(false)} disabled={repSaving}>Close</Button>
+            <Button variant="primary" onClick={saveRep} disabled={repSaving || !canEdit || !repDirty}>
+              {repSaving ? "Saving…" : "Save changes"}
+            </Button>
+          </>
+        }
+      >
         <div className="space-y-4">
-          <Toggle checked={settings.repeatEnabled} onChange={(v) => setSettings({ repeatEnabled: v })} label="Enabled" />
+          {repErr && <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">{repErr}</div>}
+          {repDirty && <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-800">Changes are saved locally. Click <b>Save changes</b> to update the database.</div>}
+          <Toggle disabled={repSaving} checked={repDraft.repeatEnabled} onChange={(v) => patchRep({ repeatEnabled: v })} label="Enabled" />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Discount type"><Select value={settings.repeatType} onChange={(e) => setSettings({ repeatType: e.target.value })}><option value="Flat">Flat (৳)</option><option value="Percent">Percentage (%)</option></Select></Field>
-            <Field label="Value"><Input type="number" value={settings.repeatValue} onChange={(e) => setSettings({ repeatValue: Number(e.target.value) })} /></Field>
-            <Field label="Max discount (৳)" hint="0 = unlimited"><Input type="number" value={settings.repeatCap} onChange={(e) => setSettings({ repeatCap: Number(e.target.value) })} /></Field>
-            <Field label="Valid for (days after delivery)"><Input type="number" value={settings.repeatDays} onChange={(e) => setSettings({ repeatDays: Number(e.target.value) })} /></Field>
-            <Field label="Minimum cart (৳)"><Input type="number" value={settings.repeatMin} onChange={(e) => setSettings({ repeatMin: Number(e.target.value) })} /></Field>
+            <Field label="Discount type"><Select value={repDraft.repeatType} onChange={(e) => patchRep({ repeatType: e.target.value })}><option value="Flat">Flat (৳)</option><option value="Percent">Percentage (%)</option></Select></Field>
+            <Field label="Value"><Input type="number" value={repDraft.repeatValue === 0 ? "" : repDraft.repeatValue} placeholder="0" onChange={(e) => patchRep({ repeatValue: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Max discount (৳)" hint="0 = unlimited"><Input type="number" value={repDraft.repeatCap === 0 ? "" : repDraft.repeatCap} placeholder="0" onChange={(e) => patchRep({ repeatCap: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Valid for (days after delivery)"><Input type="number" value={repDraft.repeatDays === 0 ? "" : repDraft.repeatDays} placeholder="30" onChange={(e) => patchRep({ repeatDays: Number(e.target.value) || 0 })} /></Field>
+            <Field label="Minimum cart (৳)"><Input type="number" value={repDraft.repeatMin === 0 ? "" : repDraft.repeatMin} placeholder="0" onChange={(e) => patchRep({ repeatMin: Number(e.target.value) || 0 })} /></Field>
           </div>
-          <Toggle checked={settings.repeatFreeShip} onChange={(v) => setSettings({ repeatFreeShip: v })} label="Also give free delivery" />
+          <Toggle disabled={repSaving} checked={repDraft.repeatFreeShip} onChange={(v) => patchRep({ repeatFreeShip: v })} label="Also give free delivery" />
         </div>
       </Modal>
     </div>
