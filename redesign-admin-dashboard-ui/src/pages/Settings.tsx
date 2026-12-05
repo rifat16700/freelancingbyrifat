@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, CheckCircle2, CreditCard, Eye, EyeOff, Globe, MapPin, MessageCircle, Plug, Plus, Save, Search, Settings as Cog, Store, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, CreditCard, Eye, EyeOff, Globe, MapPin, MessageCircle, Plug, Plus, Save, Search, Settings as Cog, Store, Trash2, Undo2, X } from "lucide-react";
 import { useStore } from "../store";
 import { Badge, Button, Card, CardHead, Field, Input, MediaPicker, PageHeader, Select, Textarea, Toggle } from "../components/ui";
 import { proxyFetch } from "../lib/api";
@@ -59,17 +59,35 @@ export function Settings() {
   const [draft, setDraft] = useState(settings);
   const [newChatId, setNewChatId] = useState("");
   const [testing, setTesting] = useState<string>("");
+  const [saving, setSaving] = useState(false);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
 
   useEffect(() => { setDraft(settings); }, [settings]);
 
   const canEdit = hasPerm("settings", "edit");
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
   const d = (p: Partial<typeof settings>) => setDraft((x) => ({ ...x, ...p }));
-  const save = () => {
+  const save = async () => {
     if (!canEdit) return toast("Missing settings edit permission", "err");
-    setSettings(draft);
-    log("Settings saved", TABS.find((x) => x.id === tab)!.label);
-    toast("Settings saved ✔");
+    setSaving(true);
+    setSaveErr(null);
+    try {
+      const res = await setSettings(draft);
+      if (res && res.ok) {
+        log("Settings saved", TABS.find((x) => x.id === tab)!.label);
+        toast("Settings saved ✔");
+      } else {
+        const msg = res?.error || "Failed to save settings to database";
+        setSaveErr(msg);
+        toast("Save failed: " + msg, "err");
+      }
+    } catch (e: any) {
+      const msg = e?.message || "Network error while saving settings";
+      setSaveErr(msg);
+      toast("Save failed: " + msg, "err");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const sitemap = () => {
@@ -192,6 +210,19 @@ export function Settings() {
   return (
     <div className="pb-24">
       <PageHeader icon={<Cog size={22} />} title={t("Settings", "সেটিংস")} desc="Complete store configuration — branding, messaging apps, gateways, crypto wallets, Telegram bots & AI." />
+      {saveErr && (
+        <div className="mb-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0 text-rose-600" />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">Settings could not be saved to the server</div>
+            <div className="mt-0.5 break-words font-mono text-xs text-rose-700">{saveErr}</div>
+            <div className="mt-1 text-xs text-rose-600">Check Developer → API Debug Log for full request details.</div>
+          </div>
+          <button type="button" onClick={() => setSaveErr(null)} className="text-rose-400 hover:text-rose-700">
+            <X size={16} />
+          </button>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[230px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
           {TABS.map((x) => (
@@ -558,8 +589,8 @@ export function Settings() {
         <div className="fixed inset-x-0 bottom-4 z-30 flex justify-center px-4 lg:pl-[264px]">
           <div className="flex items-center gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-2xl animate-[pop_.2s_ease]">
             <Badge tone="amber">Unsaved changes</Badge>
-            <Button size="sm" className="border-0 bg-white/10 text-white hover:bg-white/20" icon={<Undo2 size={14} />} onClick={() => setDraft(settings)}>Discard</Button>
-            <Button size="sm" variant="primary" icon={<Save size={14} />} onClick={save}>Save changes</Button>
+            <Button size="sm" className="border-0 bg-white/10 text-white hover:bg-white/20" icon={<Undo2 size={14} />} onClick={() => setDraft(settings)} disabled={saving}>Discard</Button>
+            <Button size="sm" variant="primary" icon={<Save size={14} />} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
           </div>
         </div>
       )}

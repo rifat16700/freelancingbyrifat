@@ -1,11 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   Addon, AuthUser, Banner, Brand, BrandColors, Category, CryptoCoin, Customer,
   LogEntry, MessagingApp, Order, OrderItem, PayStatus, Perm, Product, Promo, Review,
   Section, Session, Settings, Staff, Status, Variant, Zone,
 } from "./types";
 import { isValid } from "./lib/format";
-import { d1AdminBatch, d1AdminQuery, d1BatchQuery, getAdminToken, proxyFetch } from "./lib/api";
+import { d1AdminBatch, d1AdminQuery, d1BatchQuery, getAdminToken, proxyFetch, recordApiDebug } from "./lib/api";
 import { MODULES } from "./data/demo";
 
 export interface Coll<T> {
@@ -254,6 +254,8 @@ function useStoreValue() {
   const [logsList, setLogsList] = useState<LogEntry[]>([]);
   const [sessionsList, setSessionsList] = useState<Session[]>([]);
   const [settings, setSettingsState] = useState<Settings>(INITIAL_SETTINGS);
+  const settingsRef = useRef<Settings>(INITIAL_SETTINGS);
+  settingsRef.current = settings;
   const [customCss, setCustomCssState] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -335,7 +337,16 @@ function useStoreValue() {
         try {
           const [res] = await d1BatchQuery([{ sql }]);
           return res || [];
-        } catch {
+        } catch (e: any) {
+          recordApiDebug({
+            method: "POST",
+            path: "/d1-query",
+            url: "D1 loadAll",
+            status: 0,
+            ok: false,
+            ms: 0,
+            error: `${sql.slice(0, 60)}: ${e?.message || "failed"}`,
+          });
           return [];
         }
       };
@@ -1092,7 +1103,38 @@ function useStoreValue() {
           if (patch.payStatus !== undefined) upData.payment_status = cur.payStatus;
           if (patch.trxId !== undefined) upData.payment_trx_id = cur.trxId;
           if (Object.keys(upData).length > 0) {
-            proxyFetch("/update-order", { id, upData }).catch((e) => toast(e.message, "err"));
+            proxyFetch<{ success?: boolean; generated_coupon?: any }>("/update-order", { id, upData })
+              .then((res) => {
+                const gc = res?.generated_coupon;
+                if (gc?.code) {
+                  toast(`🎉 Repeat reward coupon ready: ${gc.code}`, "ok");
+                  setPromosList((pPrev) => {
+                    if (pPrev.some((x) => x.id === gc.id || x.code === gc.code)) return pPrev;
+                    const createdPromo: Promo = {
+                      id: String(gc.id),
+                      code: String(gc.code),
+                      visibility: "Private",
+                      discountType: gc.discountType === "Percent" ? "Percent" : "Flat",
+                      value: Number(gc.value ?? 0),
+                      cap: gc.cap ? Number(gc.cap) : undefined,
+                      usageLimit: Number(gc.usageLimit ?? 1),
+                      expiry: gc.expiry ? String(gc.expiry) : undefined,
+                      minSpend: Number(gc.minSpend ?? 0),
+                      freeDelivery: Boolean(gc.freeDelivery),
+                      delReward: String(gc.delReward || "none"),
+                      applicableProducts: [],
+                      applicableCategories: [],
+                      applicableDistricts: [],
+                      applicablePayments: [],
+                      brandId: String(gc.brandId || "all"),
+                      active: true,
+                      note: gc.customer_phone ? `Repeat reward for ${gc.customer_name || ""} (${gc.customer_phone})` : "Auto-generated repeat reward",
+                    };
+                    return [createdPromo, ...pPrev];
+                  });
+                }
+              })
+              .catch((e) => toast(e.message, "err"));
           }
           if (
             patch.courierName !== undefined ||
@@ -1427,174 +1469,133 @@ function useStoreValue() {
   }), [sessionsList, toast]);
 
   // ── Persist Settings, Repeat Promo Config, Theme & Tracking ──────────────
-  const setSettings = useCallback((patch: Partial<Settings>) => {
-    setSettingsState((prev) => {
-      const next = { ...prev, ...patch };
-      if (patch.brandColors) {
-        applyBrandColorsToDom(next.brandColors);
-      }
+  const setSettings = useCallback(async (patch: Partial<Settings>): Promise<{ ok: boolean; error?: string }> => {
+    const next = { ...settingsRef.current, ...patch };
+    if (patch.brandColors) {
+      applyBrandColorsToDom(next.brandColors);
+    }
 
-      const mainChatsArr = next.tgMainChats?.length
-        ? next.tgMainChats
-        : (next.tgMainChat || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const mainChatsArr = next.tgMainChats?.length
+      ? next.tgMainChats
+      : (next.tgMainChat || "").split(",").map((x) => x.trim()).filter(Boolean);
 
-      // Save main settings table to BOTH Cloudflare (/api/update-settings) and proxy
-      const settingsPayload = {
-        store_name: next.storeName,
-        logo_url: next.logo,
-        favicon_url: next.favicon,
-        footer_text: next.footer,
-        whatsapp_number: next.whatsapp,
-        facebook_url: next.facebook,
-        instagram_url: next.instagram,
-        youtube_url: next.youtube,
-        bkash_number: next.bkashNumber,
-        nagad_number: next.nagadNumber,
-        binance_manual_uid: next.binanceManualUid,
-        gateway_api_key: next.gatewayKey,
-        gateway_api_key_v2: next.gatewayKeyV2,
-        gateway_version: next.gatewayVersion,
-        allow_cod: next.cod ? 1 : 0,
-        enable_fun_checkbox: next.funPromise ? 1 : 0,
-        allow_whatsapp_order: next.allowWhatsappOrder ? 1 : 0,
-        allow_msg_order: next.msgOrder ? 1 : 0,
-        advance_amount: next.advanceAmount,
-        advance_method: next.advanceMode,
-        telegram_main_bot: next.tgMainToken,
-        telegram_main_chats: JSON.stringify(mainChatsArr),
-        telegram_draft_bot: next.tgDraftToken,
-        telegram_draft_chat: next.tgDraftChat,
-        messaging_apps: JSON.stringify(next.messagingApps || []),
-        allow_pickup: next.pickup ? 1 : 0,
-        store_address: next.pickupAddress,
-        store_map_link: next.pickupMap,
-        pickup_bot_token: next.tgPickupToken,
-        pickup_chat_id: next.tgPickupChat,
-        binance_pay_uid: next.binanceUid,
-        binance_proxy_url: next.binanceProxyUrl,
-        binance_api_key: next.binanceApiKey,
-        binance_api_secret: next.binanceApiSecret,
-        web3_wallet_address: next.web3WalletAddress,
-        usd_to_bdt_rate: next.usdRate,
-        verify_mode: next.gateway,
-        supabase_edge_url: next.supabaseEdgeUrl,
-        hf_api_url: next.hfApiUrl,
-        crypto_coins: JSON.stringify(next.cryptoCoins || []),
-        review_imgbb_key: next.reviewImgbbKey || next.imgbbApiKey,
-        seo_title: next.seoTitle,
-        seo_description: next.seoDesc,
-        seo_keywords: next.seoKeywords,
-        seo_og_image: next.seoOgImage,
-        google_site_verification: next.gsc,
-        site_url: next.canonical,
-        ai_config: JSON.stringify({
-          adminKey: next.aiAdminKey,
-          userKey: next.aiUserKey,
-          adminModel: next.aiModel,
-          audioModel: next.aiAudioModel,
-          chatEnabled: next.aiChat,
-          voiceEnabled: next.aiVoice,
-          compareEnabled: next.aiCompare,
-          imageProvider: next.imageProvider,
-          imgbbApiKey: next.imgbbApiKey,
-          lowStockLimit: next.lowStockLimit,
-          notifyNew: next.notifyNew,
-          notifyCancel: next.notifyCancel,
-          notifyReview: next.notifyReview,
-          notifyLowStock: next.notifyLowStock,
-          web3WalletAddress: (next.web3WalletAddress || "").trim(),
-        }),
-      };
+    // Save main settings table to BOTH Cloudflare (/api/update-settings) and proxy
+    const settingsPayload = {
+      store_name: next.storeName,
+      logo_url: next.logo,
+      favicon_url: next.favicon,
+      footer_text: next.footer,
+      whatsapp_number: next.whatsapp,
+      facebook_url: next.facebook,
+      instagram_url: next.instagram,
+      youtube_url: next.youtube,
+      bkash_number: next.bkashNumber,
+      nagad_number: next.nagadNumber,
+      binance_manual_uid: next.binanceManualUid,
+      gateway_api_key: next.gatewayKey,
+      gateway_api_key_v2: next.gatewayKeyV2,
+      gateway_version: next.gatewayVersion,
+      allow_cod: next.cod ? 1 : 0,
+      enable_fun_checkbox: next.funPromise ? 1 : 0,
+      allow_whatsapp_order: next.allowWhatsappOrder ? 1 : 0,
+      allow_msg_order: next.msgOrder ? 1 : 0,
+      advance_amount: next.advanceAmount,
+      advance_method: next.advanceMode,
+      telegram_main_bot: next.tgMainToken,
+      telegram_main_chats: JSON.stringify(mainChatsArr),
+      telegram_draft_bot: next.tgDraftToken,
+      telegram_draft_chat: next.tgDraftChat,
+      messaging_apps: JSON.stringify(next.messagingApps || []),
+      allow_pickup: next.pickup ? 1 : 0,
+      store_address: next.pickupAddress,
+      store_map_link: next.pickupMap,
+      pickup_bot_token: next.tgPickupToken,
+      pickup_chat_id: next.tgPickupChat,
+      binance_pay_uid: next.binanceUid,
+      binance_proxy_url: next.binanceProxyUrl,
+      binance_api_key: next.binanceApiKey,
+      binance_api_secret: next.binanceApiSecret,
+      web3_wallet_address: next.web3WalletAddress,
+      usd_to_bdt_rate: next.usdRate,
+      verify_mode: next.gateway,
+      supabase_edge_url: next.supabaseEdgeUrl,
+      hf_api_url: next.hfApiUrl,
+      crypto_coins: JSON.stringify(next.cryptoCoins || []),
+      review_imgbb_key: next.reviewImgbbKey || next.imgbbApiKey,
+      seo_title: next.seoTitle,
+      seo_description: next.seoDesc,
+      seo_keywords: next.seoKeywords,
+      seo_og_image: next.seoOgImage,
+      google_site_verification: next.gsc,
+      site_url: next.canonical,
+      ai_config: JSON.stringify({
+        adminKey: next.aiAdminKey,
+        userKey: next.aiUserKey,
+        adminModel: next.aiModel,
+        audioModel: next.aiAudioModel,
+        chatEnabled: next.aiChat,
+        voiceEnabled: next.aiVoice,
+        compareEnabled: next.aiCompare,
+        imageProvider: next.imageProvider,
+        imgbbApiKey: next.imgbbApiKey,
+        lowStockLimit: next.lowStockLimit,
+        notifyNew: next.notifyNew,
+        notifyCancel: next.notifyCancel,
+        notifyReview: next.notifyReview,
+        notifyLowStock: next.notifyLowStock,
+        web3WalletAddress: (next.web3WalletAddress || "").trim(),
+      }),
+    };
 
-      // 1. Save directly to Cloudflare Pages Function (/api/update-settings -> D1 + auto-migration)
-      const admTok = typeof localStorage !== "undefined" ? localStorage.getItem("admin_token") || "" : "";
-      fetch("/api/update-settings", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(admTok ? { Authorization: "Bearer " + admTok } : {}),
-        },
-        body: JSON.stringify(settingsPayload),
-      }).catch(() => {});
+    const admTok = typeof localStorage !== "undefined" ? localStorage.getItem("admin_token") || "" : "";
 
-      // 2. Also save via configured proxy
-      proxyFetch("/update-settings", settingsPayload).catch((e) => toast(e.message, "err"));
-
-      // 3. Belt-and-suspenders: update web3_wallet_address via /admin-query (allows UPDATE)
-      d1AdminQuery("UPDATE settings SET web3_wallet_address = ? WHERE id = 1", [(next.web3WalletAddress || "").trim()]).catch(() => {});
-
-      // Save maintenance mode if changed
-      if (patch.maintenance !== undefined || patch.maintenanceMsg !== undefined) {
-        d1AdminBatch([
-          { sql: "UPDATE settings SET maintenance_mode = ?, maintenance_message = ? WHERE id = 1", params: [next.maintenance ? 1 : 0, next.maintenanceMsg] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_maint', 'maintenance_mode', ?)", params: [next.maintenance ? "1" : "0"] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_maint_msg', 'maintenance_message', ?)", params: [next.maintenanceMsg] },
-        ]).catch(() => {});
-      }
-
-      // Save theme colors / template version if changed
-      if (patch.brandColors !== undefined || patch.templateVersion !== undefined) {
-        d1AdminBatch([
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_theme', 'theme_colors', ?)", params: [JSON.stringify(next.brandColors)] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_tpl', 'template_version', ?)", params: [next.templateVersion] },
-        ]).catch(() => {});
-      }
-
-      // Save tracking config if changed
-      if (
-        patch.trackingMode !== undefined ||
-        patch.metaPixel !== undefined ||
-        patch.ga4 !== undefined ||
-        patch.gtm !== undefined ||
-        patch.clarity !== undefined ||
-        patch.trackingUrl !== undefined
-      ) {
-        const tJson = JSON.stringify({
-          mode: next.trackingMode,
-          metaPixel: next.metaPixel,
-          ga4: next.ga4,
-          gtm: next.gtm,
-          clarity: next.clarity,
-          trackingUrl: next.trackingUrl,
+    const saveViaCf = async (): Promise<{ ok: boolean; error?: string }> => {
+      const t0 = performance.now();
+      try {
+        const res = await fetch("/api/update-settings", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(admTok ? { Authorization: "Bearer " + admTok } : {}),
+          },
+          body: JSON.stringify(settingsPayload),
         });
-        d1AdminBatch([
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_track', 'tracking_config', ?)", params: [tJson] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_pixel', 'meta_pixel_id', ?)", params: [next.metaPixel] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_ga4', 'ga4_measurement_id', ?)", params: [next.ga4] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_gtm', 'gtm_container_id', ?)", params: [next.gtm] },
-          { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_clarity', 'clarity_project_id', ?)", params: [next.clarity] },
-        ]).catch(() => {});
+        const ms = Math.round(performance.now() - t0);
+        const json: any = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}` }));
+        const ok = res.ok && json?.success !== false;
+        const err = !ok ? (json?.error || json?.message || `HTTP ${res.status}`) : undefined;
+        recordApiDebug({ method: "POST", path: "/api/update-settings", url: "/api/update-settings", status: res.status, ok, ms, error: err });
+        return { ok, error: err };
+      } catch (e: any) {
+        const ms = Math.round(performance.now() - t0);
+        const err = e?.message || "Network error";
+        recordApiDebug({ method: "POST", path: "/api/update-settings", url: "/api/update-settings", status: 0, ok: false, ms, error: err });
+        return { ok: false, error: err };
       }
+    };
 
-      // Save Repeat-customer reward config to promos table if changed
-      if (
-        patch.repeatEnabled !== undefined ||
-        patch.repeatType !== undefined ||
-        patch.repeatValue !== undefined ||
-        patch.repeatCap !== undefined ||
-        patch.repeatDays !== undefined ||
-        patch.repeatMin !== undefined ||
-        patch.repeatFreeShip !== undefined
-      ) {
-        d1AdminQuery(
-          `INSERT OR REPLACE INTO promos (
-            id, code, type, is_active, is_repeated_config,
-            rep_type, rep_value, rep_cap, rep_expiry_days, rep_min_spend, rep_del_reward
-          ) VALUES ('rep_cfg_1', '__REPEATED_CFG__', 'private', ?, 1, ?, ?, ?, ?, ?, ?)`,
-          [
-            next.repeatEnabled ? 1 : 0,
-            next.repeatType.toLowerCase(),
-            next.repeatValue,
-            next.repeatCap,
-            next.repeatDays,
-            next.repeatMin,
-            next.repeatFreeShip ? "free" : "none",
-          ]
-        ).catch(() => {});
+    const saveViaProxy = async (): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const r = await proxyFetch<any>("/update-settings", settingsPayload);
+        const ok = Boolean(r && r.success !== false);
+        return { ok, error: ok ? undefined : (r?.error || r?.message || "Proxy update failed") };
+      } catch (e: any) {
+        return { ok: false, error: e?.message || "Proxy network error" };
       }
+    };
 
-      return next;
-    });
+    const [cfSettled, proxySettled] = await Promise.allSettled([saveViaCf(), saveViaProxy()]);
+    const cfOut = cfSettled.status === "fulfilled" ? cfSettled.value : { ok: false, error: "Cloudflare call rejected" };
+    const proxyOut = proxySettled.status === "fulfilled" ? proxySettled.value : { ok: false, error: "Proxy call rejected" };
+
+    if (!cfOut.ok && !proxyOut.ok) {
+      const errMsg = proxyOut.error || cfOut.error || "Server rejected settings update";
+      return { ok: false, error: errMsg };
+    }
+
+    settingsRef.current = next;
+    setSettingsState(next);
+
     if (
       patch.storeName !== undefined ||
       patch.logo !== undefined ||
@@ -1615,6 +1616,77 @@ function useStoreValue() {
         )
       );
     }
+
+    // Secondary D1 updates (only run after primary save succeeded)
+    d1AdminQuery("UPDATE settings SET web3_wallet_address = ? WHERE id = 1", [(next.web3WalletAddress || "").trim()]).catch(() => {});
+
+    if (patch.maintenance !== undefined || patch.maintenanceMsg !== undefined) {
+      d1AdminBatch([
+        { sql: "UPDATE settings SET maintenance_mode = ?, maintenance_message = ? WHERE id = 1", params: [next.maintenance ? 1 : 0, next.maintenanceMsg] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_maint', 'maintenance_mode', ?)", params: [next.maintenance ? "1" : "0"] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_maint_msg', 'maintenance_message', ?)", params: [next.maintenanceMsg] },
+      ]).catch((e) => toast(e?.message || "Maintenance mode sync failed", "err"));
+    }
+
+    if (patch.brandColors !== undefined || patch.templateVersion !== undefined) {
+      d1AdminBatch([
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_theme', 'theme_colors', ?)", params: [JSON.stringify(next.brandColors)] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_tpl', 'template_version', ?)", params: [next.templateVersion] },
+      ]).catch((e) => toast(e?.message || "Theme sync failed", "err"));
+    }
+
+    if (
+      patch.trackingMode !== undefined ||
+      patch.metaPixel !== undefined ||
+      patch.ga4 !== undefined ||
+      patch.gtm !== undefined ||
+      patch.clarity !== undefined ||
+      patch.trackingUrl !== undefined
+    ) {
+      const tJson = JSON.stringify({
+        mode: next.trackingMode,
+        metaPixel: next.metaPixel,
+        ga4: next.ga4,
+        gtm: next.gtm,
+        clarity: next.clarity,
+        trackingUrl: next.trackingUrl,
+      });
+      d1AdminBatch([
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_track', 'tracking_config', ?)", params: [tJson] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_pixel', 'meta_pixel_id', ?)", params: [next.metaPixel] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_ga4', 'ga4_measurement_id', ?)", params: [next.ga4] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_gtm', 'gtm_container_id', ?)", params: [next.gtm] },
+        { sql: "INSERT OR REPLACE INTO devtools (id, key_name, value) VALUES ('dt_clarity', 'clarity_project_id', ?)", params: [next.clarity] },
+      ]).catch((e) => toast(e?.message || "Tracking sync failed", "err"));
+    }
+
+    if (
+      patch.repeatEnabled !== undefined ||
+      patch.repeatType !== undefined ||
+      patch.repeatValue !== undefined ||
+      patch.repeatCap !== undefined ||
+      patch.repeatDays !== undefined ||
+      patch.repeatMin !== undefined ||
+      patch.repeatFreeShip !== undefined
+    ) {
+      d1AdminQuery(
+        `INSERT OR REPLACE INTO promos (
+          id, code, type, is_active, is_repeated_config,
+          rep_type, rep_value, rep_cap, rep_expiry_days, rep_min_spend, rep_del_reward
+        ) VALUES ('rep_cfg_1', '__REPEATED_CFG__', 'private', ?, 1, ?, ?, ?, ?, ?, ?)`,
+        [
+          next.repeatEnabled ? 1 : 0,
+          next.repeatType.toLowerCase(),
+          next.repeatValue,
+          next.repeatCap,
+          next.repeatDays,
+          next.repeatMin,
+          next.repeatFreeShip ? "free" : "none",
+        ]
+      ).catch((e) => toast(e?.message || "Repeat promo sync failed", "err"));
+    }
+
+    return { ok: true };
   }, [toast]);
 
   const saveCustomCss = useCallback((cssStr: string) => {

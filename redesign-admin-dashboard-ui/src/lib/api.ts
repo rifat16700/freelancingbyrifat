@@ -14,6 +14,60 @@ declare global {
   }
 }
 
+export interface ApiDebugEntry {
+  id: string;
+  time: string;
+  method: string;
+  path: string;
+  url: string;
+  status: number;
+  ok: boolean;
+  ms: number;
+  error?: string;
+}
+
+const DEBUG_LOG_KEY = "__adm_api_debug_logs";
+const MAX_DEBUG_LOGS = 80;
+let memoryDebugLogs: ApiDebugEntry[] | null = null;
+
+function readDebugLogs(): ApiDebugEntry[] {
+  if (memoryDebugLogs) return memoryDebugLogs;
+  try {
+    const raw = sessionStorage.getItem(DEBUG_LOG_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        memoryDebugLogs = arr;
+        return memoryDebugLogs;
+      }
+    }
+  } catch {}
+  memoryDebugLogs = [];
+  return memoryDebugLogs;
+}
+
+export function getApiDebugLogs(): ApiDebugEntry[] {
+  return [...readDebugLogs()];
+}
+
+export function clearApiDebugLogs(): void {
+  memoryDebugLogs = [];
+  try { sessionStorage.removeItem(DEBUG_LOG_KEY); } catch {}
+  try { window.dispatchEvent(new CustomEvent("adm-api-log")); } catch {}
+}
+
+export function recordApiDebug(entry: Omit<ApiDebugEntry, "id" | "time">): void {
+  const full: ApiDebugEntry = {
+    ...entry,
+    id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    time: new Date().toLocaleTimeString(),
+  };
+  const next = [full, ...readDebugLogs()].slice(0, MAX_DEBUG_LOGS);
+  memoryDebugLogs = next;
+  try { sessionStorage.setItem(DEBUG_LOG_KEY, JSON.stringify(next)); } catch {}
+  try { window.dispatchEvent(new CustomEvent("adm-api-log")); } catch {}
+}
+
 const recentWrites: Record<string, number> = {};
 
 export function getProxyBase(): string {
@@ -44,11 +98,29 @@ export async function proxyFetch<T = any>(path: string, body?: unknown, method: 
   const tok = getAdminToken();
   if (tok) headers["Authorization"] = "Bearer " + tok;
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
-  });
+  const t0 = performance.now();
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers,
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+    });
+  } catch (err: any) {
+    const ms = Math.round(performance.now() - t0);
+    recordApiDebug({
+      method,
+      path: cleanPath,
+      url,
+      status: 0,
+      ok: false,
+      ms,
+      error: err?.message || "Network error",
+    });
+    throw err;
+  }
+
+  const ms = Math.round(performance.now() - t0);
 
   if (res.status === 401 && cleanPath !== "/admin-login" && cleanPath !== "/verify-admin-otp" && cleanPath !== "/verify-token") {
     try {
@@ -58,7 +130,18 @@ export async function proxyFetch<T = any>(path: string, body?: unknown, method: 
     window.dispatchEvent(new CustomEvent("adm-unauthorized"));
   }
 
-  const data = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}` }));
+  const data: any = await res.json().catch(() => ({ success: false, error: `HTTP ${res.status}` }));
+  const ok = res.ok && data?.success !== false;
+  const errMsg = !ok ? (data?.error || data?.message || `HTTP ${res.status}`) : undefined;
+  recordApiDebug({
+    method,
+    path: cleanPath,
+    url,
+    status: res.status,
+    ok,
+    ms,
+    error: errMsg,
+  });
   return data as T;
 }
 

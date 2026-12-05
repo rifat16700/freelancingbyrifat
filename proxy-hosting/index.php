@@ -2014,7 +2014,64 @@ if (strpos($endpoint, 'update-order') !== false && $method === 'POST') {
         }
         appendAuditLog($adminUser['sub'] ?? 'admin', $adminUser['role'] ?? 'master_admin', 'UPDATE_ORDER', $id, json_encode($upData, JSON_UNESCAPED_UNICODE));
     }
-    echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
+
+    $generatedCoupon = null;
+    if (isset($upData['status']) && strtolower(trim((string)$upData['status'])) === 'delivered') {
+        $cfgRows = d1Query("SELECT * FROM promos WHERE is_repeated_config = 1 OR code = '__REPEATED_CFG__' LIMIT 1");
+        $cfg = $cfgRows[0] ?? null;
+        if ($cfg && intval($cfg['is_active'] ?? 0) === 1) {
+            $genTargets = (!empty($body['ids']) && is_array($body['ids'])) ? $body['ids'] : [$id];
+            foreach ($genTargets as $tid) {
+                $couponId = 'rep_' . $tid;
+                $exists = d1Query("SELECT id, code FROM promos WHERE id = ? LIMIT 1", [$couponId]);
+                if (!empty($exists)) continue;
+
+                $ordRows = d1Query("SELECT id, customer_name, customer_phone, brand_id FROM orders WHERE id = ? LIMIT 1", [$tid]);
+                $ord = $ordRows[0] ?? null;
+                if (!$ord) continue;
+
+                $digits = preg_replace('/\D+/', '', (string)($ord['customer_phone'] ?? ''));
+                $phoneSuffix = strlen($digits) >= 4 ? substr($digits, -4) : ($digits !== '' ? $digits : 'VIP');
+                $newCode = 'LOYAL-' . $phoneSuffix . strtoupper(substr(bin2hex(random_bytes(2)), 0, 3));
+
+                $days = max(1, intval($cfg['rep_expiry_days'] ?? 30));
+                $expiresAt = gmdate('Y-m-d\TH:i:s\Z', time() + ($days * 86400));
+                $discType = strtolower((string)($cfg['rep_type'] ?? 'flat')) === 'percent' ? 'percent' : 'flat';
+                $discVal = floatval($cfg['rep_value'] ?? 0);
+                $maxCap = floatval($cfg['rep_cap'] ?? 0) > 0 ? floatval($cfg['rep_cap']) : null;
+                $minSpend = floatval($cfg['rep_min_spend'] ?? 0) > 0 ? floatval($cfg['rep_min_spend']) : null;
+                $delReward = (string)($cfg['rep_del_reward'] ?? 'none');
+                $brandId = !empty($ord['brand_id']) ? (string)$ord['brand_id'] : null;
+
+                $ins = d1Exec(
+                    "INSERT INTO promos (id, code, type, discount, disc_type, disc_val, max_cap, min_spend, del_reward, is_active, usage_limit, expires_at, is_repeated_config, brand_id) VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?, 1, 1, ?, 0, ?)",
+                    [$couponId, $newCode, $discVal, $discType, $discVal, $maxCap, $minSpend, $delReward, $expiresAt, $brandId]
+                );
+                if (!empty($ins['success'])) {
+                    appendAuditLog($adminUser['sub'] ?? 'admin', $adminUser['role'] ?? 'master_admin', 'REPEAT_COUPON_CREATED', $newCode, 'Order ' . $tid);
+                    $generatedCoupon = [
+                        'id' => $couponId,
+                        'code' => $newCode,
+                        'visibility' => 'Private',
+                        'discountType' => $discType === 'percent' ? 'Percent' : 'Flat',
+                        'value' => $discVal,
+                        'cap' => $maxCap,
+                        'usageLimit' => 1,
+                        'expiry' => $expiresAt,
+                        'minSpend' => $minSpend ?? 0,
+                        'freeDelivery' => $delReward === 'free',
+                        'delReward' => $delReward,
+                        'brandId' => $brandId ?? 'all',
+                        'active' => true,
+                        'customer_name' => (string)($ord['customer_name'] ?? ''),
+                        'customer_phone' => (string)($ord['customer_phone'] ?? ''),
+                    ];
+                }
+            }
+        }
+    }
+
+    echo json_encode(['success' => true, 'generated_coupon' => $generatedCoupon], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

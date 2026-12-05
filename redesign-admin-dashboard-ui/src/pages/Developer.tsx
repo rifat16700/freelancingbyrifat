@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Code2, Copy, Database, Download, Play, Power, ShieldAlert, Terminal } from "lucide-react";
 import { useStore } from "../store";
 import { Badge, Button, Card, CardHead, Empty, Field, PageHeader, Select, Tabs, Td, Textarea, Th, Toggle } from "../components/ui";
-import { d1AdminQuery, getProxyBase } from "../lib/api";
+import { clearApiDebugLogs, d1AdminQuery, getApiDebugLogs, getProxyBase, type ApiDebugEntry } from "../lib/api";
 import { downloadCSV, downloadJSON } from "../lib/format";
 import { cn } from "../utils/cn";
 
-type Tab = "health" | "data" | "sql" | "backup" | "env" | "css";
+type Tab = "health" | "data" | "sql" | "debug" | "backup" | "env" | "css";
 
 const ENV: { name: string; group: string; help: string; ex: string; req: boolean }[] = [
   { name: "DB", group: "Bindings", help: "Cloudflare D1 database binding", ex: "(binding)", req: true },
@@ -46,10 +46,21 @@ export function Developer() {
   const [sqlBusy, setSqlBusy] = useState(false);
   const [css, setCss] = useState(customCss || "/* Custom CSS */\n");
   const [done, setDone] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("env_done") || "[]"); } catch { return []; } });
+  const [apiLogs, setApiLogs] = useState<ApiDebugEntry[]>(() => getApiDebugLogs());
+  const [onlyErrors, setOnlyErrors] = useState(false);
 
   useEffect(() => {
     if (customCss) setCss(customCss);
   }, [customCss]);
+
+  useEffect(() => {
+    const sync = () => setApiLogs(getApiDebugLogs());
+    window.addEventListener("adm-api-log", sync);
+    return () => window.removeEventListener("adm-api-log", sync);
+  }, []);
+
+  const errCount = apiLogs.filter((l) => !l.ok).length;
+  const shownLogs = onlyErrors ? apiLogs.filter((l) => !l.ok) : apiLogs;
 
   const tables = useMemo<Record<string, Record<string, unknown>[]>>(() => ({
     orders: orders.items as unknown as Record<string, unknown>[],
@@ -105,7 +116,7 @@ export function Developer() {
   return (
     <div>
       <PageHeader icon={<Code2 size={22} />} title={t("Developer", "ডেভেলপার")} desc="Live D1 database browser, SQL runner, maintenance mode and environment setup." />
-      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ id: "health", label: "Health & maintenance" }, { id: "data", label: "Data browser" }, { id: "sql", label: "Live D1 SQL runner" }, { id: "backup", label: "Backup" }, { id: "env", label: "ENV setup guide" }, { id: "css", label: "Custom CSS" }]} />
+      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ id: "health", label: "Health & maintenance" }, { id: "data", label: "Data browser" }, { id: "sql", label: "Live D1 SQL runner" }, { id: "debug", label: errCount ? `API Debug Log (${errCount} err)` : "API Debug Log" }, { id: "backup", label: "Backup" }, { id: "env", label: "ENV setup guide" }, { id: "css", label: "Custom CSS" }]} />
 
       {tab === "health" && (
         <div className="space-y-5">
@@ -302,6 +313,65 @@ export function Developer() {
               </div>
             </Card>
           ))}
+        </div>
+      )}
+
+      {tab === "debug" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Card className="p-4"><div className="text-xs text-slate-500">Total Requests</div><div className="text-2xl font-bold">{apiLogs.length}</div></Card>
+            <Card className="p-4"><div className="text-xs text-slate-500">Failed Requests</div><div className={cn("text-2xl font-bold", errCount ? "text-rose-600" : "text-emerald-600")}>{errCount}</div></Card>
+          </div>
+          <Card>
+            <CardHead
+              title="Live API & D1 Debug Log"
+              sub="Every proxyFetch, /api/update-settings and D1 load call with exact HTTP status and error"
+              right={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant={!onlyErrors ? "primary" : "soft"} onClick={() => setOnlyErrors(false)}>All ({apiLogs.length})</Button>
+                  <Button size="sm" variant={onlyErrors ? "danger" : "soft"} onClick={() => setOnlyErrors(true)}>Errors only ({errCount})</Button>
+                  <Button size="sm" icon={<Copy size={13} />} onClick={() => { navigator.clipboard?.writeText(JSON.stringify(shownLogs, null, 2)); toast("Debug log JSON copied"); }}>Copy JSON</Button>
+                  <Button size="sm" onClick={() => { clearApiDebugLogs(); toast("Debug log cleared"); }}>Clear logs</Button>
+                </div>
+              }
+            />
+            <div className="px-5 pb-5">
+              {!shownLogs.length ? (
+                <Empty title={onlyErrors ? "No API errors recorded" : "No API requests logged yet"} />
+              ) : (
+                <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                  <table className="w-full">
+                    <thead>
+                      <tr>
+                        <Th>Status</Th>
+                        <Th>Method</Th>
+                        <Th>Endpoint</Th>
+                        <Th>Time</Th>
+                        <Th>Latency</Th>
+                        <Th>Error / Details</Th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {shownLogs.map((entry) => (
+                        <tr key={entry.id}>
+                          <Td>
+                            <Badge tone={entry.ok ? "green" : "red"}>
+                              {entry.ok ? `${entry.status} OK` : entry.status ? `HTTP ${entry.status}` : "NET ERR"}
+                            </Badge>
+                          </Td>
+                          <Td className="font-mono text-xs font-semibold">{entry.method}</Td>
+                          <Td className="font-mono text-xs">{entry.path}</Td>
+                          <Td className="text-xs text-slate-500">{entry.time}</Td>
+                          <Td className="font-mono text-xs text-slate-500">{entry.ms} ms</Td>
+                          <Td className="max-w-[360px] break-words font-mono text-xs text-rose-700">{entry.error || "—"}</Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Card>
         </div>
       )}
 
