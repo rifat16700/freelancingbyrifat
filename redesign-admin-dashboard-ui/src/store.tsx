@@ -57,7 +57,7 @@ export function applyBrandColorsToDom(c: Partial<BrandColors>) {
 }
 
 const INITIAL_SETTINGS: Settings = {
-  storeName: "Freelancing By Rifat",
+  storeName: "Main Store",
   logo: "",
   favicon: "",
   footer: "",
@@ -1595,6 +1595,26 @@ function useStoreValue() {
 
       return next;
     });
+    if (
+      patch.storeName !== undefined ||
+      patch.logo !== undefined ||
+      patch.favicon !== undefined ||
+      patch.seoTitle !== undefined
+    ) {
+      setBrandsList((bPrev) =>
+        bPrev.map((b) =>
+          b.isMain || b.id === "main"
+            ? {
+                ...b,
+                name: patch.storeName !== undefined ? patch.storeName || "Main Store" : b.name,
+                logoUrl: patch.logo !== undefined ? patch.logo : b.logoUrl,
+                faviconUrl: patch.favicon !== undefined ? patch.favicon : b.faviconUrl,
+                seoTitle: patch.seoTitle !== undefined ? patch.seoTitle : b.seoTitle,
+              }
+            : b
+        )
+      );
+    }
   }, [toast]);
 
   const saveCustomCss = useCallback((cssStr: string) => {
@@ -1633,7 +1653,12 @@ function useStoreValue() {
     setLang: (l: Lang) => { localStorage.setItem("adm_lang", l); setLang(l); },
     t: (en: string, bn: string) => (lang === "bn" ? bn : en),
     toasts, toast, log, pinned, togglePin, customers,
-    brandName: (id: string) => (id === "all" ? "All brands" : brands.items.find((b) => b.id === id)?.name || id),
+    brandName: (id: string) => {
+      if (id === "all") return "All brands";
+      const found = brands.items.find((b) => b.id === id);
+      if (id === "main" || found?.isMain) return settings.storeName || found?.name || "Main Store";
+      return found?.name || id;
+    },
     brandOf: (id: string) => brands.items.find((b) => b.id === id),
     catName: (id: string) => categories.items.find((c) => c.id === id)?.name || id,
     productOf: (id: string) => products.items.find((p) => p.id === id),

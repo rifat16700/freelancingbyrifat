@@ -134,7 +134,7 @@ export function Products() {
       <Card className="mb-4 p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <SearchBox value={q} onChange={setQ} placeholder="Search by name or SKU…" className="flex-1" />
-          <Select value={brand} onChange={(e) => setBrand(e.target.value)} className="lg:!w-44"><option value="">All brands</option>{brands.items.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>
+          <Select value={brand} onChange={(e) => setBrand(e.target.value)} className="lg:!w-44"><option value="">All brands</option>{brands.items.map((b) => <option key={b.id} value={b.id}>{(b.isMain || b.id === "main") ? (settings.storeName || b.name || "Main Store") : b.name}</option>)}</Select>
           <Select value={cat} onChange={(e) => setCat(e.target.value)} className="lg:!w-44"><option value="">All categories</option>{categories.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
           <div className="flex rounded-xl bg-slate-100 p-0.5">{([["grid", LayoutGrid], ["list", List]] as const).map(([v, Ic]) => <button key={v} onClick={() => setView(v)} className={cn("rounded-[10px] p-2", view === v ? "bg-white shadow-sm" : "text-slate-500")}><Ic size={16} /></button>)}</div>
         </div>
@@ -314,7 +314,7 @@ interface BulkRow {
 }
 
 function BulkStudioModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { brands, categories, products, toast, log } = useStore();
+  const { brands, categories, products, settings, toast, log } = useStore();
   const defBrand = brands.items[0]?.id || "main";
   const defCat = categories.items[0]?.id || "";
   const makeRow = (): BulkRow => ({ name: "", brandId: defBrand, catId: defCat, price: 0, flash: 0, sku: "", image: "", stock: 20 });
@@ -401,7 +401,7 @@ function BulkStudioModal({ open, onClose }: { open: boolean; onClose: () => void
                 <Button size="sm" onClick={() => setRow(i, { sku: generatePermanentSku(r.name, products.items.map((x) => x.sku)) })}>Auto</Button>
               </div>
               <Select value={r.brandId} onChange={(e) => setRow(i, { brandId: e.target.value })}>
-                {brands.items.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                {brands.items.map((b) => <option key={b.id} value={b.id}>{(b.isMain || b.id === "main") ? (settings.storeName || b.name || "Main Store") : b.name}</option>)}
               </Select>
               <Select value={r.catId} onChange={(e) => setRow(i, { catId: e.target.value })}>
                 <option value="">Pick category…</option>
@@ -743,8 +743,11 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
   // P-to-P Auto Tags Append
   const appendAutoTags = () => {
     const brandObj = brands.items.find((b) => b.id === p.brandId);
+    const brandLabel = brandObj
+      ? (brandObj.isMain || brandObj.id === "main" ? settings.storeName || brandObj.name || "Main Store" : brandObj.name)
+      : "";
     const catNames = cats.filter((c) => p.catIds.includes(c.id)).map((c) => c.name);
-    const words = [p.name, brandObj?.name, ...catNames, "best price bd", "cash on delivery", "online shopping bangladesh"]
+    const words = [p.name, brandLabel, ...catNames, "best price bd", "cash on delivery", "online shopping bangladesh"]
       .filter(Boolean)
       .join(" ")
       .toLowerCase()
@@ -753,7 +756,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
 
     const autoSet = new Set<string>();
     words.forEach((w) => autoSet.add(w));
-    if (brandObj?.name) autoSet.add(brandObj.name.toLowerCase());
+    if (brandLabel) autoSet.add(brandLabel.toLowerCase());
     catNames.forEach((c) => autoSet.add(c.toLowerCase()));
 
     const existingTags = (p.tags || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -815,12 +818,17 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
   const autoTagList = useMemo(() => {
     const list: string[] = [];
     const b = brands.items.find((x) => x.id === p.brandId);
-    if (b?.name) list.push(b.name);
+    const bLabel = b ? (b.isMain || b.id === "main" ? settings.storeName || b.name || "Main Store" : b.name) : "";
+    if (bLabel) list.push(bLabel);
     cats.filter((c) => p.catIds.includes(c.id)).forEach((c) => list.push(c.name));
     return list;
-  }, [p.brandId, p.catIds, brands.items, cats]);
+  }, [p.brandId, p.catIds, brands.items, cats, settings.storeName]);
 
   const totalStockUnits = p.variants.reduce((sum, v) => sum + Object.values(v.sizes).reduce((a, b) => a + b, 0), 0);
+  const tabIdx = FORM_TABS.indexOf(activeTab);
+  const isFirstTab = tabIdx <= 0;
+  const isLastTab = tabIdx >= FORM_TABS.length - 1;
+  const isEdit = Boolean(p.id);
 
   return (
     <Modal
@@ -839,9 +847,22 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             <span>Margin: <b className={cn(margin < 15 ? "text-amber-600" : "text-emerald-600")}>{pct(margin, 0)}</b></span>
           </div>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" icon={<Check size={15} />} onClick={() => onSave(p)}>
-            💾 Save Product
-          </Button>
+          {!isFirstTab && (
+            <Button onClick={() => setActiveTab(FORM_TABS[tabIdx - 1])}>← Previous</Button>
+          )}
+          {!isLastTab && (
+            <Button
+              variant={isEdit ? "soft" : "primary"}
+              onClick={() => setActiveTab(FORM_TABS[tabIdx + 1])}
+            >
+              Next Step →
+            </Button>
+          )}
+          {(isEdit || isLastTab) && (
+            <Button variant="primary" icon={<Check size={15} />} onClick={() => onSave(p)}>
+              💾 Save Product
+            </Button>
+          )}
         </>
       }
     >
@@ -938,7 +959,9 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             <Field label="Brand / Storefront">
               <Select value={p.brandId} onChange={(e) => set("brandId", e.target.value)}>
                 {brands.items.map((b) => (
-                  <option key={b.id} value={b.id}>{b.emoji} {b.name} {b.isMain ? "(Main)" : ""}</option>
+                  <option key={b.id} value={b.id}>
+                    {b.emoji} {(b.isMain || b.id === "main") ? (settings.storeName || b.name || "Main Store") : b.name} {b.isMain ? "(Main)" : ""}
+                  </option>
                 ))}
               </Select>
             </Field>
@@ -1335,16 +1358,17 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                         <div className="relative">
                           <input
                             type="number"
-                            value={v.extraPrices?.[sz] ?? 0}
+                            value={v.extraPrices?.[sz] ? v.extraPrices[sz] : ""}
                             onChange={(e) => {
-                              const val = Number(e.target.value);
+                              const raw = e.target.value;
+                              const val = raw === "" ? 0 : Number(raw);
                               setVar(vi, (x) => ({
                                 ...x,
-                                extraPrices: { ...(x.extraPrices || {}), [sz]: val },
+                                extraPrices: { ...(x.extraPrices || {}), [sz]: Number.isFinite(val) ? val : 0 },
                               }));
                             }}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-400"
-                            placeholder="Extra ৳"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 pr-14 text-xs text-slate-800 outline-none focus:border-indigo-400"
+                            placeholder="0"
                           />
                           <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-semibold">৳ extra</span>
                         </div>
