@@ -1551,6 +1551,16 @@ if (strpos($endpoint, 'save-review') !== false && $method === 'POST') {
 // ----------------------------------------------------------------------------
 // SHARED PROMO VALIDATION HELPER (Live D1 Check for /verify-promo & /save-order)
 // ----------------------------------------------------------------------------
+function normalizePhoneCouponCode($raw) {
+    $digits = preg_replace('/\D+/', '', (string)$raw);
+    if (strlen($digits) === 13 && strpos($digits, '880') === 0) {
+        $digits = substr($digits, 2);
+    } elseif (strlen($digits) === 10 && $digits[0] === '1') {
+        $digits = '0' . $digits;
+    }
+    return $digits;
+}
+
 function validatePromoAgainstOrder($rawCode, $itemsArr, $district = '', $paymentMethod = '', $requireDistrict = false) {
     $cleanPromo = strtoupper(trim((string)explode('|v1|', (string)$rawCode)[0]));
     if ($cleanPromo === '') {
@@ -1561,6 +1571,19 @@ function validatePromoAgainstOrder($rawCode, $itemsArr, $district = '', $payment
         [$cleanPromo, $cleanPromo . '|V1|%']
     );
     $pr = $prRows[0] ?? null;
+    if (!$pr && preg_match('/^[\+\d\s\-]{10,16}$/', $cleanPromo)) {
+        $normPhone = normalizePhoneCouponCode($cleanPromo);
+        if ($normPhone !== '' && $normPhone !== $cleanPromo) {
+            $prRows = d1Query(
+                "SELECT * FROM promos WHERE (UPPER(code) = ? OR UPPER(code) LIKE ?) AND COALESCE(is_repeated_config, 0) = 0 LIMIT 1",
+                [$normPhone, $normPhone . '|V1|%']
+            );
+            $pr = $prRows[0] ?? null;
+            if ($pr) {
+                $cleanPromo = $normPhone;
+            }
+        }
+    }
     if (!$pr || intval($pr['is_active'] ?? 0) !== 1) {
         return ['ok' => false, 'status' => 404, 'error' => '⛔ কুপনটি সঠিক নয় বা নিষ্ক্রিয়!'];
     }
@@ -2143,17 +2166,12 @@ if (strpos($endpoint, 'update-order') !== false && $method === 'POST') {
         if ($cfg && intval($cfg['is_active'] ?? 0) === 1) {
             $genTargets = (!empty($body['ids']) && is_array($body['ids'])) ? $body['ids'] : [$id];
             foreach ($genTargets as $tid) {
-                $couponId = 'rep_' . $tid;
-                $exists = d1Query("SELECT id, code FROM promos WHERE id = ? LIMIT 1", [$couponId]);
-                if (!empty($exists)) continue;
-
                 $ordRows = d1Query("SELECT id, customer_name, customer_phone, brand_id FROM orders WHERE id = ? LIMIT 1", [$tid]);
                 $ord = $ordRows[0] ?? null;
                 if (!$ord) continue;
 
-                $digits = preg_replace('/\D+/', '', (string)($ord['customer_phone'] ?? ''));
-                $phoneSuffix = strlen($digits) >= 4 ? substr($digits, -4) : ($digits !== '' ? $digits : 'VIP');
-                $newCode = 'LOYAL-' . $phoneSuffix . strtoupper(substr(bin2hex(random_bytes(2)), 0, 3));
+                $newCode = normalizePhoneCouponCode($ord['customer_phone'] ?? '');
+                if ($newCode === '') continue;
 
                 $days = max(1, intval($cfg['rep_expiry_days'] ?? 30));
                 $expiresAt = gmdate('Y-m-d\TH:i:s\Z', time() + ($days * 86400));
@@ -2164,11 +2182,33 @@ if (strpos($endpoint, 'update-order') !== false && $method === 'POST') {
                 $delReward = (string)($cfg['rep_del_reward'] ?? 'none');
                 $brandId = !empty($ord['brand_id']) ? (string)$ord['brand_id'] : null;
 
-                $ins = d1Exec(
-                    "INSERT INTO promos (id, code, type, discount, disc_type, disc_val, max_cap, min_spend, del_reward, is_active, usage_limit, expires_at, is_repeated_config, brand_id) VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?, 1, 1, ?, 0, ?)",
-                    [$couponId, $newCode, $discVal, $discType, $discVal, $maxCap, $minSpend, $delReward, $expiresAt, $brandId]
+                // Idempotent single fresh use: usage_limit = non-cancelled uses so far + 1
+                $cntRows = d1Query(
+                    "SELECT COUNT(*) AS cnt FROM orders WHERE (UPPER(promo_code) = ? OR UPPER(promo_code) LIKE ?) AND LOWER(COALESCE(status,'')) != 'cancelled'",
+                    [$newCode, $newCode . '|V1|%']
                 );
-                if (!empty($ins['success'])) {
+                $usedSoFar = intval($cntRows[0]['cnt'] ?? 0);
+                $nextLimit = $usedSoFar + 1;
+
+                $existingPhoneRows = d1Query(
+                    "SELECT id FROM promos WHERE UPPER(code) = ? AND COALESCE(is_repeated_config, 0) = 0 LIMIT 1",
+                    [$newCode]
+                );
+                if (!empty($existingPhoneRows[0]['id'])) {
+                    $couponId = (string)$existingPhoneRows[0]['id'];
+                    $saveRes = d1Exec(
+                        "UPDATE promos SET type='private', discount=?, disc_type=?, disc_val=?, max_cap=?, min_spend=?, del_reward=?, is_active=1, usage_limit=?, expires_at=?, brand_id=? WHERE id=?",
+                        [$discVal, $discType, $discVal, $maxCap, $minSpend, $delReward, $nextLimit, $expiresAt, $brandId, $couponId]
+                    );
+                } else {
+                    $couponId = 'rep_' . $newCode;
+                    $saveRes = d1Exec(
+                        "INSERT INTO promos (id, code, type, discount, disc_type, disc_val, max_cap, min_spend, del_reward, is_active, usage_limit, expires_at, is_repeated_config, brand_id) VALUES (?, ?, 'private', ?, ?, ?, ?, ?, ?, 1, ?, ?, 0, ?)",
+                        [$couponId, $newCode, $discVal, $discType, $discVal, $maxCap, $minSpend, $delReward, $nextLimit, $expiresAt, $brandId]
+                    );
+                }
+
+                if (!empty($saveRes['success'])) {
                     appendAuditLog($adminUser['sub'] ?? 'admin', $adminUser['role'] ?? 'master_admin', 'REPEAT_COUPON_CREATED', $newCode, 'Order ' . $tid);
                     $generatedCoupon = [
                         'id' => $couponId,
@@ -2177,7 +2217,7 @@ if (strpos($endpoint, 'update-order') !== false && $method === 'POST') {
                         'discountType' => $discType === 'percent' ? 'Percent' : 'Flat',
                         'value' => $discVal,
                         'cap' => $maxCap,
-                        'usageLimit' => 1,
+                        'usageLimit' => $nextLimit,
                         'expiry' => $expiresAt,
                         'minSpend' => $minSpend ?? 0,
                         'freeDelivery' => $delReward === 'free',

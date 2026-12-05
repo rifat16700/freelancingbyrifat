@@ -19,13 +19,30 @@ export async function onRequestPost(context) {
         if (!rawCode) {
             return new Response(JSON.stringify({ success: false, error: "⛔ Please enter a coupon code" }), { status: 400, headers: CORS });
         }
-        const cleanCode = rawCode.split("|v1|")[0].trim().toUpperCase();
+        let cleanCode = rawCode.split("|v1|")[0].trim().toUpperCase();
         const itemsArr = Array.isArray(body.items) ? body.items : [];
         const district = String(body.district || "").trim();
 
-        const pr = await env.DB.prepare(
+        let pr = await env.DB.prepare(
             "SELECT * FROM promos WHERE (UPPER(code) = ? OR UPPER(code) LIKE ?) AND COALESCE(is_repeated_config, 0) = 0 LIMIT 1"
         ).bind(cleanCode, `${cleanCode}|V1|%`).first();
+
+        if (!pr && /^[\+\d\s\-]{10,16}$/.test(cleanCode)) {
+            let normPhone = cleanCode.replace(/\D+/g, "");
+            if (normPhone.length === 13 && normPhone.startsWith("880")) {
+                normPhone = normPhone.slice(2);
+            } else if (normPhone.length === 10 && normPhone.startsWith("1")) {
+                normPhone = "0" + normPhone;
+            }
+            if (normPhone && normPhone !== cleanCode) {
+                pr = await env.DB.prepare(
+                    "SELECT * FROM promos WHERE (UPPER(code) = ? OR UPPER(code) LIKE ?) AND COALESCE(is_repeated_config, 0) = 0 LIMIT 1"
+                ).bind(normPhone, `${normPhone}|V1|%`).first();
+                if (pr) {
+                    cleanCode = normPhone;
+                }
+            }
+        }
 
         if (!pr || Number(pr.is_active ?? 0) !== 1) {
             return new Response(JSON.stringify({ success: false, error: "⛔ Invalid or inactive promo code" }), { status: 404, headers: CORS });

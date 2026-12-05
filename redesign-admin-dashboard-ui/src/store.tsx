@@ -1107,9 +1107,8 @@ function useStoreValue() {
               .then((res) => {
                 const gc = res?.generated_coupon;
                 if (gc?.code) {
-                  toast(`🎉 Repeat reward coupon ready: ${gc.code}`, "ok");
+                  toast(`Repeat reward coupon ready: ${gc.code}`, "ok");
                   setPromosList((pPrev) => {
-                    if (pPrev.some((x) => x.id === gc.id || x.code === gc.code)) return pPrev;
                     const createdPromo: Promo = {
                       id: String(gc.id),
                       code: String(gc.code),
@@ -1130,6 +1129,9 @@ function useStoreValue() {
                       active: true,
                       note: gc.customer_phone ? `Repeat reward for ${gc.customer_name || ""} (${gc.customer_phone})` : "Auto-generated repeat reward",
                     };
+                    if (pPrev.some((x) => x.id === gc.id || x.code === gc.code)) {
+                      return pPrev.map((x) => (x.id === gc.id || x.code === gc.code ? createdPromo : x));
+                    }
                     return [createdPromo, ...pPrev];
                   });
                 }
