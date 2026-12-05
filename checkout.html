@@ -1101,7 +1101,8 @@ function buildPaymentOptions() {
     var hasBkash     = !!(settings.bkash_number && isAllowed('bkash'));
     var hasNagad     = !!(settings.nagad_number && isAllowed('nagad'));
     var hasBinanceM  = !!(settings.binance_pay_uid && isAllowed('binance'));
-    var hasManual    = hasBkash || hasNagad || hasBinanceM;
+    var customPays   = getActiveCustomPaymentMethods().filter(function(cm){ return isAllowed(cm.name || 'custom'); });
+    var hasManual    = hasBkash || hasNagad || hasBinanceM || customPays.length > 0;
     var hasCod       = settings.allow_cod && !isPickup && isAllowed('cod');
 
     var total = updateSummaryTotals();
@@ -1125,8 +1126,10 @@ function buildPaymentOptions() {
     // ── 2. Manual Payment (accordion with sub-options) ────────
     if (hasManual) {
         var subCards = '';
+        var manualLabels = [];
 
         if (hasBkash) {
+            manualLabels.push('bKash');
             subCards += buildSubCard(
                 'manual_bkash', '💜', 'bKash',
                 'Send to ' + settings.bkash_number,
@@ -1134,6 +1137,7 @@ function buildPaymentOptions() {
             );
         }
         if (hasNagad) {
+            manualLabels.push('Nagad');
             subCards += buildSubCard(
                 'manual_nagad', '🧡', 'Nagad',
                 'Send to ' + settings.nagad_number,
@@ -1141,18 +1145,32 @@ function buildPaymentOptions() {
             );
         }
         if (hasBinanceM) {
+            manualLabels.push('Binance');
             subCards += buildSubCard(
                 'manual_binance', '🟡', 'Binance Manual',
                 'Send USDT to UID: ' + settings.binance_pay_uid,
                 buildBinanceManualDetail(settings.binance_pay_uid, total)
             );
         }
+        customPays.forEach(function(cm) {
+            manualLabels.push(cm.name);
+            var iconHtml = cm.photoUrl
+                ? '<img src="' + escPayAttr(cm.photoUrl) + '" alt="' + escPayAttr(cm.name) + '" style="width:28px;height:28px;border-radius:8px;object-fit:cover;border:1px solid rgba(0,0,0,0.08);display:block;">'
+                : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary);"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+            subCards += buildSubCard(
+                'manual_custom_' + cm.id,
+                iconHtml,
+                escPayHtml(cm.name),
+                escPayHtml(cm.subtitle || 'Send payment & submit verification proof'),
+                buildCustomManualDetail(cm, total)
+            );
+        });
 
         html += buildPayCard(
             'manual_group',
             '💳',
             'Manual Payment',
-            'bKash / Nagad / Binance — send & enter TrxID',
+            (manualLabels.length ? manualLabels.join(' / ') : 'Manual') + ' — send & enter verification',
             subCards
         );
     }
@@ -1252,6 +1270,161 @@ function buildBinanceManualDetail(uid, total) {
         '<div style="font-size:11px;color:#aaa;margin-top:4px;">Binance App → Pay History → সেই transaction এর ID দাও</div>' +
     '</div>';
 }
+
+function escPayHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function escPayAttr(str) {
+    return escPayHtml(str).replace(/'/g, '&#39;');
+}
+
+function getActiveCustomPaymentMethods() {
+    var list = [];
+    try {
+        var raw = settings.custom_payment_methods;
+        if (typeof raw === 'string' && raw.trim()) list = JSON.parse(raw);
+        else if (Array.isArray(raw)) list = raw;
+    } catch (e) { list = []; }
+    if ((!list || !list.length) && settings.ai_config) {
+        try {
+            var ai = typeof settings.ai_config === 'string' ? JSON.parse(settings.ai_config) : settings.ai_config;
+            if (ai && Array.isArray(ai.customPaymentMethods)) list = ai.customPaymentMethods;
+        } catch (e2) {}
+    }
+    if (!Array.isArray(list)) return [];
+    return list.filter(function(m) { return m && m.name && m.active !== false; });
+}
+
+function buildCustomManualDetail(cm, total) {
+    var amtLabel = '৳' + Math.round(total);
+    var out = '';
+    out += '<div style="display:flex;align-items:center;justify-content:space-between;background:rgba(139,26,26,0.06);border:1px solid rgba(139,26,26,0.14);border-radius:10px;padding:9px 12px;margin-bottom:10px;">' +
+        '<span style="font-size:12px;font-weight:700;color:#444;">Amount to Send:</span>' +
+        '<span style="display:flex;align-items:center;gap:6px;">' +
+            '<strong style="font-size:15px;color:var(--primary);">' + amtLabel + '</strong>' +
+            '<button type="button" onclick="copyDirect(this,\'' + amtLabel + '\')" style="background:#fff;border:1px solid rgba(0,0,0,0.1);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:11px;font-weight:700;color:#555;">Copy</button>' +
+        '</span>' +
+    '</div>';
+
+    var details = Array.isArray(cm.details) ? cm.details : [];
+    if (details.length > 0) {
+        out += '<div style="border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:12px;background:#fafafa;">';
+        details.forEach(function(row, idx) {
+            var hdr = escPayHtml(row.header || 'Detail');
+            var val = escPayHtml(row.value || '');
+            var borderTop = idx > 0 ? 'border-top:1px solid var(--border-light, #eee);' : '';
+            var copyBtn = (row.copyable !== false && row.value)
+                ? '<button type="button" onclick="copyDirect(this,\'' + escPayAttr(String(row.value)).replace(/\\/g, '\\\\') + '\')" style="background:#fff;border:1px solid rgba(0,0,0,0.1);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:700;color:#444;flex-shrink:0;">Copy</button>'
+                : '';
+            out += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;' + borderTop + '">' +
+                '<div style="min-width:0;">' +
+                    '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#888;">' + hdr + '</div>' +
+                    '<div style="font-size:13px;font-weight:800;color:var(--text-dark);word-break:break-all;">' + val + '</div>' +
+                '</div>' +
+                copyBtn +
+            '</div>';
+        });
+        out += '</div>';
+    }
+
+    var vFields = Array.isArray(cm.verifyFields) ? cm.verifyFields : [];
+    vFields.forEach(function(vf, idx) {
+        var reqStar = vf.required !== false ? ' *' : ' (Optional)';
+        var reqAttr = vf.required !== false ? '1' : '0';
+        var ph = escPayAttr(vf.placeholder || ('Enter ' + (vf.label || 'details')));
+        out += '<div class="form-group" style="margin-bottom:10px;">' +
+            '<label class="form-label">' + escPayHtml(vf.label || ('Field ' + (idx + 1))) + reqStar + '</label>' +
+            '<input class="form-input" data-custom-verify="1" data-label="' + escPayAttr(vf.label || ('Field ' + (idx + 1))) + '" data-required="' + reqAttr + '" placeholder="' + ph + '">' +
+        '</div>';
+    });
+
+    if (cm.screenshotEnabled) {
+        var ssReq = cm.screenshotRequired ? ' *' : ' (Optional)';
+        var ssReqAttr = cm.screenshotRequired ? '1' : '0';
+        out += '<div class="form-group" style="margin-bottom:0;">' +
+            '<label class="form-label">Payment Screenshot' + ssReq + '</label>' +
+            '<label style="display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed rgba(0,0,0,0.2);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fcfcfc;font-size:12px;font-weight:600;color:#555;">' +
+                '<input type="file" accept="image/*" style="display:none;" onchange="handleCustomPayScreenshot(this,\'' + escPayAttr(cm.id) + '\')">' +
+                '<span>Upload Payment Screenshot (ImgBB)</span>' +
+            '</label>' +
+            '<input type="hidden" data-custom-screenshot="1" data-required="' + ssReqAttr + '" value="">' +
+            '<div data-ss-preview style="display:none;margin-top:8px;align-items:center;gap:10px;"></div>' +
+            '<div data-ss-status style="font-size:11px;color:#777;margin-top:4px;"></div>' +
+        '</div>';
+    }
+    return out;
+}
+
+window.handleCustomPayScreenshot = function(fileInput, methodId) {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    var wrap = fileInput.closest('.form-group');
+    var hiddenEl = wrap ? wrap.querySelector('[data-custom-screenshot="1"]') : null;
+    var previewEl = wrap ? wrap.querySelector('[data-ss-preview]') : null;
+    var statusEl = wrap ? wrap.querySelector('[data-ss-status]') : null;
+
+    fileInput.dataset.uploading = '1';
+    if (statusEl) { statusEl.style.color = '#d97706'; statusEl.textContent = 'Uploading screenshot...'; }
+
+    var doneUrl = function(url, labelText, color) {
+        if (hiddenEl) hiddenEl.value = url || '';
+        if (previewEl && url) {
+            previewEl.style.display = 'flex';
+            previewEl.innerHTML = '<img src="' + escPayAttr(url) + '" alt="Screenshot" style="width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid #ddd;"><span style="font-size:11px;font-weight:700;color:#16a34a;">Screenshot attached</span>';
+        }
+        if (statusEl) { statusEl.style.color = color; statusEl.textContent = labelText; }
+        delete fileInput.dataset.uploading;
+    };
+
+    var imgbbKey = (settings.review_imgbb_key || '').trim();
+    if (imgbbKey) {
+        var fd = new FormData();
+        fd.append('image', file);
+        fetch('https://api.imgbb.com/1/upload?key=' + encodeURIComponent(imgbbKey), { method: 'POST', body: fd })
+            .then(function(r) { return r.json(); })
+            .then(function(j) {
+                if (j && j.success && j.data && j.data.url) {
+                    doneUrl(j.data.url, 'Screenshot uploaded to ImgBB ✔', '#16a34a');
+                } else {
+                    throw new Error((j && j.error && j.error.message) || 'ImgBB upload failed');
+                }
+            })
+            .catch(function(err) {
+                var fd2 = new FormData();
+                fd2.append('file', file);
+                fetch('/api/upload-image', { method: 'POST', body: fd2 })
+                    .then(function(r2) { return r2.ok ? r2.json() : Promise.reject(err); })
+                    .then(function(j2) {
+                        if (j2 && j2.url) doneUrl(j2.url, 'Screenshot uploaded ✔', '#16a34a');
+                        else throw err;
+                    })
+                    .catch(function() {
+                        if (hiddenEl) hiddenEl.value = '';
+                        if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = 'Upload failed. Please check ImgBB API key or try again.'; }
+                        delete fileInput.dataset.uploading;
+                    });
+            });
+    } else {
+        var fd3 = new FormData();
+        fd3.append('file', file);
+        fetch('/api/upload-image', { method: 'POST', body: fd3 })
+            .then(function(r3) { return r3.ok ? r3.json() : Promise.reject(new Error('Upload endpoint unavailable')); })
+            .then(function(j3) {
+                if (j3 && j3.url) doneUrl(j3.url, 'Screenshot uploaded ✔', '#16a34a');
+                else throw new Error('No URL');
+            })
+            .catch(function() {
+                if (hiddenEl) hiddenEl.value = '';
+                if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = 'ImgBB API key not configured by store.'; }
+                delete fileInput.dataset.uploading;
+            });
+    }
+};
 
 // legacy payOpt kept for backward compat (not used in main flow)
 function payOpt(value, icon, name, desc, badge) {
@@ -1659,12 +1832,53 @@ function placeOrder() {
     var total    = subtotal + addonTotal + effectiveDeliveryPO - promoDiscount;
 
     // ── Manual payment inputs: read from active sub-card ────────────
-    var senderNum = '', trxId = '';
+    var senderNum = '', trxId = '', customMethodName = '', paymentProofObj = null;
+    var isCustomManual = !!(selectedPayMethod && selectedPayMethod.indexOf('manual_custom_') === 0);
     var isManualPay = (selectedPayMethod === 'manual_bkash' || selectedPayMethod === 'manual_nagad' || selectedPayMethod === 'manual_binance');
     var autoAdvCheck = settings.advance_method && settings.advance_method.toString().includes('auto');
     var isCodManualAdvance = (selectedPayMethod === 'cod' && advancePayable > 0 && !autoAdvCheck);
 
-    if (isManualPay) {
+    if (isCustomManual) {
+        var customId = selectedPayMethod.replace('manual_custom_', '');
+        var cmObj = getActiveCustomPaymentMethods().find(function(x) { return String(x.id) === String(customId); });
+        customMethodName = cmObj ? cmObj.name : 'Custom Payment';
+        var activeSubC = document.querySelector('.pay-sub-card.selected');
+        var vFieldsCollected = [];
+        var screenshotUrlVal = '';
+        if (activeSubC) {
+            var upBusy = activeSubC.querySelector('input[type="file"][data-uploading="1"]');
+            if (upBusy) { alert('Please wait until your payment screenshot finishes uploading.'); return; }
+            var vInputs = activeSubC.querySelectorAll('[data-custom-verify="1"]');
+            for (var vi = 0; vi < vInputs.length; vi++) {
+                var inp = vInputs[vi];
+                var vLabel = inp.getAttribute('data-label') || 'Verification';
+                var vReq = inp.getAttribute('data-required') === '1';
+                var vVal = (inp.value || '').trim();
+                if (vReq && !vVal) { alert('Please enter ' + vLabel); inp.focus(); return; }
+                if (vVal) vFieldsCollected.push({ label: vLabel, value: vVal });
+            }
+            var ssHidden = activeSubC.querySelector('[data-custom-screenshot="1"]');
+            if (ssHidden) {
+                screenshotUrlVal = (ssHidden.value || '').trim();
+                if (ssHidden.getAttribute('data-required') === '1' && !screenshotUrlVal) {
+                    alert('Please upload a payment screenshot before placing order.');
+                    return;
+                }
+            }
+        }
+        vFieldsCollected.forEach(function(f) {
+            var lbl = (f.label || '').toLowerCase();
+            if (!trxId && /trx|txid|transaction|ref|slip|id/.test(lbl)) trxId = f.value;
+            else if (!senderNum && /sender|phone|number|name|account|from/.test(lbl)) senderNum = f.value;
+        });
+        if (!trxId && vFieldsCollected.length > 0) trxId = vFieldsCollected[0].value;
+        paymentProofObj = {
+            methodId: customId,
+            methodName: customMethodName,
+            fields: vFieldsCollected,
+            screenshotUrl: screenshotUrlVal || ''
+        };
+    } else if (isManualPay) {
         // Find the visible (selected) sub-card's inputs
         var activeSub = document.querySelector('.pay-sub-card.selected');
         if (activeSub) {
@@ -1688,7 +1902,9 @@ function placeOrder() {
     var orderId = genOrderId();
     var payMethod = selectedPayMethod === 'cod' ? (advancePayable > 0 ? 'Hybrid COD' : 'COD') :
                     selectedPayMethod === 'manual_bkash' ? 'bKash' :
-                    selectedPayMethod === 'manual_nagad' ? 'Nagad' : 'Online';
+                    selectedPayMethod === 'manual_nagad' ? 'Nagad' :
+                    selectedPayMethod === 'manual_binance' ? 'Binance Pay' :
+                    isCustomManual ? (customMethodName || 'Custom Payment') : 'Online';
 
     var orderData = {
         id:             orderId,
@@ -1712,9 +1928,10 @@ function placeOrder() {
         grand_total:    total,
         advance_payable:(selectedPayMethod === 'cod') ? advancePayable : 0,
         payment_method: payMethod,
-        payment_status: senderNum ? 'Advance Paid' : 'Unpaid',
+        payment_status: isCustomManual ? 'Pending Verification' : (senderNum ? 'Advance Paid' : 'Unpaid'),
         payment_trx_id: trxId || null,
         payment_sender: senderNum || null,
+        payment_proof:  paymentProofObj ? JSON.stringify(paymentProofObj) : null,
         status:         'Pending',
         order_type:     isPickup ? 'pickup' : 'delivery'
     };

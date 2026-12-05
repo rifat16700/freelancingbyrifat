@@ -112,6 +112,8 @@ export interface Order {
   advance: number;
   method: PayMethod;
   trxId?: string;
+  sender?: string;
+  paymentProof?: OrderPaymentProof;
   payStatus: PayStatus;
   status: Status;
   type: "delivery" | "pickup";
@@ -297,6 +299,39 @@ export interface CryptoCoin {
   networks: CryptoNetwork[];
 }
 
+export interface CustomPayDetailRow {
+  id: string;
+  header: string;
+  value: string;
+  copyable?: boolean;
+}
+
+export interface CustomPayVerifyField {
+  id: string;
+  label: string;
+  placeholder?: string;
+  required: boolean;
+}
+
+export interface CustomPaymentMethod {
+  id: string;
+  name: string;
+  subtitle: string;
+  photoUrl: string;
+  active: boolean;
+  details: CustomPayDetailRow[];
+  verifyFields: CustomPayVerifyField[];
+  screenshotEnabled: boolean;
+  screenshotRequired: boolean;
+}
+
+export interface OrderPaymentProof {
+  methodId?: string;
+  methodName?: string;
+  fields?: Array<{ label: string; value: string }>;
+  screenshotUrl?: string;
+}
+
 export interface Settings {
   storeName: string;
   logo: string;
@@ -333,6 +368,7 @@ export interface Settings {
   usdRate: number;
   crypto: boolean;
   cryptoCoins: CryptoCoin[];
+  customPaymentMethods: CustomPaymentMethod[];
   messagingApps: MessagingApp[];
   pickup: boolean;
   pickupAddress: string;

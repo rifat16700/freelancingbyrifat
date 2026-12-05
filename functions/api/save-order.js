@@ -11,6 +11,7 @@ export async function onRequestPost(context) {
 
     try {
         await ensureBrandSchema(env);
+        try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN payment_proof TEXT DEFAULT NULL").run(); } catch (e) {}
 
         const rawBody = await request.json();
 
@@ -23,9 +24,9 @@ export async function onRequestPost(context) {
             INSERT INTO orders (
                 id, customer_name, customer_phone, customer_email, division, district, upazila, address,
                 items, addons, subtotal, addon_total, delivery_charge, promo_code, promo_discount,
-                grand_total, advance_payable, payment_method, payment_status, payment_trx_id, payment_sender,
+                grand_total, advance_payable, payment_method, payment_status, payment_trx_id, payment_sender, payment_proof,
                 status, order_type, brand_id, order_group_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
         const savedIds = [];
@@ -33,16 +34,20 @@ export async function onRequestPost(context) {
             const {
                 id, customer_name, customer_phone, customer_email, division, district, upazila, address,
                 items, addons, subtotal, addon_total, delivery_charge, promo_code, promo_discount,
-                grand_total, advance_payable, payment_method, payment_status, payment_trx_id, payment_sender,
+                grand_total, advance_payable, payment_method, payment_status, payment_trx_id, payment_sender, payment_proof,
                 status, order_type, brand_id, order_group_id
             } = body;
+
+            const proofStr = payment_proof
+                ? (typeof payment_proof === 'string' ? payment_proof : JSON.stringify(payment_proof))
+                : null;
 
             const params = [
                 id, customer_name, customer_phone, customer_email || null, division || null, district, upazila, address,
                 typeof items === 'string' ? items : JSON.stringify(items || []),
                 typeof addons === 'string' ? addons : JSON.stringify(addons || []),
                 subtotal, addon_total || 0, delivery_charge, promo_code || null, promo_discount || 0,
-                grand_total, advance_payable || 0, payment_method, payment_status || 'Unpaid', payment_trx_id || null, payment_sender || null,
+                grand_total, advance_payable || 0, payment_method, payment_status || 'Unpaid', payment_trx_id || null, payment_sender || null, proofStr,
                 status || 'Pending', order_type || 'delivery',
                 brand_id || null, order_group_id || null
             ];

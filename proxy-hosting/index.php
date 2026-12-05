@@ -1729,9 +1729,9 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
     $sql = "INSERT INTO orders (
         id, customer_name, customer_phone, customer_email, division, district, upazila, address,
         items, addons, subtotal, addon_total, delivery_charge, promo_code, promo_discount,
-        grand_total, advance_payable, payment_method, payment_status, payment_trx_id, payment_sender,
+        grand_total, advance_payable, payment_method, payment_status, payment_trx_id, payment_sender, payment_proof,
         status, order_type, brand_id, order_group_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     $savedIds = [];
     foreach ($ordersList as $ord) {
@@ -1784,6 +1784,7 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
             $payStatus,
             !empty($ord['payment_trx_id']) ? (string)$ord['payment_trx_id'] : null,
             !empty($ord['payment_sender']) ? (string)$ord['payment_sender'] : null,
+            !empty($ord['payment_proof']) ? (is_string($ord['payment_proof']) ? $ord['payment_proof'] : json_encode($ord['payment_proof'], JSON_UNESCAPED_UNICODE)) : null,
             $statusVal,
             (string)($ord['order_type'] ?? 'delivery'),
             !empty($ord['brand_id']) ? (string)$ord['brand_id'] : null,
@@ -1791,9 +1792,10 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
         ];
         $res = d1Exec($sql, $params);
         if (!$res['success']) {
-            // Auto-add brand_id / order_group_id if missing and retry once
+            // Auto-add brand_id / order_group_id / payment_proof if missing and retry once
             d1Exec("ALTER TABLE orders ADD COLUMN brand_id TEXT DEFAULT NULL");
             d1Exec("ALTER TABLE orders ADD COLUMN order_group_id TEXT DEFAULT NULL");
+            d1Exec("ALTER TABLE orders ADD COLUMN payment_proof TEXT DEFAULT NULL");
             $res = d1Exec($sql, $params);
             if (!$res['success']) {
                 http_response_code(500);
@@ -2263,9 +2265,11 @@ if (strpos($endpoint, 'update-settings') !== false && $method === 'POST') {
     $p = readJsonBody();
     $adminUser = requireAdminAuth($p, 'settings', 'edit');
 
-    // Safe auto-migration for newer settings columns
+    // Safe auto-migration for newer settings & orders columns
     d1Exec("ALTER TABLE settings ADD COLUMN ai_config TEXT DEFAULT ''");
     d1Exec("ALTER TABLE settings ADD COLUMN web3_wallet_address TEXT DEFAULT ''");
+    d1Exec("ALTER TABLE settings ADD COLUMN custom_payment_methods TEXT DEFAULT '[]'");
+    d1Exec("ALTER TABLE orders ADD COLUMN payment_proof TEXT DEFAULT NULL");
 
     $sql = "UPDATE settings SET
         store_name=?, logo_url=?, favicon_url=?, footer_text=?, whatsapp_number=?, facebook_url=?, instagram_url=?, youtube_url=?,
@@ -2274,7 +2278,7 @@ if (strpos($endpoint, 'update-settings') !== false && $method === 'POST') {
         telegram_main_bot=?, telegram_main_chats=?, telegram_draft_bot=?, telegram_draft_chat=?, messaging_apps=?,
         allow_pickup=?, store_address=?, store_map_link=?, pickup_bot_token=?, pickup_chat_id=?, binance_pay_uid=?,
         binance_proxy_url=?, binance_api_key=?, binance_api_secret=?, usd_to_bdt_rate=?, verify_mode=?, supabase_edge_url=?,
-        hf_api_url=?, crypto_coins=?, review_imgbb_key=?,
+        hf_api_url=?, crypto_coins=?, custom_payment_methods=?, review_imgbb_key=?,
         seo_title=?, seo_description=?, seo_keywords=?, seo_og_image=?, google_site_verification=?, site_url=?, ai_config=?, web3_wallet_address=?
         WHERE id=1";
 
@@ -2300,6 +2304,7 @@ if (strpos($endpoint, 'update-settings') !== false && $method === 'POST') {
         $p['usd_to_bdt_rate'] ?? 120, $p['verify_mode'] ?? '', $p['supabase_edge_url'] ?? '',
         $p['hf_api_url'] ?? '',
         is_string($p['crypto_coins'] ?? null) ? $p['crypto_coins'] : json_encode($p['crypto_coins'] ?? []),
+        is_string($p['custom_payment_methods'] ?? null) ? $p['custom_payment_methods'] : json_encode($p['custom_payment_methods'] ?? [], JSON_UNESCAPED_UNICODE),
         $p['review_imgbb_key'] ?? '',
         $p['seo_title'] ?? '', $p['seo_description'] ?? '', $p['seo_keywords'] ?? '',
         $p['seo_og_image'] ?? '', $p['google_site_verification'] ?? '', $siteUrlRaw,
@@ -2527,12 +2532,15 @@ if (strpos($endpoint, 'checkout-data') !== false) {
 
     $mergedSettings = mergeBrandSettings($rawSettings, $activeBrand);
     $merchantWallet = trim((string)($mergedSettings['web3_wallet_address'] ?? ''));
-    if ($merchantWallet === '' && !empty($mergedSettings['ai_config'])) {
-        $aiCfg = is_string($mergedSettings['ai_config']) ? json_decode($mergedSettings['ai_config'], true) : $mergedSettings['ai_config'];
-        if (is_array($aiCfg) && !empty($aiCfg['web3WalletAddress'])) {
-            $merchantWallet = trim((string)$aiCfg['web3WalletAddress']);
-            $mergedSettings['web3_wallet_address'] = $merchantWallet;
-        }
+    $aiCfg = !empty($mergedSettings['ai_config'])
+        ? (is_string($mergedSettings['ai_config']) ? json_decode($mergedSettings['ai_config'], true) : $mergedSettings['ai_config'])
+        : null;
+    if ($merchantWallet === '' && is_array($aiCfg) && !empty($aiCfg['web3WalletAddress'])) {
+        $merchantWallet = trim((string)$aiCfg['web3WalletAddress']);
+        $mergedSettings['web3_wallet_address'] = $merchantWallet;
+    }
+    if ((empty($mergedSettings['custom_payment_methods']) || $mergedSettings['custom_payment_methods'] === '[]') && is_array($aiCfg) && !empty($aiCfg['customPaymentMethods'])) {
+        $mergedSettings['custom_payment_methods'] = json_encode($aiCfg['customPaymentMethods'], JSON_UNESCAPED_UNICODE);
     }
     if ($merchantWallet === '') {
         $merchantWallet = getEnvAny(['MERCHANT_WALLET']);

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, CheckCircle2, CreditCard, Eye, EyeOff, Globe, MapPin, MessageCircle, Plug, Plus, Save, Search, Settings as Cog, Store, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, CreditCard, Eye, EyeOff, Globe, Image, MapPin, MessageCircle, Pencil, Plug, Plus, Save, Search, Settings as Cog, Store, Trash2, Undo2, X } from "lucide-react";
 import { useStore } from "../store";
-import { Badge, Button, Card, CardHead, Field, Input, MediaPicker, PageHeader, Select, Textarea, Toggle } from "../components/ui";
+import { Badge, Button, Card, CardHead, ConfirmButton, Field, Input, MediaPicker, PageHeader, Select, Textarea, Toggle } from "../components/ui";
+import { CustomPaymentModal } from "../components/CustomPaymentModal";
 import { proxyFetch } from "../lib/api";
 import { cn } from "../utils/cn";
 import { downloadJSON, money } from "../lib/format";
-import type { CryptoCoin, MessagingApp } from "../types";
+import type { CryptoCoin, CustomPaymentMethod, MessagingApp } from "../types";
 
 type Tab = "store" | "social" | "messaging" | "seo" | "payments" | "orders" | "notify" | "integrations";
 const TABS: { id: Tab; label: string; icon: typeof Cog; bn: string }[] = [
@@ -45,6 +46,13 @@ function Secret({ value, onChange, placeholder }: { value: string; onChange: (v:
     <div className="relative">
       <Input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="pr-10" />
       <button type="button" onClick={() => setShow(!show)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+      <CustomPaymentModal
+        open={customModalOpen}
+        initial={editCustomPay}
+        imgbbKey={draft.reviewImgbbKey || draft.imgbbApiKey || ""}
+        onClose={() => setCustomModalOpen(false)}
+        onSave={saveCustomPay}
+      />
     </div>
   );
 }
@@ -66,6 +74,29 @@ export function Settings() {
   const [testing, setTesting] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [editCustomPay, setEditCustomPay] = useState<CustomPaymentMethod | null>(null);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+
+  const customMethods: CustomPaymentMethod[] = draft.customPaymentMethods || [];
+  const openNewCustomPay = () => {
+    setEditCustomPay(null);
+    setCustomModalOpen(true);
+  };
+  const openEditCustomPay = (m: CustomPaymentMethod) => {
+    setEditCustomPay(m);
+    setCustomModalOpen(true);
+  };
+  const saveCustomPay = (m: CustomPaymentMethod) => {
+    const exists = customMethods.some((x) => x.id === m.id);
+    const next = exists ? customMethods.map((x) => (x.id === m.id ? m : x)) : [...customMethods, m];
+    d({ customPaymentMethods: next });
+    setCustomModalOpen(false);
+    toast("Custom method updated — click Save changes below to save to DB", "info");
+  };
+  const toggleCustomPay = (id: string, active: boolean) =>
+    d({ customPaymentMethods: customMethods.map((x) => (x.id === id ? { ...x, active } : x)) });
+  const removeCustomPay = (id: string) =>
+    d({ customPaymentMethods: customMethods.filter((x) => x.id !== id) });
 
   useEffect(() => { setDraft(settings); }, [settings]);
 
@@ -208,6 +239,7 @@ export function Settings() {
     draft.nagadNumber && { n: "Nagad", c: "bg-orange-100 text-orange-700" },
     draft.advanceMode === "auto" && { n: "Online Gateway", c: "bg-sky-100 text-sky-700" },
     (draft.crypto || coins.length > 0) && { n: "Binance / Crypto", c: "bg-yellow-100 text-yellow-700" },
+    ...customMethods.filter((m) => m.active).map((m) => ({ n: m.name, c: "bg-indigo-100 text-indigo-700" })),
   ].filter(Boolean) as { n: string; c: string }[];
 
   const enabledAppsCount = (draft.messagingApps || []).filter((a) => a.enabled).length;
@@ -363,6 +395,68 @@ export function Settings() {
                   <Field label="Nagad Number"><Input value={draft.nagadNumber} onChange={(e) => d({ nagadNumber: e.target.value })} placeholder="01XXXXXXXXX" maxLength={11} /></Field>
                   <Field label="Manual Binance Pay UID"><Input value={draft.binanceManualUid} onChange={(e) => d({ binanceManualUid: e.target.value })} placeholder="e.g. 123456789" /></Field>
                 </div>
+              </Section>
+
+              <Section
+                title="Custom Payment Methods"
+                sub="Add banks, mobile wallets, or any custom manual method with flexible details, verification fields, and ImgBB screenshot proof."
+                right={
+                  <Button size="sm" variant="primary" icon={<Plus size={14} />} onClick={openNewCustomPay}>
+                    Add payment method
+                  </Button>
+                }
+              >
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                  <div className="grid gap-2.5 sm:grid-cols-12 sm:items-end">
+                    <div className="sm:col-span-9">
+                      <Field label="ImgBB API Key (Gateway photos & customer screenshots)" hint="ImgBB URL is saved directly in D1 so customer payment screenshots stay lightweight.">
+                        <Secret value={draft.reviewImgbbKey || draft.imgbbApiKey} onChange={(v) => d({ reviewImgbbKey: v, imgbbApiKey: v })} placeholder="Your ImgBB API Key" />
+                      </Field>
+                    </div>
+                    <div className="sm:col-span-3 flex justify-end">
+                      <Button size="sm" onClick={testReviewImgbbKey} disabled={testing === "imgbb"} className="w-full sm:w-auto">
+                        {testing === "imgbb" ? "Testing…" : "Test ImgBB"}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                {customMethods.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                    No custom payment methods added yet. Click <b>Add payment method</b> to create Bank Transfer, Rocket, Upay, etc.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {customMethods.map((cm) => (
+                      <div key={cm.id} className={cn("flex flex-wrap items-center gap-3 rounded-2xl border p-3.5 transition", cm.active ? "border-slate-200 bg-white" : "border-slate-200/70 bg-slate-50/70 opacity-75")}>
+                        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                          {cm.photoUrl ? (
+                            <img src={cm.photoUrl} alt={cm.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <Image size={18} className="text-slate-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-slate-900">{cm.name}</span>
+                            <Badge tone={cm.active ? "green" : "slate"}>{cm.active ? "Active" : "Off"}</Badge>
+                            <Badge tone="indigo">{cm.details.length} details</Badge>
+                            <Badge tone="slate">{cm.verifyFields.length} verify fields</Badge>
+                            <Badge tone={cm.screenshotEnabled ? (cm.screenshotRequired ? "amber" : "blue") : "slate"}>
+                              {cm.screenshotEnabled ? (cm.screenshotRequired ? "Screenshot: Required" : "Screenshot: Optional") : "No Screenshot"}
+                            </Badge>
+                          </div>
+                          {cm.subtitle && <div className="mt-0.5 truncate text-xs text-slate-500">{cm.subtitle}</div>}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Toggle checked={cm.active} onChange={(v) => toggleCustomPay(cm.id, v)} />
+                          <Button size="sm" icon={<Pencil size={13} />} onClick={() => openEditCustomPay(cm)}>Edit</Button>
+                          <ConfirmButton onConfirm={() => removeCustomPay(cm.id)}><Trash2 size={15} /></ConfirmButton>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </Section>
 
               <Section title="⚡ Online Payment Gateway (v1 / v2)" sub="Automatic bKash/Nagad/Card checkout gateway.">
@@ -599,6 +693,13 @@ export function Settings() {
           </div>
         </div>
       )}
+      <CustomPaymentModal
+        open={customModalOpen}
+        initial={editCustomPay}
+        imgbbKey={draft.reviewImgbbKey || draft.imgbbApiKey || ""}
+        onClose={() => setCustomModalOpen(false)}
+        onSave={saveCustomPay}
+      />
     </div>
   );
 }

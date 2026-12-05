@@ -47,10 +47,15 @@ export async function onRequestGet(context) {
         ]);
 
         const rawSettings = (rawSettingsRes.results && rawSettingsRes.results.length) ? rawSettingsRes.results[0] : {};
-        if (!rawSettings.web3_wallet_address && rawSettings.ai_config) {
+        if (rawSettings.ai_config) {
             try {
                 const aiCfg = typeof rawSettings.ai_config === 'string' ? JSON.parse(rawSettings.ai_config) : rawSettings.ai_config;
-                if (aiCfg && aiCfg.web3WalletAddress) rawSettings.web3_wallet_address = aiCfg.web3WalletAddress;
+                if (!rawSettings.web3_wallet_address && aiCfg && aiCfg.web3WalletAddress) {
+                    rawSettings.web3_wallet_address = aiCfg.web3WalletAddress;
+                }
+                if ((!rawSettings.custom_payment_methods || rawSettings.custom_payment_methods === '[]') && aiCfg && Array.isArray(aiCfg.customPaymentMethods)) {
+                    rawSettings.custom_payment_methods = JSON.stringify(aiCfg.customPaymentMethods);
+                }
             } catch (e) {}
         }
         const mergedSettings = mergeSettingsWithBrand(rawSettings, activeBrand);

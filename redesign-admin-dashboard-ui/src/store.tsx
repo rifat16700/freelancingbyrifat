@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   Addon, AuthUser, Banner, Brand, BrandColors, Category, CryptoCoin, Customer,
-  LogEntry, MessagingApp, Order, OrderItem, PayStatus, Perm, Product, Promo, Review,
+  CustomPaymentMethod, LogEntry, MessagingApp, Order, OrderItem, OrderPaymentProof, PayStatus, Perm, Product, Promo, Review,
   Section, Session, Settings, Staff, Status, Variant, Zone,
 } from "./types";
 import { isValid } from "./lib/format";
@@ -92,6 +92,7 @@ const INITIAL_SETTINGS: Settings = {
   usdRate: 120,
   crypto: false,
   cryptoCoins: [],
+  customPaymentMethods: [],
   messagingApps: [],
   pickup: false,
   pickupAddress: "",
@@ -459,6 +460,34 @@ function useStoreValue() {
                   : [],
               }
         ),
+        customPaymentMethods: (safeJson<any[]>(sr.custom_payment_methods, [])?.length
+          ? safeJson<any[]>(sr.custom_payment_methods, [])
+          : (Array.isArray(aiCfg.customPaymentMethods) ? aiCfg.customPaymentMethods : [])
+        ).map((m: any, idx: number): CustomPaymentMethod => ({
+          id: String(m?.id || `cpm_${idx}`),
+          name: String(m?.name || ""),
+          subtitle: String(m?.subtitle || ""),
+          photoUrl: String(m?.photoUrl || ""),
+          active: m?.active !== false,
+          details: Array.isArray(m?.details)
+            ? m.details.map((d: any, di: number) => ({
+                id: String(d?.id || `dt_${idx}_${di}`),
+                header: String(d?.header || ""),
+                value: String(d?.value || ""),
+                copyable: d?.copyable !== false,
+              }))
+            : [],
+          verifyFields: Array.isArray(m?.verifyFields)
+            ? m.verifyFields.map((vf: any, vi: number) => ({
+                id: String(vf?.id || `vf_${idx}_${vi}`),
+                label: String(vf?.label || ""),
+                placeholder: String(vf?.placeholder || ""),
+                required: vf?.required !== false,
+              }))
+            : [],
+          screenshotEnabled: Boolean(m?.screenshotEnabled),
+          screenshotRequired: Boolean(m?.screenshotRequired),
+        })),
         messagingApps: (safeJson<any[]>(sr.messaging_apps, []) || []).map((a: any): MessagingApp => ({
           key: String(a?.key || ""),
           name: String(a?.name || a?.key || ""),
@@ -674,6 +703,8 @@ function useStoreValue() {
             advance: Number(o.advance_payable ?? 0),
             method: String(o.payment_method || "COD"),
             trxId: o.payment_trx_id || o.transaction_id || undefined,
+            sender: o.payment_sender || undefined,
+            paymentProof: safeJson<OrderPaymentProof | undefined>(o.payment_proof, undefined),
             payStatus,
             status,
             type: o.order_type === "pickup" ? "pickup" : "delivery",
@@ -1523,6 +1554,7 @@ function useStoreValue() {
       supabase_edge_url: next.supabaseEdgeUrl,
       hf_api_url: next.hfApiUrl,
       crypto_coins: JSON.stringify(next.cryptoCoins || []),
+      custom_payment_methods: JSON.stringify(next.customPaymentMethods || []),
       review_imgbb_key: next.reviewImgbbKey || next.imgbbApiKey,
       seo_title: next.seoTitle,
       seo_description: next.seoDesc,
@@ -1546,6 +1578,7 @@ function useStoreValue() {
         notifyReview: next.notifyReview,
         notifyLowStock: next.notifyLowStock,
         web3WalletAddress: (next.web3WalletAddress || "").trim(),
+        customPaymentMethods: next.customPaymentMethods || [],
       }),
     };
 

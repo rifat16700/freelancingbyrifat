@@ -293,10 +293,41 @@ export function Orders() {
               <div className="space-y-2 rounded-2xl bg-slate-50 p-4 text-sm">
                 {([["Subtotal", money(open.subtotal)], open.promoDiscount ? [`Coupon ${open.promoCode}`, "−" + money(open.promoDiscount)] : null, ["Delivery", open.deliveryDiscount ? `Free (saved ${money(open.deliveryDiscount)})` : money(open.deliveryCharge)], open.addonTotal ? [`Add-ons (${open.addons.join(", ")})`, money(open.addonTotal)] : null] as ([string, string] | null)[]).filter(Boolean).map((r, i) => <div key={i} className="flex justify-between text-slate-600"><span>{r![0]}</span><span>{r![1]}</span></div>)}
                 <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900"><span>Total</span><span>{money(open.grand)}</span></div>
-                <div className="flex justify-between text-slate-600"><span>Method</span><span>{open.method}{open.trxId ? ` · TrxID: ${open.trxId}` : ""}</span></div>
+                <div className="flex justify-between text-slate-600"><span>Method</span><span>{open.method}{open.trxId ? ` · TrxID: ${open.trxId}` : ""}{open.sender ? ` · Sender: ${open.sender}` : ""}</span></div>
                 <div className="flex justify-between text-slate-600"><span>Advance paid</span><span>{money(open.advance)}</span></div>
                 <div className="flex justify-between font-semibold text-indigo-700"><span>Collect on delivery</span><span>{money(open.payStatus === "Paid" ? 0 : Math.max(0, open.grand - open.advance))}</span></div>
               </div>
+              {open.paymentProof && ((open.paymentProof.fields && open.paymentProof.fields.length > 0) || open.paymentProof.screenshotUrl) && (
+                <div className="mt-3 space-y-2 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5 text-xs">
+                  <div className="font-semibold uppercase tracking-wide text-indigo-900">
+                    Verification Proof{open.paymentProof.methodName ? ` (${open.paymentProof.methodName})` : ""}
+                  </div>
+                  {open.paymentProof.fields?.map((f, idx) => (
+                    <div key={idx} className="flex items-start justify-between gap-3 border-b border-indigo-100/80 pb-1.5 last:border-0 last:pb-0">
+                      <span className="text-slate-500">{f.label}</span>
+                      <span className="text-right font-semibold text-slate-800 break-all">{f.value || "—"}</span>
+                    </div>
+                  ))}
+                  {open.paymentProof.screenshotUrl && (
+                    <div className="pt-1">
+                      <div className="mb-1.5 text-slate-500">Payment Screenshot (ImgBB)</div>
+                      <a
+                        href={open.paymentProof.screenshotUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 transition hover:border-indigo-300"
+                      >
+                        <img
+                          src={open.paymentProof.screenshotUrl}
+                          alt="Payment screenshot"
+                          className="h-14 w-14 rounded-lg object-cover border border-slate-100"
+                        />
+                        <span className="font-semibold text-indigo-700 underline">View full screenshot</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
               {canEdit && open.payStatus !== "Paid" && open.status !== "Cancelled" && (
                 <Button className="mt-3" size="sm" onClick={() => { orders.update(open.id, { payStatus: "Paid", failed: false }); toast("Marked as paid"); log("Payment marked paid", open.id); }}>
                   Mark as paid
