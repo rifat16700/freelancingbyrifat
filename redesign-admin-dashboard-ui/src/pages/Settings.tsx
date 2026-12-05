@@ -49,7 +49,12 @@ function Secret({ value, onChange, placeholder }: { value: string; onChange: (v:
   );
 }
 function Section({ title, sub, children, right }: { title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) {
-  return <Card className="mb-5"><CardHead title={title} sub={sub} right={right} /><div className="space-y-4 px-5 pb-5">{children}</div></Card>;
+  return (
+    <Card className="mb-5">
+      <CardHead title={title} sub={sub} right={right} className="rounded-t-2xl border-b border-slate-100 bg-slate-50/60" />
+      <div className="space-y-3.5 px-5 py-4">{children}</div>
+    </Card>
+  );
 }
 
 export function Settings() {
@@ -336,7 +341,7 @@ export function Settings() {
 
               <Section title="Cash on delivery & advance" sub="Advance payments protect you from fake orders.">
                 <Toggle checked={draft.cod} onChange={(v) => d({ cod: v })} label="Allow Cash on Delivery (COD)" hint="Off = customers must pay online / bKash / Nagad first." />
-                <Toggle checked={draft.funPromise} onChange={(v) => d({ funPromise: v })} label="🤣 Fun promise checkboxes" hint="Light-hearted “I promise to receive the parcel” tick boxes for COD." />
+                <Toggle checked={draft.funPromise} onChange={(v) => d({ funPromise: v })} label="Fun promise checkboxes" hint="Light-hearted “I promise to receive the parcel” tick boxes for COD." />
                 <Toggle checked={draft.allowWhatsappOrder} onChange={(v) => d({ allowWhatsappOrder: v })} label="WhatsApp direct order button" hint="Quick WhatsApp button on product pages." />
                 <Field label="Advance amount (৳)" hint={draft.advanceAmount === 0 ? "No advance — pure COD" : draft.advanceAmount === -1 ? "Advance equals the delivery charge" : `Customers pay ${money(draft.advanceAmount)} in advance`}>
                   <div className="flex flex-wrap items-center gap-2">

@@ -75,18 +75,42 @@ export const PayBadge = ({ s }: { s: PayStatus }) => <Badge tone={s === "Paid" ?
 
 export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; hint?: ReactNode; disabled?: boolean }) {
   const sw = (
-    <button type="button" role="switch" disabled={disabled} aria-checked={checked} onClick={() => !disabled && onChange(!checked)} className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", checked ? "bg-emerald-500" : "bg-slate-300")}>
+    <button
+      type="button"
+      role="switch"
+      disabled={disabled}
+      aria-checked={checked}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!disabled) onChange(!checked);
+      }}
+      className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", checked ? "bg-emerald-500" : "bg-slate-300")}
+    >
       <span className={cn("absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition", checked && "translate-x-5")} />
     </button>
   );
   if (!label) return sw;
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
+    <div
+      onClick={() => !disabled && onChange(!checked)}
+      className={cn(
+        "flex items-center justify-between gap-4 rounded-xl border px-3.5 py-3 transition",
+        disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer",
+        checked
+          ? "border-emerald-200/80 bg-emerald-50/35 hover:border-emerald-300"
+          : "border-slate-200/80 bg-slate-50/50 hover:border-slate-300 hover:bg-slate-50"
+      )}
+    >
       <div className="min-w-0">
         <div className="text-sm font-medium text-slate-800">{label}</div>
         {hint && <div className="mt-0.5 text-xs text-slate-500">{hint}</div>}
       </div>
-      {sw}
+      <div className="flex shrink-0 items-center gap-2.5">
+        <span className={cn("text-[11px] font-semibold uppercase tracking-wide", checked ? "text-emerald-700" : "text-slate-400")}>
+          {checked ? "ON" : "OFF"}
+        </span>
+        {sw}
+      </div>
     </div>
   );
 }
