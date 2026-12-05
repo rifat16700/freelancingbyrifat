@@ -6,6 +6,7 @@ import type {
 } from "./types";
 import { isValid } from "./lib/format";
 import { d1AdminBatch, d1AdminQuery, d1BatchQuery, getAdminToken, proxyFetch, recordApiDebug } from "./lib/api";
+import { hasFeature } from "./lib/features";
 import { MODULES } from "./data/demo";
 
 export interface Coll<T> {
@@ -1134,10 +1135,11 @@ function useStoreValue() {
           if (patch.payStatus !== undefined) upData.payment_status = cur.payStatus;
           if (patch.trxId !== undefined) upData.payment_trx_id = cur.trxId;
           if (Object.keys(upData).length > 0) {
-            proxyFetch<{ success?: boolean; generated_coupon?: any }>("/update-order", { id, upData })
+            const allowRepeat = hasFeature("rep");
+            proxyFetch<{ success?: boolean; generated_coupon?: any }>("/update-order", { id, upData, allow_repeat_reward: allowRepeat })
               .then((res) => {
                 const gc = res?.generated_coupon;
-                if (gc?.code) {
+                if (allowRepeat && gc?.code) {
                   toast(`Repeat reward coupon ready: ${gc.code}`, "ok");
                   setPromosList((pPrev) => {
                     const createdPromo: Promo = {

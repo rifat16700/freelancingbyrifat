@@ -91,26 +91,74 @@ export function Orders() {
   };
   const exportCSV = () => downloadCSV("orders.csv", ["Order", "Date", "Customer", "Phone", "District", "Items", "Total", "Method", "Payment", "Status", "Courier", "Tracking"], list.map((o) => [o.id, o.date.slice(0, 16), o.customerName, o.customerPhone, o.district, o.items.map((i) => `${i.name} x${i.qty}`).join("; "), o.grand, o.method, o.payStatus, o.status, o.courierName || "", o.trackingNumber || ""]));
 
-  const invoice = (o: Order) => {
+  const openPremiumInvoice = (o: Order, printType: "bill" | "full") => {
     const b = brandOf(o.brandId);
-    const sName = b && !b.isMain ? b.name : settings.storeName;
-    const w = window.open("", "_blank", "width=760,height=900");
-    if (!w) return toast("Allow pop-ups to print", "err");
-    w.document.write(`<html><head><title>Invoice ${o.id}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:32px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px}h1{margin:0;color:${b?.color || "#8b1a1a"}}.r{text-align:right}.box{border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-top:14px}</style></head><body><h1>${sName}</h1><p style="margin:4px 0;color:#64748b">Invoice <b>${o.id}</b> · ${dateFull(o.date)}</p><div class="box"><b>${o.customerName}</b><br/>📞 ${o.customerPhone}<br/>📍 ${o.type === "pickup" ? "Store Pickup — " + settings.pickupAddress : `${o.address}, ${o.upazila}, ${o.district}, ${o.division}`}</div><table><tr><th>Item</th><th>Variant</th><th>Qty</th><th class=r>Price</th></tr>${o.items.map((i) => `<tr><td>${i.name}</td><td>${i.color} / ${i.size}</td><td>${i.qty}</td><td class=r>${money(i.price * i.qty)}</td></tr>`).join("")}</table><p class=r style="line-height:1.7">Subtotal: ${money(o.subtotal)}<br/>${o.promoDiscount ? `Discount (${o.promoCode || "Promo"}): −${money(o.promoDiscount)}<br/>` : ""}Delivery: ${money(o.deliveryCharge)}<br/>${o.addonTotal ? `Add-ons: ${money(o.addonTotal)}<br/>` : ""}<b>Grand Total: ${money(o.grand)}</b><br/>Advance Paid: ${money(o.advance)}<br/><b style="font-size:16px">Collect on Delivery (COD): ${money(o.payStatus === "Paid" ? 0 : Math.max(0, o.grand - o.advance))}</b></p></body></html>`);
-    w.document.close();
-    w.print();
+    const isMainBrand = !b || b.isMain || o.brandId === "main";
+    const payload = {
+      id: o.id,
+      created_at: o.date,
+      customer_name: o.customerName,
+      customer_phone: o.customerPhone,
+      customer_email: o.email || "",
+      division: o.division || "",
+      district: o.district || "",
+      upazila: o.upazila || "",
+      address: o.address || "",
+      items: (o.items || []).map((i) => ({
+        product_id: i.productId,
+        name: i.name,
+        quantity: i.qty,
+        price: i.price,
+        color: i.color,
+        size: i.size,
+        sku: i.sku || "",
+        image: i.image || "",
+      })),
+      addons: Array.isArray(o.addons) ? o.addons.join(", ") : "",
+      subtotal: o.subtotal,
+      addon_total: o.addonTotal || 0,
+      delivery_charge: o.deliveryCharge || 0,
+      delivery_discount: o.deliveryDiscount || 0,
+      promo_code: o.promoCode || "",
+      promo_discount: o.promoDiscount || 0,
+      grand_total: o.grand,
+      advance_payable: o.advance || 0,
+      payment_method: o.method,
+      payment_status: o.payStatus,
+      payment_trx_id: o.trxId || "",
+      status: o.status,
+      order_type: o.type,
+      brand_id: isMainBrand ? null : o.brandId,
+      order_group_id: o.orderGroupId || o.id,
+      _invoiceMode: "brand",
+      _brandInfo: !isMainBrand && b ? {
+        id: b.id,
+        name: b.name,
+        slug: b.slug || "",
+        logo_url: b.logoUrl || settings.logo || "",
+        phone: settings.whatsapp || "",
+        address: settings.pickupAddress || "",
+        is_main: false,
+      } : undefined,
+      _storeSettings: {
+        store_name: settings.storeName || "",
+        main_store_name: settings.storeName || "",
+        logo_url: settings.logo || "",
+        main_logo_url: settings.logo || "",
+        whatsapp_number: settings.whatsapp || "",
+        store_address: settings.pickupAddress || "",
+      },
+    };
+    try {
+      localStorage.setItem("print_order", JSON.stringify(payload));
+      localStorage.setItem("print_type", printType);
+    } catch {}
+    const w = window.open("/invoice", "_blank");
+    if (!w) toast("Allow pop-ups to open invoice", "err");
   };
 
-  const parcelSlip = (o: Order) => {
-    const b = brandOf(o.brandId);
-    const sName = b && !b.isMain ? b.name : settings.storeName;
-    const codDue = o.payStatus === "Paid" ? 0 : Math.max(0, o.grand - o.advance);
-    const w = window.open("", "_blank", "width=540,height=720");
-    if (!w) return toast("Allow pop-ups to print", "err");
-    w.document.write(`<html><head><title>Parcel Slip ${o.id}</title><style>body{font-family:system-ui,-apple-system,sans-serif;padding:20px;color:#0f172a}.card{border:2px solid #0f172a;border-radius:14px;padding:18px}.cod{font-size:24px;font-weight:800;border:2px dashed #0f172a;padding:10px;text-align:center;margin:14px 0;border-radius:10px}</style></head><body><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0f172a;padding-bottom:10px"><div><b style="font-size:18px">${sName}</b><div style="font-size:12px;color:#475569">Order: ${o.id} · ${dateFull(o.date)}</div></div><div style="text-align:right;font-size:12px"><b>${o.courierName || "Courier"}</b><br/>${o.trackingNumber || ""}</div></div><div style="margin-top:12px;font-size:15px;line-height:1.5"><b>SHIP TO:</b><br/><span style="font-size:18px;font-weight:700">${o.customerName}</span><br/>📞 <b>${o.customerPhone}</b><br/>📍 ${o.address}, ${o.upazila}, ${o.district}, ${o.division}</div><div class="cod">COD TO COLLECT: ${money(codDue)}</div><div style="font-size:13px"><b>Items (${o.items.reduce((s, i) => s + i.qty, 0)}):</b> ${o.items.map((i) => `${i.name} (${i.color}/${i.size}) ×${i.qty}`).join(", ")}</div></div></body></html>`);
-    w.document.close();
-    w.print();
-  };
+  const invoice = (o: Order) => openPremiumInvoice(o, "bill");
+  const parcelSlip = (o: Order) => openPremiumInvoice(o, "full");
 
   const copyCourierBlock = (o: Order) => {
     const codDue = o.payStatus === "Paid" ? 0 : Math.max(0, o.grand - o.advance);

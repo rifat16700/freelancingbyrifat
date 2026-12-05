@@ -2162,7 +2162,8 @@ if (strpos($endpoint, 'update-order') !== false && $method === 'POST') {
     }
 
     $generatedCoupon = null;
-    if (isset($upData['status']) && strtolower(trim((string)$upData['status'])) === 'delivered') {
+    $allowRepeatReward = !array_key_exists('allow_repeat_reward', $body) || !empty($body['allow_repeat_reward']);
+    if ($allowRepeatReward && isset($upData['status']) && strtolower(trim((string)$upData['status'])) === 'delivered') {
         $cfgRows = d1Query("SELECT * FROM promos WHERE is_repeated_config = 1 OR code = '__REPEATED_CFG__' LIMIT 1");
         $cfg = $cfgRows[0] ?? null;
         if ($cfg && intval($cfg['is_active'] ?? 0) === 1) {

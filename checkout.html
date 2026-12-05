@@ -1615,6 +1615,7 @@ function removePromo() {
 }
 
 async function applyPromo(providedCode) {
+    if (typeof window.hasFeature === 'function' && !window.hasFeature('prm')) return;
     var code = (providedCode !== undefined ? String(providedCode) : (document.getElementById('promoInput').value || '')).trim().toUpperCase();
     var msg = document.getElementById('promoMsg');
     
