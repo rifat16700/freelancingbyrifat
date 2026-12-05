@@ -31,20 +31,19 @@ export async function onRequestGet(context) {
         // Return all active promos (with brand_id included) so Checkout can validate global (brand_id IS NULL) vs brand-specific promos
         const p4 = env.DB.prepare("SELECT * FROM promos WHERE is_active=1 LIMIT 500");
 
-        let p5;
-        if (activeBrand) {
-            p5 = env.DB.prepare("SELECT id,name,base_price,flash_sale_price,gallery_images,variants,brand_id FROM products WHERE is_add_once=1 AND is_active=1 AND brand_id = ?").bind(activeBrand.id);
-        } else {
-            p5 = env.DB.prepare("SELECT id,name,base_price,flash_sale_price,gallery_images,variants,brand_id FROM products WHERE is_add_once=1 AND is_active=1 AND (brand_id IS NULL OR brand_id = '' OR show_on_main = 1)");
-        }
+        const p5 = activeBrand
+            ? env.DB.prepare("SELECT id,name,base_price,flash_sale_price,gallery_images,variants,brand_id FROM products WHERE is_add_once=1 AND is_active=1 AND brand_id = ?").bind(activeBrand.id)
+            : env.DB.prepare("SELECT id,name,base_price,flash_sale_price,gallery_images,variants,brand_id FROM products WHERE is_add_once=1 AND is_active=1 AND (brand_id IS NULL OR brand_id = '' OR show_on_main = 1)");
+        const p6 = env.DB.prepare("SELECT product_id, category_id FROM product_categories");
 
-        const [rawSettingsRes, zones, addons, promos, add_once, allBrands] = await Promise.all([
+        const [rawSettingsRes, zones, addons, promos, add_once, allBrands, prodCats] = await Promise.all([
             p1.all(),
             p2.all(),
             p3.all(),
             p4.all(),
             p5.all().catch(() => ({ results: [] })),
-            getAllActiveBrands(env)
+            getAllActiveBrands(env),
+            p6.all().catch(() => ({ results: [] }))
         ]);
 
         const rawSettings = (rawSettingsRes.results && rawSettingsRes.results.length) ? rawSettingsRes.results[0] : {};
@@ -64,6 +63,7 @@ export async function onRequestGet(context) {
             addons: addons.results || [],
             promos: promos.results || [],
             add_once: add_once.results || [],
+            product_categories: prodCats.results || [],
             web3_config: {
                 reown_project_id: env.REOWN_PROJECT_ID || "",
                 merchant_wallet: mergedSettings.web3_wallet_address || env.MERCHANT_WALLET || "",

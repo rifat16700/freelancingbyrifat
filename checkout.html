@@ -443,6 +443,7 @@ var promoCode = '', selectedAddons = [];
 var advancePayable = 0;
 var selectedPayMethod = '';
 var allPromos = [];
+var checkoutProdCats = [];
 var draftSent = false;
 var promoPaymentRestrictions = []; // payment methods required by applied coupon
 var promoFreeDelivery = false;     // if coupon gives free delivery
@@ -578,6 +579,7 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             p5 = masterPromise.then(function(r) {
                 var addOnceList = (r.success && r.data && r.data.add_once) ? r.data.add_once : [];
+                checkoutProdCats = (r.success && r.data && Array.isArray(r.data.product_categories)) ? r.data.product_categories : [];
                 return { data: addOnceList.map(function(d) { if(typeof d.gallery_images==='string') try{ d.gallery_images=JSON.parse(d.gallery_images); }catch(e){} if(typeof d.variants==='string') try{ d.variants=JSON.parse(d.variants); }catch(e){} return d; }) };
             });
         } else {
@@ -657,6 +659,33 @@ function renderSummaryItems() {
 
 var activePromoObj = null;
 
+function getPromoEligibleSubtotal(promo) {
+    if (!promo) return { eligibleSubtotal: 0, matchedCount: 0 };
+    var promoBrandId = promo.brand_id || null;
+    var appProds = Array.isArray(promo.applicable_products) ? promo.applicable_products.map(String) : [];
+    var appCats  = Array.isArray(promo.applicable_categories) ? promo.applicable_categories.map(String) : [];
+    var eligibleSubtotal = 0;
+    var matchedCount = 0;
+
+    cart.forEach(function(i) {
+        var pid = String(i.productId || i.id || '');
+        if (promoBrandId && String(i.brand_id || '') !== String(promoBrandId)) return;
+        if (appProds.length && appProds.indexOf(pid) === -1) return;
+        if (appCats.length) {
+            var itemCats = checkoutProdCats
+                .filter(function(pc) { return String(pc.product_id) === pid; })
+                .map(function(pc) { return String(pc.category_id); });
+            if (i.category_id) itemCats.push(String(i.category_id));
+            var catOk = itemCats.some(function(cid) { return appCats.indexOf(cid) !== -1; });
+            if (!catOk) return;
+        }
+        matchedCount++;
+        eligibleSubtotal += (parseFloat(i.price) || 0) * (i.quantity || 1);
+    });
+
+    return { eligibleSubtotal: eligibleSubtotal, matchedCount: matchedCount };
+}
+
 function updateSummaryTotals() {
     var subtotal = cart.reduce(function(s,i){return s+i.price*(i.quantity||1);},0);
     
@@ -664,13 +693,8 @@ function updateSummaryTotals() {
     var delDisc = 0;
     
     if (activePromoObj) {
-        var promoBrandId = activePromoObj.brand_id || null;
-        var eligibleSubtotal = subtotal;
-        if (promoBrandId) {
-            eligibleSubtotal = cart.reduce(function(s, i) {
-                return (String(i.brand_id || '') === String(promoBrandId)) ? (s + i.price * (i.quantity || 1)) : s;
-            }, 0);
-        }
+        var eligInfo = getPromoEligibleSubtotal(activePromoObj);
+        var eligibleSubtotal = eligInfo.eligibleSubtotal;
         var minSpend  = activePromoObj.min_spend || 0;
         if (eligibleSubtotal > 0 && eligibleSubtotal >= minSpend) {
             var discType  = activePromoObj.disc_type || 'flat';
@@ -690,9 +714,10 @@ function updateSummaryTotals() {
             
             if (delReward === 'free') {
                 delDisc = deliveryCharge;
+                if (delCap && delDisc > delCap) delDisc = delCap;
             } else if (delReward === 'amount' && delAmt) {
-                delDisc = parseFloat(delAmt);
-                if (delDisc > deliveryCharge) delDisc = deliveryCharge;
+                delDisc = Math.min(parseFloat(delAmt), deliveryCharge);
+                if (delCap && delDisc > delCap) delDisc = delCap;
             } else if (delReward === 'percent' && delAmt) {
                 delDisc = (parseFloat(delAmt)/100) * deliveryCharge;
                 if (delCap && delDisc > delCap) delDisc = delCap;
@@ -700,9 +725,10 @@ function updateSummaryTotals() {
         } else {
             activePromoObj = null;
             promoCode = '';
+            promoPaymentRestrictions = [];
             document.getElementById('promoInput').value = '';
             document.getElementById('promoMsg').innerHTML = '';
-            alert('Minimum spend for coupon not met anymore.');
+            alert(eligibleSubtotal <= 0 ? 'Cart items are no longer eligible for this coupon.' : 'Minimum spend for coupon not met anymore.');
         }
     }
     
@@ -929,6 +955,26 @@ function calcDelivery() {
 
     document.getElementById('deliveryInfo').style.display = 'block';
     document.getElementById('deliveryChargeLabel').textContent = '৳' + deliveryCharge;
+
+    if (activePromoObj && Array.isArray(activePromoObj.applicable_districts) && activePromoObj.applicable_districts.length) {
+        var distOk = activePromoObj.applicable_districts.some(function(d){ return String(d).toLowerCase() === district.toLowerCase(); });
+        if (!distOk) {
+            var allowedDists = activePromoObj.applicable_districts.join(', ');
+            activePromoObj = null;
+            promoCode = '';
+            promoPaymentRestrictions = [];
+            document.getElementById('promoInput').value = '';
+            var rmBtn = document.getElementById('removePromoBtn');
+            if (rmBtn) rmBtn.style.display = 'none';
+            var pMsg = document.getElementById('promoMsg');
+            if (pMsg) {
+                pMsg.innerHTML = '⚠️ District changed — coupon removed (only valid for: ' + allowedDists + ')';
+                pMsg.style.color = '#FF9500';
+            }
+            buildPaymentOptions();
+        }
+    }
+
     updateSummaryTotals();
 }
 
@@ -987,13 +1033,16 @@ function buildPaymentOptions() {
 
     // Calculate effective delivery after coupon discount
     var delDisc = 0;
+    var delCap = (activePromoObj && activePromoObj.del_disc_cap) ? activePromoObj.del_disc_cap : null;
     if (activePromoObj && activePromoObj.del_reward === 'free') {
         delDisc = deliveryCharge;
+        if (delCap && delDisc > delCap) delDisc = delCap;
     } else if (activePromoObj && activePromoObj.del_reward === 'amount' && activePromoObj.del_disc_amount) {
         delDisc = Math.min(parseFloat(activePromoObj.del_disc_amount), deliveryCharge);
+        if (delCap && delDisc > delCap) delDisc = delCap;
     } else if (activePromoObj && activePromoObj.del_reward === 'percent' && activePromoObj.del_disc_amount) {
         delDisc = (parseFloat(activePromoObj.del_disc_amount)/100) * deliveryCharge;
-        if (activePromoObj.del_disc_cap && delDisc > activePromoObj.del_disc_cap) delDisc = activePromoObj.del_disc_cap;
+        if (delCap && delDisc > delCap) delDisc = delCap;
     }
     var effectiveDelivery = Math.max(0, deliveryCharge - delDisc);
     var isFreeDelivery = (effectiveDelivery === 0 && !isPickup);
@@ -1418,32 +1467,46 @@ function applyPromo(providedCode) {
     var delAmt    = promo.del_disc_amount || null;
     var delCap    = promo.del_disc_cap    || null;
     var appProds  = Array.isArray(promo.applicable_products)   ? promo.applicable_products   : [];
+    var appCats   = Array.isArray(promo.applicable_categories) ? promo.applicable_categories : [];
     var appDists  = Array.isArray(promo.applicable_districts)  ? promo.applicable_districts  : [];
     var appPays   = Array.isArray(promo.applicable_payments)   ? promo.applicable_payments   : [];
 
-    // 0. Brand restriction check (NULL brand_id = global promo valid for all brands)
+    // 0. Brand, Product & Category restriction checks + eligibleSubtotal calculation
     var promoBrandId = promo.brand_id || null;
-    var eligibleSubtotal = subtotal;
     if (promoBrandId) {
-        eligibleSubtotal = cart.reduce(function(s, i) {
-            return (String(i.brand_id || '') === String(promoBrandId)) ? (s + i.price * (i.quantity || 1)) : s;
-        }, 0);
-        if (eligibleSubtotal <= 0) {
+        var hasBrandItem = cart.some(function(i) { return String(i.brand_id || '') === String(promoBrandId); });
+        if (!hasBrandItem) {
             msg.innerHTML = '⛔ এই কুপনটি কার্টের বর্তমান ব্র্যান্ডের প্রোডাক্টের জন্য প্রযোজ্য নয়';
             msg.style.color = 'var(--danger)'; return;
         }
     }
+    if (appProds.length) {
+        var appProdIds = appProds.map(String);
+        var matched = cart.some(function(i){ return appProdIds.indexOf(String(i.productId || i.id || '')) > -1; });
+        if (!matched) { msg.innerHTML = '⛔ Coupon not valid for products in your cart'; msg.style.color='var(--danger)'; return; }
+    }
+    if (appCats.length) {
+        var appCatIds = appCats.map(String);
+        var catMatched = cart.some(function(i) {
+            var pid = String(i.productId || i.id || '');
+            var itemCats = checkoutProdCats.filter(function(pc){ return String(pc.product_id) === pid; }).map(function(pc){ return String(pc.category_id); });
+            if (i.category_id) itemCats.push(String(i.category_id));
+            return itemCats.some(function(cid){ return appCatIds.indexOf(cid) !== -1; });
+        });
+        if (!catMatched) { msg.innerHTML = '⛔ Coupon not valid for categories in your cart'; msg.style.color='var(--danger)'; return; }
+    }
 
-    // 1. Min spend check
-    if (minSpend && eligibleSubtotal < minSpend) {
-        msg.innerHTML = '⛔ Minimum cart value of ৳' + minSpend + ' required';
+    var eligInfo = getPromoEligibleSubtotal(promo);
+    var eligibleSubtotal = eligInfo.eligibleSubtotal;
+    if (eligibleSubtotal <= 0) {
+        msg.innerHTML = '⛔ Coupon not valid for selected items in your cart';
         msg.style.color = 'var(--danger)'; return;
     }
 
-    // 2. Product restriction
-    if (appProds.length) {
-        var matched = cart.some(function(i){ return appProds.indexOf(i.productId || i.id) > -1; });
-        if (!matched) { msg.innerHTML = '⛔ Coupon not valid for products in your cart'; msg.style.color='var(--danger)'; return; }
+    // 1. Min spend check (only on eligible brand/category/product items)
+    if (minSpend && eligibleSubtotal < minSpend) {
+        msg.innerHTML = '⛔ Minimum eligible cart value of ৳' + minSpend + ' required';
+        msg.style.color = 'var(--danger)'; return;
     }
 
     // 3. District restriction
