@@ -9,9 +9,10 @@ import { go, useRoute } from "../router";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, IconView, Input, MediaPicker, Modal, PageHeader, SearchBox, Select, Stat, Tabs, Textarea, Th, Td, Thumb, Toggle, Progress } from "../components/ui";
 import { downloadCSV, money, num, pct } from "../lib/format";
 import { hasFeature } from "../lib/features";
-import { generatePermanentSku, uploadImageFile } from "../lib/api";
+import { generatePermanentSku, getImgThumb, uploadDualProductImage } from "../lib/api";
+import { BUILTIN_SIZE_GUIDE_PRESETS, deleteCustomSizePreset, loadCustomSizePresets, saveCustomSizePreset, type SizeGuidePreset } from "../data/sizeGuides";
 import { cn } from "../utils/cn";
-import type { Product, Variant } from "../types";
+import type { Product, SizeGuide, Variant } from "../types";
 
 const stockOf = (p: Product) => p.variants.reduce((s, v) => s + Object.values(v.sizes).reduce((a, b) => a + b, 0), 0);
 const blank = (brandId: string): Product => ({
@@ -154,7 +155,8 @@ export function Products() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {list.map((p) => {
             const st = stockOf(p), low = lowOf(p);
-            const heroImg = p.galleryImages?.[0];
+            const rawHero = p.galleryImages?.[0] || p.variants?.find((v) => v.image)?.image || "";
+            const heroImg = rawHero ? getImgThumb(rawHero) : "";
             return (
               <Card key={p.id} className={cn("group overflow-hidden transition hover:shadow-lg", !p.active && "opacity-70")}>
                 <div
@@ -471,6 +473,8 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
   const [htmlMode, setHtmlMode] = useState(false);
   const [aiLang, setAiLang] = useState<"hybrid" | "bn" | "en">("hybrid");
   const [generatingSeo, setGeneratingSeo] = useState(false);
+  const [customPresets, setCustomPresets] = useState<SizeGuidePreset[]>(() => loadCustomSizePresets());
+  const [presetSaveName, setPresetSaveName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const rteRef = useRef<HTMLDivElement>(null);
 
@@ -709,7 +713,10 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
     try {
       const uploaded: string[] = [];
       for (const f of files) {
-        const url = await uploadImageFile(f, { provider: settings.imageProvider, imgbbKey: settings.imgbbApiKey });
+        const url = await uploadDualProductImage(f, {
+          provider: settings.imageProvider,
+          imgbbKey: settings.imgbbApiKey || settings.reviewImgbbKey,
+        });
         if (url) uploaded.push(url);
       }
       if (uploaded.length) {
@@ -868,6 +875,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
       }
     >
       {/* ── Quick Auto-Import Card ── */}
+      {hasFeature("pimp") && (
       <div className="mb-4 rounded-2xl border border-dashed border-indigo-200 bg-gradient-to-r from-indigo-50/70 via-purple-50/40 to-indigo-50/70 p-3.5 shadow-sm">
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
@@ -926,6 +934,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
           </div>
         )}
       </div>
+      )}
 
       {/* ── Navigation Tabs ── */}
       <div className="mb-5 flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1">
@@ -1007,6 +1016,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                 placeholder="1450"
               />
             </Field>
+            {hasFeature("fls") && (
             <Field label="Flash Discount (৳)" hint="Final = Base Price − Discount">
               <Input
                 type="number"
@@ -1015,6 +1025,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                 placeholder="250"
               />
             </Field>
+            )}
             <Field label="Cost Price (৳)" hint="Private: for margin calculate">
               <Input
                 type="number"
@@ -1025,7 +1036,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             </Field>
           </div>
 
-          {p.flash > 0 && (
+          {hasFeature("fls") && p.flash > 0 && (
             <Field label="Flash Sale End Date">
               <Input
                 type="datetime-local"
@@ -1305,10 +1316,11 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
 
                 {/* Color Photo */}
                 <div className="pt-1">
-                  <label className="mb-1 block text-[11px] font-bold text-slate-500">Color Photo (Direct URL or R2 Upload)</label>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-500">Color Photo (Dual-Variant Compressed + Thumb)</label>
                   <MediaPicker
                     value={v.image || ""}
                     onChange={(url) => setVar(vi, (x) => ({ ...x, image: url }))}
+                    onUploadFile={(f) => uploadDualProductImage(f, { provider: settings.imageProvider, imgbbKey: settings.imgbbApiKey || settings.reviewImgbbKey })}
                     placeholder="Upload or paste image URL for this specific color…"
                   />
                 </div>
@@ -1418,6 +1430,223 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
           >
             + Add Color Variant
           </Button>
+
+          {/* ── Variant / Size Guide Builder ── */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-slate-900">Variant / Size Guide (Shown via Guide button next to Size)</div>
+                <div className="text-[11px] text-slate-500">Choose a category preset (Panjabi, Watch, Shoes, Gadget, etc.), customize it, or save your own reusable preset.</div>
+              </div>
+              <Toggle
+                checked={Boolean(p.sizeGuide?.enabled)}
+                onChange={(en) => {
+                  const base: SizeGuide = p.sizeGuide || BUILTIN_SIZE_GUIDE_PRESETS[0].guide;
+                  set("sizeGuide", { ...base, enabled: en });
+                }}
+                label="Show Size Guide"
+              />
+            </div>
+
+            {p.sizeGuide?.enabled && (
+              <div className="space-y-3 border-t border-slate-200 pt-3">
+                <div>
+                  <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">Presets</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BUILTIN_SIZE_GUIDE_PRESETS.map((pr) => {
+                      const active = p.sizeGuide?.presetId === pr.id;
+                      return (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          onClick={() => set("sizeGuide", {
+                            ...pr.guide,
+                            enabled: true,
+                            columns: [...pr.guide.columns],
+                            rows: pr.guide.rows.map((r) => [...r]),
+                          })}
+                          className={cn(
+                            "rounded-lg border px-2.5 py-1 text-xs font-semibold transition",
+                            active ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                          )}
+                        >
+                          {pr.label}
+                        </button>
+                      );
+                    })}
+                    {customPresets.map((pr) => {
+                      const active = p.sizeGuide?.presetId === pr.id;
+                      return (
+                        <div key={pr.id} className="inline-flex items-center overflow-hidden rounded-lg border border-emerald-300 bg-emerald-50">
+                          <button
+                            type="button"
+                            onClick={() => set("sizeGuide", {
+                              ...pr.guide,
+                              enabled: true,
+                              columns: [...pr.guide.columns],
+                              rows: pr.guide.rows.map((r) => [...r]),
+                            })}
+                            className={cn(
+                              "px-2.5 py-1 text-xs font-semibold",
+                              active ? "bg-emerald-600 text-white" : "text-emerald-800 hover:bg-emerald-100"
+                            )}
+                          >
+                            {pr.label}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCustomPresets(deleteCustomSizePreset(pr.id))}
+                            className="px-1.5 py-1 text-emerald-700 hover:bg-rose-100 hover:text-rose-700"
+                            title="Delete saved preset"
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Guide Title">
+                    <Input
+                      value={p.sizeGuide.title || ""}
+                      onChange={(e) => set("sizeGuide", { ...p.sizeGuide!, title: e.target.value })}
+                      placeholder="e.g. Panjabi Size Chart (Inches)"
+                      className="text-xs"
+                    />
+                  </Field>
+                  <Field label="Bottom Tip / Note (Optional)">
+                    <Input
+                      value={p.sizeGuide.note || ""}
+                      onChange={(e) => set("sizeGuide", { ...p.sizeGuide!, note: e.target.value })}
+                      placeholder="e.g. Slim fit — pick 1 size larger if loose fit preferred."
+                      className="text-xs"
+                    />
+                  </Field>
+                </div>
+
+                {/* Editable Matrix */}
+                <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Guide Table</span>
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          const cols = [...(p.sizeGuide?.columns || []), `Col ${(p.sizeGuide?.columns.length || 0) + 1}`];
+                          const rows = (p.sizeGuide?.rows || []).map((r) => [...r, "—"]);
+                          set("sizeGuide", { ...p.sizeGuide!, columns: cols, rows });
+                        }}
+                      >
+                        + Col
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="soft"
+                        onClick={() => {
+                          const cols = p.sizeGuide?.columns || ["Size", "Detail"];
+                          const rows = [...(p.sizeGuide?.rows || []), cols.map(() => "")];
+                          set("sizeGuide", { ...p.sizeGuide!, columns: cols, rows });
+                        }}
+                      >
+                        + Row
+                      </Button>
+                    </div>
+                  </div>
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr>
+                        {p.sizeGuide.columns.map((col, ci) => (
+                          <th key={ci} className="p-1">
+                            <div className="flex items-center gap-1">
+                              <Input
+                                value={col}
+                                onChange={(e) => {
+                                  const cols = p.sizeGuide!.columns.map((c, idx) => (idx === ci ? e.target.value : c));
+                                  set("sizeGuide", { ...p.sizeGuide!, columns: cols });
+                                }}
+                                className="h-7 px-2 text-[11px] font-bold"
+                              />
+                              {p.sizeGuide!.columns.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const cols = p.sizeGuide!.columns.filter((_, idx) => idx !== ci);
+                                    const rows = p.sizeGuide!.rows.map((r) => r.filter((_, idx) => idx !== ci));
+                                    set("sizeGuide", { ...p.sizeGuide!, columns: cols, rows });
+                                  }}
+                                  className="text-slate-400 hover:text-rose-600"
+                                >
+                                  <X size={12} />
+                                </button>
+                              )}
+                            </div>
+                          </th>
+                        ))}
+                        <th className="w-7" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {p.sizeGuide.rows.map((row, ri) => (
+                        <tr key={ri}>
+                          {p.sizeGuide!.columns.map((_, ci) => (
+                            <td key={ci} className="p-1">
+                              <Input
+                                value={row[ci] ?? ""}
+                                onChange={(e) => {
+                                  const rows = p.sizeGuide!.rows.map((r, rIdx) =>
+                                    rIdx === ri ? p.sizeGuide!.columns.map((__, cIdx) => (cIdx === ci ? e.target.value : r[cIdx] ?? "")) : r
+                                  );
+                                  set("sizeGuide", { ...p.sizeGuide!, rows });
+                                }}
+                                className="h-7 px-2 text-xs"
+                              />
+                            </td>
+                          ))}
+                          <td className="p-1 text-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rows = p.sizeGuide!.rows.filter((_, rIdx) => rIdx !== ri);
+                                set("sizeGuide", { ...p.sizeGuide!, rows });
+                              }}
+                              className="text-slate-300 hover:text-rose-600"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Save as Reusable Custom Preset */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Input
+                    value={presetSaveName}
+                    onChange={(e) => setPresetSaveName(e.target.value)}
+                    placeholder="Preset name (e.g. Winter Hoodie Chart)"
+                    className="h-8 flex-1 min-w-[200px] text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      const next = saveCustomSizePreset(presetSaveName || p.sizeGuide!.title, p.sizeGuide!);
+                      setCustomPresets(next);
+                      setPresetSaveName("");
+                      toast("Custom size guide preset saved ✔");
+                    }}
+                  >
+                    Save as Custom Preset
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1425,8 +1654,8 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
       {activeTab === "4. Photos & Video" && (
         <div className="space-y-5">
           <Field
-            label="Product Gallery Photos"
-            hint="Upload high-res photos to Cloudflare R2 / Server or paste direct URLs. First photo will be the main cover."
+            label="Product Gallery Photos (Primary / Non-Color Main Photos)"
+            hint="Non-color photos added here are used as the Main Cover first! Each upload auto-saves both an optimized Main image and a fast ultra-light Thumbnail."
           >
             <div className="mb-3 flex flex-wrap gap-2">
               <div className="flex-1 min-w-[240px]">
@@ -1454,7 +1683,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
               {(p.galleryImages || []).map((img, idx) => (
                 <div key={idx} className="group relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
-                  <img src={img} alt="" className="h-full w-full object-cover" />
+                  <img src={getImgThumb(img)} alt="" className="h-full w-full object-cover" />
                   {idx === 0 && (
                     <span className="absolute left-2 top-2 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
                       Cover
@@ -1484,6 +1713,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
           </Field>
 
           {/* 12 Video Platforms Selector */}
+          {hasFeature("pvid") && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
               <Film size={15} className="text-indigo-600" />
@@ -1514,6 +1744,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
               Auto Detect automatically parses YouTube Shorts, Facebook Reels, TikTok embeds, and Vimeo videos.
             </p>
           </div>
+          )}
         </div>
       )}
 
@@ -1529,10 +1760,12 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                   Product &amp; Photo SEO (P-to-P Metadata Automation)
                 </span>
               </div>
+              {hasFeature("iseo") && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Auto EXIF Injector Active
               </span>
+              )}
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
@@ -1542,6 +1775,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-700">🏷️ Product Focus Tags / Keywords</label>
               <div className="flex flex-wrap items-center gap-2">
+                {hasFeature("aig") && (
                 <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs">
                   <span className="font-bold text-slate-500">🌐 AI Lang:</span>
                   <select
@@ -1554,6 +1788,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                     <option value="en">🇬🇧 English</option>
                   </select>
                 </div>
+                )}
                 <Button size="sm" variant="soft" onClick={appendAutoTags} title="Append store & category keywords">
                   ➕ Auto Tags
                 </Button>
@@ -1659,18 +1894,22 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
               label="Active (visible on store)"
               hint="Turn off to temporarily hide without deleting."
             />
+            {hasFeature("fls") && (
             <Toggle
               checked={p.featured}
               onChange={(v) => set("featured", v)}
               label="Featured in Flash Deals Section"
               hint="Shows on the homepage flash deals row with countdown."
             />
+            )}
+            {hasFeature("ado") && (
             <Toggle
               checked={p.addOnce}
               onChange={(v) => set("addOnce", v)}
               label="🛍️ Add-Once Product (One-Tap Checkout Popup)"
               hint="ON করলে checkout-এ Add-Once popup-এ এক ক্লিকে অ্যাড করার অফার দেখাবে।"
             />
+            )}
           </div>
         </div>
       )}

@@ -205,6 +205,90 @@ export async function uploadImageFile(file: File, opts?: { provider?: string; im
   return await compressImageToDataUrl(file, 960, 0.84);
 }
 
+export function getImgMain(url: string): string {
+  const s = String(url || "").trim();
+  const idx = s.indexOf("#rx_thumb=");
+  return idx === -1 ? s : s.slice(0, idx);
+}
+
+export function getImgThumb(url: string): string {
+  const s = String(url || "").trim();
+  const idx = s.indexOf("#rx_thumb=");
+  if (idx === -1) return s;
+  try {
+    return decodeURIComponent(s.slice(idx + 10)) || s.slice(0, idx);
+  } catch {
+    return s.slice(0, idx);
+  }
+}
+
+export function compressImageToBlob(file: File, maxDim: number, quality: number, suffix = "opt"): Promise<File> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onerror = () => resolve(file);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(file);
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(file);
+        ctx.drawImage(img, 0, 0, w, h);
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "img";
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              resolve(new File([blob], `${baseName}_${suffix}.webp`, { type: "image/webp" }));
+            } else {
+              canvas.toBlob(
+                (jpgBlob) => {
+                  if (jpgBlob) resolve(new File([jpgBlob], `${baseName}_${suffix}.jpg`, { type: "image/jpeg" }));
+                  else resolve(file);
+                },
+                "image/jpeg",
+                quality
+              );
+            }
+          },
+          "image/webp",
+          quality
+        );
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadDualProductImage(file: File, opts?: { provider?: string; imgbbKey?: string }): Promise<string> {
+  // SVG icons don't need raster compression
+  if (file.type === "image/svg+xml" || /\.svg$/i.test(file.name)) {
+    return await uploadImageFile(file, opts);
+  }
+  const [mainFile, thumbFile] = await Promise.all([
+    compressImageToBlob(file, 1280, 0.82, "main"),
+    compressImageToBlob(file, 360, 0.58, "thumb"),
+  ]);
+  const [mainUrl, thumbUrl] = await Promise.all([
+    uploadImageFile(mainFile, opts),
+    uploadImageFile(thumbFile, opts).catch(() => ""),
+  ]);
+  const cleanMain = getImgMain(mainUrl);
+  const cleanThumb = getImgMain(thumbUrl);
+  if (/^https?:\/\//i.test(cleanMain) && /^https?:\/\//i.test(cleanThumb) && cleanThumb !== cleanMain) {
+    return `${cleanMain}#rx_thumb=${encodeURIComponent(cleanThumb)}`;
+  }
+  return mainUrl;
+}
+
 export function compressImageToDataUrl(file: File, maxDim = 960, quality = 0.84): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

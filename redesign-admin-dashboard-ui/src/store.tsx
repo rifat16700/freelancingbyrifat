@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type {
   Addon, AuthUser, Banner, Brand, BrandColors, Category, CryptoCoin, Customer,
   CustomPaymentMethod, LogEntry, MessagingApp, Order, OrderItem, OrderPaymentProof, PayStatus, Perm, Product, Promo, Review,
-  Section, Session, Settings, Staff, Status, Variant, Zone,
+  Section, Session, Settings, SizeGuide, Staff, Status, Variant, Zone,
 } from "./types";
 import { isValid } from "./lib/format";
 import { d1AdminBatch, d1AdminQuery, d1BatchQuery, getAdminToken, proxyFetch, recordApiDebug } from "./lib/api";
@@ -637,6 +637,7 @@ function useStoreValue() {
             videoType: p.video_type ? String(p.video_type) : "auto",
             desc: String(p.description || ""),
             variants,
+            sizeGuide: safeJson<SizeGuide | undefined>(p.size_guide, undefined),
             tags: String(p.tags || ""),
             seoTitle: String(p.seo_title || ""),
             seoSlug: String(p.slug || ""),
@@ -1076,6 +1077,7 @@ function useStoreValue() {
     video_type: p.videoType || "auto",
     sku: p.sku || "",
     variants: serializeVariantsForD1(p.variants),
+    size_guide: p.sizeGuide ? JSON.stringify(p.sizeGuide) : "",
     is_active: p.active ? 1 : 0,
     is_featured: p.featured ? 1 : 0,
     is_add_once: p.addOnce ? 1 : 0,

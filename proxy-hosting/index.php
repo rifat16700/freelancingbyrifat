@@ -2020,15 +2020,18 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
         }
     }
 
-    $brandId    = (!empty($p['brand_id']) && trim((string)$p['brand_id']) !== '') ? trim((string)$p['brand_id']) : null;
-    $showOnMain = ($brandId && !empty($p['show_on_main'])) ? 1 : 0;
-    $galleryStr = is_string($p['gallery_images'] ?? null) ? $p['gallery_images'] : json_encode($p['gallery_images'] ?? [], JSON_UNESCAPED_UNICODE);
-    $variantStr = is_string($p['variants'] ?? null) ? $p['variants'] : json_encode($p['variants'] ?? [], JSON_UNESCAPED_UNICODE);
+    $brandId      = (!empty($p['brand_id']) && trim((string)$p['brand_id']) !== '') ? trim((string)$p['brand_id']) : null;
+    $showOnMain   = ($brandId && !empty($p['show_on_main'])) ? 1 : 0;
+    $galleryStr   = is_string($p['gallery_images'] ?? null) ? $p['gallery_images'] : json_encode($p['gallery_images'] ?? [], JSON_UNESCAPED_UNICODE);
+    $variantStr   = is_string($p['variants'] ?? null) ? $p['variants'] : json_encode($p['variants'] ?? [], JSON_UNESCAPED_UNICODE);
+    $sizeGuideRaw = $p['size_guide'] ?? null;
+    $sizeGuideStr = is_string($sizeGuideRaw) ? $sizeGuideRaw : (!empty($sizeGuideRaw) ? json_encode($sizeGuideRaw, JSON_UNESCAPED_UNICODE) : null);
+    if ($sizeGuideStr === '') $sizeGuideStr = null;
 
     if ($isUpdate) {
         $sql = "UPDATE products SET
             name=?, description=?, base_price=?, flash_sale_price=?, flash_sale_end=?,
-            gallery_images=?, video_url=?, video_type=?, sku=?, variants=?,
+            gallery_images=?, video_url=?, video_type=?, sku=?, variants=?, size_guide=?,
             is_active=?, is_featured=?, is_add_once=?,
             tags=?, seo_keywords=?, seo_title=?, seo_description=?, slug=?,
             brand_id=?, show_on_main=?
@@ -2044,6 +2047,7 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
             $p['video_type'] ?? 'auto',
             !empty($p['sku']) ? $p['sku'] : null,
             $variantStr,
+            $sizeGuideStr,
             !empty($p['is_active']) ? 1 : 0,
             !empty($p['is_featured']) ? 1 : 0,
             !empty($p['is_add_once']) ? 1 : 0,
@@ -2059,11 +2063,11 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
     } else {
         $sql = "INSERT INTO products (
             id, name, description, base_price, flash_sale_price, flash_sale_end,
-            gallery_images, video_url, video_type, sku, variants,
+            gallery_images, video_url, video_type, sku, variants, size_guide,
             is_active, is_featured, is_add_once,
             tags, seo_keywords, seo_title, seo_description, slug,
             brand_id, show_on_main, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
         $params = [
             $productId,
             $p['name'] ?? '',
@@ -2076,6 +2080,7 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
             $p['video_type'] ?? 'auto',
             !empty($p['sku']) ? $p['sku'] : null,
             $variantStr,
+            $sizeGuideStr,
             !empty($p['is_active']) ? 1 : 0,
             !empty($p['is_featured']) ? 1 : 0,
             !empty($p['is_add_once']) ? 1 : 0,
@@ -2090,6 +2095,10 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
     }
 
     $res = d1Exec($sql, $params);
+    if (!$res['success']) {
+        d1Exec("ALTER TABLE products ADD COLUMN size_guide TEXT DEFAULT NULL");
+        $res = d1Exec($sql, $params);
+    }
     if (!$res['success']) {
         http_response_code(500);
         echo json_encode(['success' => false, 'error' => $res['error'] ?? 'Product save failed']);

@@ -47,6 +47,15 @@ export interface Variant {
   extraPrices?: Record<string, number>;
 }
 
+export interface SizeGuide {
+  enabled: boolean;
+  title: string;
+  presetId?: string;
+  columns: string[];
+  rows: string[][];
+  note?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -68,6 +77,7 @@ export interface Product {
   videoType?: string;
   desc: string;
   variants: Variant[];
+  sizeGuide?: SizeGuide;
   tags?: string;
   seoTitle?: string;
   seoSlug?: string;

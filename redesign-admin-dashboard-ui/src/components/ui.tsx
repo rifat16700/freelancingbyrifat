@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Check, ChevronLeft, ChevronRight, Code2, HelpCircle, Inbox, Lightbulb, Search, Upload, X, ChevronDown } from "lucide-react";
 import { cn } from "../utils/cn";
-import { uploadImageFile } from "../lib/api";
+import { getImgThumb, uploadImageFile } from "../lib/api";
 import { BD_DIVISIONS_64 } from "../data/geo";
 import type { Product, Status, PayStatus } from "../types";
 
@@ -296,7 +296,8 @@ export function Pager({ page, pages, setPage, total, size }: { page: number; pag
 }
 
 export function Thumb({ p, size = 44 }: { p: Pick<Product, "hue" | "emoji"> & { galleryImages?: string[]; imageUrl?: string }; size?: number }) {
-  const img = p.galleryImages?.[0] || p.imageUrl;
+  const rawImg = p.galleryImages?.[0] || p.imageUrl;
+  const img = rawImg ? getImgThumb(rawImg) : "";
   if (img) {
     return (
       <img
@@ -344,12 +345,14 @@ export function MediaPicker({
   allowSvg,
   placeholder,
   className,
+  onUploadFile,
 }: {
   value: string;
   onChange: (v: string) => void;
   allowSvg?: boolean;
   placeholder?: string;
   className?: string;
+  onUploadFile?: (f: File) => Promise<string>;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -361,7 +364,7 @@ export function MediaPicker({
     if (!f) return;
     setBusy(true);
     try {
-      const url = await uploadImageFile(f);
+      const url = onUploadFile ? await onUploadFile(f) : await uploadImageFile(f);
       if (url) onChange(url);
     } finally {
       setBusy(false);

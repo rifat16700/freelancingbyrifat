@@ -79,6 +79,19 @@ window.hasFeature = function(code) {
     if (!CONFIG || !CONFIG.FEATURES || !code) return true;
     return CONFIG.FEATURES[code] !== false;
 };
+
+window.getImgMain = function(url) {
+    var s = String(url || '').trim();
+    var i = s.indexOf('#rx_thumb=');
+    return i === -1 ? s : s.slice(0, i);
+};
+
+window.getImgThumb = function(url) {
+    var s = String(url || '').trim();
+    var i = s.indexOf('#rx_thumb=');
+    if (i === -1) return s;
+    try { return decodeURIComponent(s.slice(i + 10)) || s.slice(0, i); } catch (e) { return s.slice(0, i); }
+};
 `;
 
 const configPath = path.join(__dirname, 'assets', 'js', 'config.js');

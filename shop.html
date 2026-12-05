@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
-    <script src="/assets/js/config.js?v=1794570029121"></script>
+    <script src="/assets/js/config.js?v=1796491446523"></script>
     <script src="/assets/js/brand-context.js"></script>
     <script src="/assets/js/seo-helper.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
@@ -718,9 +718,10 @@ function updateLoadMoreBtn() {
 
 function productCardHtml(p) {
     var variants = p.variants || [];
-    var img = '';
-    if (variants.length && variants[0].imageUrl) img = variants[0].imageUrl;
-    else if (p.gallery_images && p.gallery_images.length) img = p.gallery_images[0];
+    var rawImg = '';
+    if (p.gallery_images && p.gallery_images.length) rawImg = p.gallery_images[0];
+    else if (variants.length && (variants[0].imageUrl || variants[0].image)) rawImg = variants[0].imageUrl || variants[0].image;
+    var img = (typeof window.getImgThumb === 'function') ? window.getImgThumb(rawImg) : rawImg;
 
     var finalPrice = p.base_price;
     var saleHtml = '';
@@ -756,7 +757,8 @@ function quickAdd(e, id) {
     var variants = p.variants || [];
     var color = variants.length ? variants[0].colorName : '';
     var size  = (variants.length && variants[0].sizes && variants[0].sizes.length) ? variants[0].sizes[0].size : '';
-    var img   = (variants.length && variants[0].imageUrl) ? variants[0].imageUrl : (p.gallery_images && p.gallery_images[0]) || '';
+    var rawImg   = (p.gallery_images && p.gallery_images[0]) || (variants.length && (variants[0].imageUrl || variants[0].image)) || '';
+    var img   = (typeof window.getImgThumb === 'function') ? window.getImgThumb(rawImg) : rawImg;
     var key = p.id + '-' + color + '-' + size;
     var ex = cart.find(function(i) { return i.key === key; });
     if (ex) ex.quantity++;

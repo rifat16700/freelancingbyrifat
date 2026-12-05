@@ -36,7 +36,8 @@ export async function onRequestPost(context) {
             'seo_description TEXT DEFAULT ""',
             'slug TEXT DEFAULT ""',
             'brand_id TEXT DEFAULT NULL',
-            'show_on_main INTEGER DEFAULT 0'
+            'show_on_main INTEGER DEFAULT 0',
+            'size_guide TEXT DEFAULT NULL'
         ];
         for (const col of prodCols) {
             try { await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${col}`).run(); } catch (e) {}
@@ -46,11 +47,12 @@ export async function onRequestPost(context) {
         const oldRow = await env.DB.prepare("SELECT brand_id FROM products WHERE id = ?").bind(p.id).first().catch(() => null);
         const brandId = (p.brand_id && String(p.brand_id).trim() !== '') ? String(p.brand_id).trim() : null;
         const showOnMain = (brandId && p.show_on_main) ? 1 : 0;
+        const sizeGuideStr = p.size_guide ? (typeof p.size_guide === 'string' ? p.size_guide : JSON.stringify(p.size_guide)) : null;
 
         const sql = `
             UPDATE products SET
                 name=?, description=?, base_price=?, flash_sale_price=?, flash_sale_end=?,
-                gallery_images=?, video_url=?, video_type=?, sku=?, variants=?,
+                gallery_images=?, video_url=?, video_type=?, sku=?, variants=?, size_guide=?,
                 is_active=?, is_featured=?, is_add_once=?,
                 tags=?, seo_keywords=?, seo_title=?, seo_description=?, slug=?,
                 brand_id=?, show_on_main=?
@@ -67,6 +69,7 @@ export async function onRequestPost(context) {
             p.video_type || 'auto',
             p.sku || null,
             typeof p.variants === 'string' ? p.variants : JSON.stringify(p.variants || []),
+            sizeGuideStr,
             p.is_active ? 1 : 0,
             p.is_featured ? 1 : 0,
             p.is_add_once ? 1 : 0,

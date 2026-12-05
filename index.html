@@ -909,9 +909,10 @@ function renderProducts(products) {
 
 function productCardHtml(p) {
     var variants = p.variants || [];
-    var img = '';
-    if (variants.length && variants[0].imageUrl) img = variants[0].imageUrl;
-    else if (p.gallery_images && p.gallery_images.length) img = p.gallery_images[0];
+    var rawImg = '';
+    if (p.gallery_images && p.gallery_images.length) rawImg = p.gallery_images[0];
+    else if (variants.length && (variants[0].imageUrl || variants[0].image)) rawImg = variants[0].imageUrl || variants[0].image;
+    var img = (typeof window.getImgThumb === 'function') ? window.getImgThumb(rawImg) : rawImg;
 
     var finalPrice = p.base_price;
     var saleHtml = '';
@@ -966,7 +967,8 @@ function quickAddToCart(e, productId) {
     var cart = getCart();
     var finalPrice = product.flash_sale_price > 0 ? product.base_price - product.flash_sale_price : product.base_price;
     var variants = product.variants || [];
-    var firstImg = (variants.length && variants[0].imageUrl) ? variants[0].imageUrl : (product.gallery_images && product.gallery_images[0]) ? product.gallery_images[0] : '';
+    var rawFirst = (product.gallery_images && product.gallery_images[0]) ? product.gallery_images[0] : (variants.length && (variants[0].imageUrl || variants[0].image)) ? (variants[0].imageUrl || variants[0].image) : '';
+    var firstImg = (typeof window.getImgThumb === 'function') ? window.getImgThumb(rawFirst) : rawFirst;
 
     // Add with default variant (first color, first size)
     var color = variants.length ? variants[0].colorName : '';
