@@ -97,6 +97,7 @@ export async function onRequestGet(context) {
         const pProductCategories = env.DB.prepare("SELECT * FROM product_categories");
         const pCategories = env.DB.prepare("SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order");
         const pProducts = env.DB.prepare("SELECT * FROM products WHERE is_active = 1 ORDER BY is_featured DESC, created_at DESC");
+        const pPromos = env.DB.prepare("SELECT id, code, discount, disc_type, disc_val, max_cap, min_spend, del_reward, expires_at, brand_id FROM promos WHERE is_active = 1 AND LOWER(COALESCE(type, 'public')) = 'public' AND COALESCE(is_repeated_config, 0) = 0 ORDER BY id DESC LIMIT 20");
 
         let pBanners, pSections;
         if (activeBrand) {
@@ -107,15 +108,32 @@ export async function onRequestGet(context) {
             pSections = env.DB.prepare("SELECT * FROM home_sections WHERE is_active = 1 AND (brand_id IS NULL OR brand_id = '') ORDER BY sort_order");
         }
 
-        const [rawSettingsRes, banners, categories, products, home_sections, product_categories, allBrands] = await Promise.all([
+        const [rawSettingsRes, banners, categories, products, home_sections, product_categories, allBrands, promosRes] = await Promise.all([
             pSettings.all(),
             pBanners.all().catch(() => ({ results: [] })),
             pCategories.all().catch(() => ({ results: [] })),
             pProducts.all().catch(() => ({ results: [] })),
             pSections.all().catch(() => ({ results: [] })),
             pProductCategories.all().catch(() => ({ results: [] })),
-            getAllActiveBrands(env)
+            getAllActiveBrands(env),
+            pPromos.all().catch(() => ({ results: [] }))
         ]);
+
+        const activeBrandId = activeBrand ? String(activeBrand.id) : null;
+        const nowMs = Date.now();
+        const publicPromos = (promosRes.results || []).filter(pr => {
+            if (pr.expires_at) {
+                const t = Date.parse(pr.expires_at);
+                if (!Number.isNaN(t) && t < nowMs) return false;
+            }
+            const pBid = pr.brand_id ? String(pr.brand_id) : '';
+            if (activeBrandId) {
+                if (pBid && pBid !== activeBrandId) return false;
+            } else {
+                if (pBid) return false;
+            }
+            return true;
+        });
 
         const brandMap = new Map(allBrands.map(b => [b.id, b]));
         const rawSettings = (rawSettingsRes.results && rawSettingsRes.results.length) ? rawSettingsRes.results[0] : {};
@@ -194,6 +212,7 @@ export async function onRequestGet(context) {
             total_chunks: totalChunks,
             home_sections: home_sections.results || [],
             product_categories: product_categories.results || [],
+            promos: publicPromos,
             tawk_widget_url: env.TAWK_WIDGET_URL || null,
             template_version: templateVersion,
             brand_colors: brandColors

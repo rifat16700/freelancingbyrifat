@@ -234,6 +234,439 @@ input, select, textarea { font-family: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.5); transition: var(--transition); cursor: pointer; }
 .dot.active { background: #fff; width: 24px; border-radius: 4px; }
 
+/* ── Desktop Split Hero (16:9 Banner + Coupon Vault & Tracker) ── */
+.hero-side-panel { display: none; }
+
+@media (min-width: 1024px) {
+    .hero-desktop-grid {
+        display: flex;
+        align-items: stretch;
+        gap: 16px;
+        margin: 16px 0;
+    }
+    .hero-desktop-grid .hero-slider {
+        margin: 0;
+        height: 380px;
+        width: 676px;
+        max-width: 60%;
+        flex: 0 0 auto;
+        aspect-ratio: 16 / 9;
+    }
+    .hero-desktop-grid .slide {
+        height: 380px;
+        background: #0f172a;
+    }
+    .hero-desktop-grid .slide img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .hero-side-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        flex: 1;
+        min-width: 0;
+        height: 380px;
+    }
+
+    /* Live Coupon Vault Card */
+    .coupon-vault-card {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        border-radius: var(--radius-lg);
+        background: linear-gradient(135deg, #11131e 0%, #1c1226 52%, #2d0d16 100%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 14px 34px rgba(17, 19, 30, 0.22);
+        padding: 16px 20px 14px;
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        isolation: isolate;
+    }
+    /* Ticket Side Cutout Notches */
+    .coupon-vault-card::before,
+    .coupon-vault-card::after {
+        content: '';
+        position: absolute;
+        top: 56%;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--bg-light);
+        transform: translateY(-50%);
+        z-index: 4;
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    }
+    .coupon-vault-card::before { left: -9px; }
+    .coupon-vault-card::after  { right: -9px; }
+
+    .vault-glow-orb {
+        position: absolute;
+        top: -45px;
+        right: -35px;
+        width: 170px;
+        height: 170px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(244, 63, 94, 0.36) 0%, rgba(168, 85, 247, 0.18) 45%, transparent 72%);
+        pointer-events: none;
+        z-index: 0;
+        animation: vaultOrbFloat 6s ease-in-out infinite;
+    }
+    .vault-sheen {
+        position: absolute;
+        top: 0;
+        left: -65%;
+        width: 55%;
+        height: 100%;
+        background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.12) 50%, transparent 80%);
+        transform: skewX(-18deg);
+        pointer-events: none;
+        z-index: 1;
+        animation: couponSheen 4.8s ease-in-out infinite;
+    }
+    .vault-header {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .vault-live-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.7px;
+        text-transform: uppercase;
+        color: #fda4af;
+        backdrop-filter: blur(8px);
+    }
+    .vault-live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #34d399;
+        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+        animation: vaultPulse 1.8s infinite;
+    }
+    .vault-nav {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .vault-counter {
+        font-size: 11px;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.6);
+        margin-right: 2px;
+    }
+    .vault-nav-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-size: 14px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .vault-nav-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+        transform: scale(1.08);
+    }
+
+    .vault-stage {
+        position: relative;
+        z-index: 2;
+        padding: 6px 0;
+        animation: couponSwapIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .vault-offer-tag {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: rgba(251, 191, 36, 0.16);
+        color: #fde68a;
+        border: 1px solid rgba(251, 191, 36, 0.28);
+        margin-bottom: 6px;
+    }
+    .vault-headline {
+        font-size: 27px;
+        font-weight: 900;
+        line-height: 1.1;
+        letter-spacing: -0.5px;
+        background: linear-gradient(90deg, #ffffff 0%, #fde68a 55%, #fda4af 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 2px 10px rgba(244, 63, 94, 0.22));
+    }
+    .vault-cond {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.72);
+        margin-top: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .vault-footer {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 10px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.16);
+    }
+    .coupon-code-pill {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1.5px dashed rgba(253, 230, 138, 0.55);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        color: #fef3c7;
+        transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .coupon-code-pill:hover {
+        border-color: #fde68a;
+        background: rgba(255, 255, 255, 0.12);
+    }
+    .coupon-copy-btn {
+        position: relative;
+        overflow: visible;
+        padding: 8px 15px;
+        border-radius: 10px;
+        border: none;
+        background: linear-gradient(135deg, #f43f5e, #d97706);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        box-shadow: 0 6px 16px rgba(244, 63, 94, 0.35);
+        transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, background 0.25s ease;
+        flex-shrink: 0;
+    }
+    .coupon-copy-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgba(244, 63, 94, 0.45);
+    }
+    .coupon-copy-btn:active {
+        transform: translateY(0) scale(0.95);
+    }
+    .coupon-copy-btn.copied {
+        background: linear-gradient(135deg, #10b981, #059669);
+        box-shadow: 0 6px 18px rgba(16, 185, 129, 0.42);
+    }
+    .vault-sparkle {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        pointer-events: none;
+        animation: vaultSparkle 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .vault-progress-track {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 3px;
+        background: rgba(255, 255, 255, 0.08);
+        z-index: 3;
+    }
+    .vault-progress-bar {
+        height: 100%;
+        width: 100%;
+        transform-origin: left center;
+        background: linear-gradient(90deg, #f43f5e, #fbbf24);
+        animation: vaultProgress 5s linear infinite;
+    }
+    .coupon-vault-card:hover .vault-progress-bar {
+        animation-play-state: paused;
+    }
+    .vault-dots {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .vault-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.28);
+        border: none;
+        transition: width 0.25s ease, background 0.25s ease;
+    }
+    .vault-dot.active {
+        width: 18px;
+        background: #fbbf24;
+    }
+
+    /* Quick Order Tracker Card */
+    .quick-track-card {
+        flex-shrink: 0;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: 13px 16px 12px;
+        transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .quick-track-card:hover {
+        border-color: rgba(139, 26, 26, 0.28);
+        box-shadow: var(--shadow-md);
+    }
+    .quick-track-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 9px;
+    }
+    .quick-track-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--text-dark);
+    }
+    .quick-track-sub {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+    .quick-track-form {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+    .quick-track-input {
+        flex: 1;
+        min-width: 0;
+        height: 36px;
+        padding: 0 11px;
+        border-radius: 10px;
+        border: 1.5px solid var(--border);
+        background: var(--bg-light);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text-dark);
+        outline: none;
+        transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .quick-track-input:focus {
+        border-color: var(--primary);
+        background: #fff;
+        box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+    .quick-track-btn {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: none;
+        background: var(--primary);
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 800;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        box-shadow: 0 4px 12px var(--primary-glow);
+        transition: background 0.2s ease, transform 0.2s ease;
+    }
+    .quick-track-btn:hover {
+        background: var(--primary-dark);
+        transform: translateY(-1px);
+    }
+    .quick-track-btn .qt-arrow {
+        display: inline-block;
+        transition: transform 0.2s ease;
+    }
+    .quick-track-btn:hover .qt-arrow {
+        transform: translateX(3px);
+    }
+    .quick-trust-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid var(--border-light);
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-body);
+    }
+    .quick-trust-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+    }
+    .quick-trust-item svg {
+        color: var(--primary);
+        flex-shrink: 0;
+    }
+}
+
+@keyframes vaultOrbFloat {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50%      { transform: translate(-14px, 12px) scale(1.1); }
+}
+@keyframes couponSheen {
+    0%   { left: -65%; opacity: 0; }
+    15%  { opacity: 1; }
+    45%  { left: 130%; opacity: 0; }
+    100% { left: 130%; opacity: 0; }
+}
+@keyframes vaultPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+    70%  { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+}
+@keyframes couponSwapIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes vaultProgress {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+}
+@keyframes vaultSparkle {
+    0%   { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0); opacity: 0; }
+}
+
 /* ── Category Pills ──────────────────────────────────────────── */
 .cat-scroll { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
 .cat-scroll::-webkit-scrollbar { display: none; }

@@ -2687,6 +2687,20 @@ if ($activeBrand) {
 
 // Filter categories and products for brand context (including shared categories)
 $activeBrandId = $activeBrand ? $activeBrand['id'] : null;
+$publicPromosRaw = d1Query("SELECT id, code, discount, disc_type, disc_val, max_cap, min_spend, del_reward, expires_at, brand_id FROM promos WHERE is_active = 1 AND LOWER(COALESCE(type, 'public')) = 'public' AND COALESCE(is_repeated_config, 0) = 0 ORDER BY id DESC LIMIT 20");
+$publicPromos = array_values(array_filter($publicPromosRaw ?: [], function($pr) use ($activeBrandId) {
+    if (!empty($pr['expires_at'])) {
+        $ts = strtotime($pr['expires_at']);
+        if ($ts !== false && $ts < time()) return false;
+    }
+    $pBid = !empty($pr['brand_id']) ? (string)$pr['brand_id'] : '';
+    if ($activeBrandId) {
+        if ($pBid && $pBid !== (string)$activeBrandId) return false;
+    } else {
+        if ($pBid) return false;
+    }
+    return true;
+}));
 $filteredCategories = array_values(array_filter($categories, function($c) use ($activeBrandId) {
     return isCatVisibleOnBrand($c, $activeBrandId);
 }));
@@ -2806,6 +2820,7 @@ echo json_encode([
         'next_chunk'         => $nextChunk,
         'total_chunks'       => $totalChunks,
         'home_sections'      => $sections,
-        'product_categories' => $prodCats
+        'product_categories' => $prodCats,
+        'promos'             => $publicPromos
     ]
 ], JSON_UNESCAPED_UNICODE);

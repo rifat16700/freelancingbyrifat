@@ -47,13 +47,6 @@ function Secret({ value, onChange, placeholder }: { value: string; onChange: (v:
     <div className="relative">
       <Input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="pr-10" />
       <button type="button" onClick={() => setShow(!show)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-      <CustomPaymentModal
-        open={customModalOpen}
-        initial={editCustomPay}
-        imgbbKey={draft.reviewImgbbKey || draft.imgbbApiKey || ""}
-        onClose={() => setCustomModalOpen(false)}
-        onSave={saveCustomPay}
-      />
     </div>
   );
 }

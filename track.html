@@ -91,10 +91,18 @@ document.addEventListener('DOMContentLoaded', function() {
         if (r.data) document.getElementById('navBrand').textContent = r.data.store_name || '';
     });
 
-    // Pre-fill from URL
-    var urlId = new URLSearchParams(window.location.search).get('id');
+    // Pre-fill from URL (id & optional phone -> auto-track)
+    var sp = new URLSearchParams(window.location.search);
+    var urlId = sp.get('id');
+    var urlPhone = sp.get('phone');
     if (urlId) {
         document.getElementById('trackOrderId').value = urlId.toUpperCase();
+    }
+    if (urlPhone) {
+        document.getElementById('trackPhone').value = urlPhone;
+    }
+    if (urlId && urlPhone) {
+        setTimeout(trackOrder, 150);
     }
 });
 

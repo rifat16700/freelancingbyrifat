@@ -216,6 +216,7 @@ function loadSiteData() {
         p5 = supabaseClient.from('home_sections').select('*').eq('is_active', true).order('sort_order');
         p6 = supabaseClient.from('product_categories').select('*');
         p7 = supabaseClient.from('devtools').select('*').eq('id', 1).single().then(function(r){return r;}).catch(function(){return {data:{}};});
+        p8 = supabaseClient.from('promos').select('*').eq('is_active', true).then(function(r){return r;}).catch(function(){return {data:[]};});
     } else if (CONFIG.DB_PROVIDER === 'appwrite') {
         p7 = Promise.resolve({ data: {} });
         p1 = appwriteDatabases.getDocument(APP_DB, 'settings', 'main_settings')
@@ -247,6 +248,7 @@ function loadSiteData() {
             ]).then(function(res) {
                 return { data: res.documents.map(function(d) { d.id = d.$id; d.created_at = d.$createdAt; if (typeof d.gallery_images === 'string') { try { d.gallery_images = JSON.parse(d.gallery_images); } catch(e) { d.gallery_images = []; } } return d; }) };
             }).catch(function() { return { data: [] }; });
+        p8 = Promise.resolve({ data: [] });
     } else if (CONFIG.DB_PROVIDER === 'cf_db') {
         const fetchPublicData = async () => {
             const brandKey = (window.BRAND && window.BRAND.slug) ? window.BRAND.slug : 'main';
@@ -332,6 +334,7 @@ function loadSiteData() {
         p5 = pubDataPromise.then(d => ({ data: d ? d.home_sections : [] }));
         p6 = pubDataPromise.then(d => ({ data: d ? d.product_categories : [] }));
         p7 = pubDataPromise.then(d => ({ data: d ? d.template_version : null }));
+        p8 = pubDataPromise.then(d => ({ data: d ? (d.promos || []) : [] }));
     } else {
         p1 = Promise.resolve({ data: {} });
         p2 = Promise.resolve({ data: [] });
@@ -340,9 +343,10 @@ function loadSiteData() {
         p5 = Promise.resolve({ data: [] });
         p6 = Promise.resolve({ data: [] });
         p7 = Promise.resolve({ data: null });
+        p8 = Promise.resolve({ data: [] });
     }
 
-    Promise.all([p1, p2, p3, p4, p5, p6, p7]).then(function(results) {
+    Promise.all([p1, p2, p3, p4, p5, p6, p7, p8]).then(function(results) {
         var settings        = results[0].data || {};
         var banners         = results[1].data || [];
         var cats            = results[2].data || [];
@@ -350,6 +354,8 @@ function loadSiteData() {
         var homeSects       = results[4].data || [];
         var prodCats        = results[5].data || [];
         var runtimeVersion  = results[6] ? results[6].data : null;
+        var publicPromos    = (results[7] && results[7].data) || [];
+        window.__publicPromos = publicPromos;
 
         // Attach category_ids to each product
         allProducts.forEach(function(p) {
@@ -399,7 +405,7 @@ function loadSiteData() {
             var mobileNav = document.querySelector('.mobile-bottom-nav');
             if (mobileNav) mobileNav.style.display = '';
 
-            renderHero(banners);
+            renderHero(banners, publicPromos);
             renderCategories(cats);
             renderFlashDeals();
             renderHomeSections(homeSects);
@@ -596,12 +602,174 @@ function applySettings(s) {
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-// ── Hero Slider ───────────────────────────────────────────────
+// ── Hero Slider + Desktop Side Hub (Coupon Vault & Quick Tracker) ──
 var slideIdx = 0, slideTimer;
+var vaultPromoIdx = 0, vaultTimer, vaultPromosList = [];
 
-function renderHero(banners) {
+function escHeroHtml(str) {
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatVaultPromo(pr) {
+    var dType = String(pr.disc_type || '').toLowerCase();
+    var dVal = Number(pr.disc_val || pr.discount || 0);
+    var delReward = String(pr.del_reward || '').toLowerCase();
+    var badge = 'SPECIAL OFFER';
+    var headline = 'Special Discount';
+
+    if (dType === 'free_delivery' || (dVal <= 0 && delReward === 'free')) {
+        badge = 'FREE DELIVERY';
+        headline = 'Free Shipping';
+    } else if (dType === 'percent' || (!dType && dVal > 0 && dVal <= 100 && Number(pr.discount || 0) === dVal)) {
+        badge = 'LIMITED COUPON';
+        headline = dVal + '% OFF';
+    } else if (dVal > 0) {
+        badge = 'INSTANT SAVINGS';
+        headline = '৳' + dVal + ' OFF';
+    }
+
+    var conds = [];
+    if (Number(pr.min_spend || 0) > 0) conds.push('Min order ৳' + Number(pr.min_spend));
+    if (Number(pr.max_cap || 0) > 0 && dType === 'percent') conds.push('Up to ৳' + Number(pr.max_cap));
+    if (delReward === 'free' && dType !== 'free_delivery') conds.push('+ Free Delivery');
+    else if (delReward === 'half') conds.push('+ 50% Off Delivery');
+    if (pr.expires_at) {
+        var expD = new Date(pr.expires_at);
+        if (!isNaN(expD.getTime())) {
+            conds.push('Valid till ' + expD.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+        }
+    }
+    if (!conds.length) conds.push('Apply at checkout for instant savings');
+
+    return { badge: badge, headline: headline, cond: conds.join(' • '), code: String(pr.code || '').toUpperCase() };
+}
+
+function renderVaultSlide() {
+    var card = document.getElementById('couponVaultCard');
+    if (!card || !vaultPromosList.length) return;
+    var pr = vaultPromosList[vaultPromoIdx % vaultPromosList.length];
+    var info = formatVaultPromo(pr);
+    var stage = document.getElementById('vaultStage');
+    var codeEl = document.getElementById('vaultCodeText');
+    var copyBtn = document.getElementById('vaultCopyBtn');
+    var counterEl = document.getElementById('vaultCounter');
+    var dotsWrap = document.getElementById('vaultDots');
+
+    if (stage) {
+        stage.style.animation = 'none';
+        void stage.offsetWidth;
+        stage.style.animation = 'couponSwapIn 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+        stage.innerHTML =
+            '<span class="vault-offer-tag">' + escHeroHtml(info.badge) + '</span>' +
+            '<div class="vault-headline">' + escHeroHtml(info.headline) + '</div>' +
+            '<div class="vault-cond" title="' + escHeroHtml(info.cond) + '">' + escHeroHtml(info.cond) + '</div>';
+    }
+    if (codeEl) codeEl.textContent = info.code;
+    if (copyBtn) {
+        copyBtn.setAttribute('data-code', info.code);
+        copyBtn.classList.remove('copied');
+        copyBtn.textContent = 'Copy Code';
+    }
+    if (counterEl) counterEl.textContent = (vaultPromoIdx + 1) + '/' + vaultPromosList.length;
+    if (dotsWrap) {
+        dotsWrap.innerHTML = vaultPromosList.map(function(_, i) {
+            return '<button type="button" class="vault-dot' + (i === vaultPromoIdx ? ' active' : '') + '" onclick="goVaultPromo(' + i + ')" aria-label="Promo ' + (i + 1) + '"></button>';
+        }).join('');
+    }
+    var prog = document.getElementById('vaultProgressBar');
+    if (prog) {
+        prog.style.animation = 'none';
+        void prog.offsetWidth;
+        prog.style.animation = 'vaultProgress 5s linear infinite';
+    }
+}
+
+function goVaultPromo(idx) {
+    if (!vaultPromosList.length) return;
+    vaultPromoIdx = ((idx % vaultPromosList.length) + vaultPromosList.length) % vaultPromosList.length;
+    renderVaultSlide();
+    startVaultRotation();
+}
+function nextVaultPromo() { goVaultPromo(vaultPromoIdx + 1); }
+function prevVaultPromo() { goVaultPromo(vaultPromoIdx - 1); }
+
+function startVaultRotation() {
+    clearInterval(vaultTimer);
+    if (vaultPromosList.length <= 1) return;
+    vaultTimer = setInterval(function() {
+        var card = document.getElementById('couponVaultCard');
+        if (card && card.matches(':hover')) return;
+        vaultPromoIdx = (vaultPromoIdx + 1) % vaultPromosList.length;
+        renderVaultSlide();
+    }, 5000);
+}
+
+function copyVaultCoupon(btnEl) {
+    var code = (btnEl && btnEl.getAttribute('data-code')) || '';
+    if (!code) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(function() {});
+    } else {
+        var ta = document.createElement('textarea');
+        ta.value = code;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch(e) {}
+        document.body.removeChild(ta);
+    }
+
+    if (btnEl) {
+        btnEl.classList.add('copied');
+        btnEl.textContent = '✓ Copied!';
+        var colors = ['#fbbf24', '#f43f5e', '#34d399', '#60a5fa', '#ffffff'];
+        for (var i = 0; i < 10; i++) {
+            var sp = document.createElement('span');
+            sp.className = 'vault-sparkle';
+            var angle = (Math.PI * 2 * i) / 10 + (Math.random() * 0.3);
+            var dist = 24 + Math.random() * 24;
+            sp.style.setProperty('--tx', Math.round(Math.cos(angle) * dist) + 'px');
+            sp.style.setProperty('--ty', Math.round(Math.sin(angle) * dist) + 'px');
+            sp.style.background = colors[i % colors.length];
+            btnEl.appendChild(sp);
+            (function(el) { setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 680); })(sp);
+        }
+        setTimeout(function() {
+            if (btnEl) {
+                btnEl.classList.remove('copied');
+                btnEl.textContent = 'Copy Code';
+            }
+        }, 2000);
+    }
+}
+
+function quickTrackOrder(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var idEl = document.getElementById('quickTrackId');
+    var phEl = document.getElementById('quickTrackPhone');
+    var oid = idEl ? idEl.value.trim().toUpperCase().replace(/[#\s-]/g, '') : '';
+    var phone = phEl ? phEl.value.trim() : '';
+    var params = [];
+    if (oid) params.push('id=' + encodeURIComponent(oid));
+    if (phone) params.push('phone=' + encodeURIComponent(phone));
+    window.location.href = '/track' + (params.length ? ('?' + params.join('&')) : '');
+}
+
+function renderHero(banners, publicPromos) {
     var section = document.getElementById('heroSection');
     if (!banners.length) { section.style.display = 'none'; return; }
+    section.style.display = '';
+
+    var promosAllowed = !(typeof window.hasFeature === 'function' && !window.hasFeature('prm'));
+    var trackAllowed = !(typeof window.hasFeature === 'function' && !window.hasFeature('trk'));
+    vaultPromosList = (promosAllowed && Array.isArray(publicPromos)) ? publicPromos.filter(function(p) { return p && p.code; }) : [];
+    vaultPromoIdx = 0;
 
     var slidesHtml = banners.map(function(b) {
         var rawLink = (b.link_url || '').trim();
@@ -640,13 +808,92 @@ function renderHero(banners) {
         return '<div class="dot' + (i===0?' active':'') + '" onclick="goSlide(' + i + ')"></div>';
     }).join('');
 
-    section.innerHTML =
-        '<div class="hero-slider">' +
-            '<div class="slider-track" id="sliderTrack">' + slidesHtml + '</div>' +
-            (banners.length > 1 ? '<button class="slider-btn slider-prev" onclick="prevSlide()">‹</button><button class="slider-btn slider-next" onclick="nextSlide()">›</button><div class="slider-dots">' + dotsHtml + '</div>' : '') +
+    var vaultHtml = '';
+    if (vaultPromosList.length > 0) {
+        vaultHtml =
+            '<div class="coupon-vault-card" id="couponVaultCard">' +
+                '<div class="vault-glow-orb"></div>' +
+                '<div class="vault-sheen"></div>' +
+                '<div class="vault-header">' +
+                    '<span class="vault-live-badge"><span class="vault-live-dot"></span> Live Coupon Vault</span>' +
+                    (vaultPromosList.length > 1 ?
+                        '<div class="vault-nav">' +
+                            '<span class="vault-counter" id="vaultCounter">1/' + vaultPromosList.length + '</span>' +
+                            '<button type="button" class="vault-nav-btn" onclick="prevVaultPromo()" aria-label="Previous promo">‹</button>' +
+                            '<button type="button" class="vault-nav-btn" onclick="nextVaultPromo()" aria-label="Next promo">›</button>' +
+                        '</div>' : '<span class="vault-counter">Active</span>') +
+                '</div>' +
+                '<div class="vault-stage" id="vaultStage"></div>' +
+                '<div class="vault-footer">' +
+                    '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+                        '<span class="coupon-code-pill" id="vaultCodeText">...</span>' +
+                        (vaultPromosList.length > 1 ? '<div class="vault-dots" id="vaultDots"></div>' : '') +
+                    '</div>' +
+                    '<button type="button" class="coupon-copy-btn" id="vaultCopyBtn" onclick="copyVaultCoupon(this)">Copy Code</button>' +
+                '</div>' +
+                (vaultPromosList.length > 1 ? '<div class="vault-progress-track"><div class="vault-progress-bar" id="vaultProgressBar"></div></div>' : '') +
+            '</div>';
+    } else {
+        vaultHtml =
+            '<div class="coupon-vault-card" id="couponVaultCard">' +
+                '<div class="vault-glow-orb"></div>' +
+                '<div class="vault-sheen"></div>' +
+                '<div class="vault-header">' +
+                    '<span class="vault-live-badge"><span class="vault-live-dot"></span> VIP Store Perks</span>' +
+                    '<span class="vault-counter">Verified</span>' +
+                '</div>' +
+                '<div class="vault-stage">' +
+                    '<span class="vault-offer-tag">MEMBER PRIVILEGE</span>' +
+                    '<div class="vault-headline">Exclusive Deals Live</div>' +
+                    '<div class="vault-cond">Best prices guaranteed with nation-wide Cash on Delivery</div>' +
+                '</div>' +
+                '<div class="vault-footer">' +
+                    '<span style="font-size:12px;color:rgba(255,255,255,0.75);font-weight:600;">Explore today\'s handpicked drops</span>' +
+                    '<a href="/shop" class="coupon-copy-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Shop Now →</a>' +
+                '</div>' +
+            '</div>';
+    }
+
+    var trackerHtml =
+        '<div class="quick-track-card">' +
+            '<div class="quick-track-head">' +
+                '<span class="quick-track-title">' +
+                    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--primary);"><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14"/><path d="m7.5 4.27 9 5.15"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/><circle cx="18.5" cy="15.5" r="2.5"/><path d="M20.27 17.27 22 19"/></svg>' +
+                    (trackAllowed ? 'Quick Order Tracker' : 'Express Support') +
+                '</span>' +
+                '<span class="quick-track-sub">' + (trackAllowed ? 'Live status' : 'Direct help') + '</span>' +
+            '</div>' +
+            (trackAllowed ?
+                '<form class="quick-track-form" onsubmit="quickTrackOrder(event)">' +
+                    '<input type="text" class="quick-track-input" id="quickTrackId" placeholder="Order ID" oninput="this.value=this.value.toUpperCase()">' +
+                    '<input type="tel" class="quick-track-input" id="quickTrackPhone" placeholder="Phone (01...)">' +
+                    '<button type="submit" class="quick-track-btn">Track <span class="qt-arrow">→</span></button>' +
+                '</form>' :
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                    '<span style="font-size:12px;color:var(--text-muted);font-weight:600;">Browse full catalog & seasonal offers</span>' +
+                    '<a href="/shop" class="quick-track-btn" style="text-decoration:none;">Browse Shop <span class="qt-arrow">→</span></a>' +
+                '</div>'
+            ) +
+            '<div class="quick-trust-strip">' +
+                '<span class="quick-trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg> Cash on Delivery</span>' +
+                '<span class="quick-trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M5 18H3c-.6 0-1-.4-1-1V7c0-.6.4-1 1-1h10c.6 0 1 .4 1 1v11"/><path d="M14 9h4l4 4v4c0 .6-.4 1-1 1h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg> Fast Delivery</span>' +
+                '<span class="quick-trust-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg> Easy Return</span>' +
+            '</div>' +
         '</div>';
 
+    section.innerHTML =
+        '<div class="hero-desktop-grid">' +
+            '<div class="hero-slider">' +
+                '<div class="slider-track" id="sliderTrack">' + slidesHtml + '</div>' +
+                (banners.length > 1 ? '<button class="slider-btn slider-prev" onclick="prevSlide()">‹</button><button class="slider-btn slider-next" onclick="nextSlide()">›</button><div class="slider-dots">' + dotsHtml + '</div>' : '') +
+            '</div>' +
+            '<aside class="hero-side-panel">' + vaultHtml + trackerHtml + '</aside>' +
+        '</div>';
 
+    if (vaultPromosList.length > 0) {
+        renderVaultSlide();
+        startVaultRotation();
+    }
 
     if (banners.length > 1) {
         startSlider(banners.length);
