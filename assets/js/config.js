@@ -43,7 +43,7 @@ var CONFIG = {
     // ── Feature Flags (Cloudflare Env Var: FEATURE_FLAGS) ─────
     FEATURE_FLAGS_RAW: '',
     FLAG_STUDIO_PIN:   '2026',
-    FEATURES:          {"prd":true,"var":true,"fls":true,"cat":true,"mbr":true,"low":true,"bnr":true,"hsec":true,"tv2":true,"thm":true,"mnt":true,"pkp":true,"acc":true,"dz":true,"adn":true,"ado":true,"fun":true,"wa":true,"msg":true,"cod":true,"adv":true,"mfs":true,"cpm":true,"ogw":true,"bnm":true,"cry":true,"web3":true,"prm":true,"ptg":true,"rep":true,"rev":true,"aic":true,"aiv":true,"aio":true,"aig":true,"ord":true,"spl":true,"inv":true,"trk":true,"frd":true,"kpi":true,"ins":true,"crm":true,"pxl":true,"seo":true,"tg":true,"t2f":true,"stf":true,"dev":true,"tsal":true,"tid":true,"wrk":true}
+    FEATURES:          {"prd":true,"var":true,"fls":true,"cat":true,"mbr":true,"low":true,"pblk":true,"pimp":true,"pvid":true,"pcsv":true,"bnr":true,"bhot":true,"hsec":true,"relp":true,"cshr":true,"tv2":true,"thm":true,"mnt":true,"pkp":true,"acc":true,"pol":true,"team":true,"cart":true,"dir":true,"dz":true,"adn":true,"ado":true,"fun":true,"wa":true,"msg":true,"cod":true,"adv":true,"mfs":true,"cpm":true,"ogw":true,"bnm":true,"cry":true,"web3":true,"prm":true,"ptg":true,"rep":true,"rev":true,"aic":true,"aiv":true,"aio":true,"aig":true,"dair":true,"ord":true,"oblk":true,"ocsv":true,"cour":true,"fpay":true,"spl":true,"inv":true,"trk":true,"frd":true,"kpi":true,"ins":true,"icsv":true,"crm":true,"pxl":true,"seo":true,"ogc":true,"iseo":true,"cmdk":true,"lang":true,"dark":true,"tawk":true,"offl":true,"ctxm":true,"tg":true,"t2f":true,"stf":true,"alog":true,"dev":true,"sql":true,"bkp":true,"cprg":true,"ccss":true,"r2m":true,"hprx":true,"tsal":true,"tid":true,"wrk":true}
 };
 
 window.hasFeature = function(code) {

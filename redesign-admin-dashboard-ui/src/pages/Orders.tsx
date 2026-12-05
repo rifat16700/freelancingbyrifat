@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { go, useRoute } from "../router";
 import { Avatar, Badge, Button, Card, Check2, Chips, ConfirmButton, Drawer, Empty, Field, Input, Modal, PayBadge, Pager, SearchBox, Select, StatusBadge, Tabs, Td, Textarea, Th, usePaged } from "../components/ui";
 import { ago, dateFull, downloadCSV, money, timeFull } from "../lib/format";
+import { hasFeature } from "../lib/features";
 import { cn } from "../utils/cn";
 import type { Order, Status } from "../types";
 
@@ -130,7 +131,10 @@ export function Orders() {
     toast("Courier & note saved ✔");
   };
 
-  const tabs = ["All", "Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled", "Failed"].map((id) => ({ id, label: id === "Failed" ? "Failed payment" : id, count: counts[id] || 0 }));
+  const tabIds = hasFeature("fpay")
+    ? ["All", "Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled", "Failed"]
+    : ["All", "Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"];
+  const tabs = tabIds.map((id) => ({ id, label: id === "Failed" ? "Failed payment" : id, count: counts[id] || 0 }));
 
   return (
     <div>
@@ -139,7 +143,7 @@ export function Orders() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("Orders", "অর্ডার")}</h1>
           <p className="mt-0.5 text-sm text-slate-500">{t("Confirm, pack, ship and track every order in one place.", "এক জায়গা থেকে সব অর্ডার কনফার্ম, প্যাক ও শিপ করুন।")}</p>
         </div>
-        <Button icon={<Download size={15} />} onClick={exportCSV}>Export {list.length} orders</Button>
+        {hasFeature("ocsv") && <Button icon={<Download size={15} />} onClick={exportCSV}>Export {list.length} orders</Button>}
       </div>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-4" />
@@ -335,6 +339,7 @@ export function Orders() {
               )}
             </section>
 
+            {hasFeature("cour") && (
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Courier Tracking & Admin Note</h3>
               <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
@@ -384,6 +389,7 @@ export function Orders() {
                 )}
               </div>
             </section>
+            )}
           </div>
         )}
       </Drawer>

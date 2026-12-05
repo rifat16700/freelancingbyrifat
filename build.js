@@ -111,6 +111,7 @@ window.THEME_LAYOUT = {
 };
 
 window.initTawkTo = function(url) {
+    if (typeof window.hasFeature === 'function' && !window.hasFeature('tawk')) return;
     if (!url || window.Tawk_API) return;
     window.Tawk_API = window.Tawk_API || {};
     window.Tawk_LoadStart = new Date();

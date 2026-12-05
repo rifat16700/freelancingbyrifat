@@ -3,6 +3,7 @@
  * Include this file on all pages EXCEPT checkout.html
  */
 (function () {
+  if (typeof window.hasFeature === 'function' && !window.hasFeature('ctxm')) return;
   // Inject CSS
   var style = document.createElement('style');
   style.textContent = [

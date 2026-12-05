@@ -15,6 +15,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
   const [bell, setBell] = useState(false);
   useEffect(() => { setMobile(false); }, [path]);
   useEffect(() => {
+    if (!hasFeature("cmdk")) return;
     const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmd((v) => !v); } };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -125,11 +126,13 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
           <div className="hidden min-w-0 sm:block">
             <div className="truncate text-sm font-semibold text-slate-900">{current ? (lang === "bn" ? current.bn : current.en) : ""}</div>
           </div>
+          {hasFeature("cmdk") && (
           <button onClick={() => setCmd(true)} className="mx-auto flex h-10 w-full max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-400 transition hover:border-slate-300 hover:bg-white sm:mx-4">
             <Search size={16} />
             <span className="flex-1 truncate text-left">{t("Search orders, phones, products…", "অর্ডার, ফোন, প্রোডাক্ট খুঁজুন…")}</span>
             <kbd className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:block">Ctrl K</kbd>
           </button>
+          )}
           <div className="ml-auto flex items-center gap-1.5">
             <button
               onClick={() => reloadAll()}
@@ -138,6 +141,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
             >
               <RefreshCw size={17} className={cn(loading && "animate-spin text-indigo-600")} />
             </button>
+            {hasFeature("dark") && (
             <button
               onClick={toggleTheme}
               title={isDark ? t("Switch to Light Mode", "লাইট মোড") : t("Switch to Dark Mode", "ডার্ক মোড")}
@@ -145,11 +149,14 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
             >
               {isDark ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} />}
             </button>
+            )}
+            {hasFeature("lang") && (
             <div className="hidden rounded-xl bg-slate-100 p-0.5 text-xs font-semibold sm:flex">
               {(["en", "bn"] as const).map((l) => (
                 <button key={l} onClick={() => setLang(l)} className={cn("rounded-[10px] px-2.5 py-1.5", lang === l ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}>{l === "en" ? "EN" : "বাং"}</button>
               ))}
             </div>
+            )}
             <div className="relative">
               <button onClick={() => setBell((b) => !b)} className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100">
                 <Bell size={18} />

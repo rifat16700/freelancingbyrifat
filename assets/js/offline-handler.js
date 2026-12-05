@@ -1,5 +1,5 @@
 // Register Service Worker
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && (typeof window.hasFeature !== 'function' || window.hasFeature('offl'))) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').then((registration) => {
             console.log('SW registered with scope:', registration.scope);

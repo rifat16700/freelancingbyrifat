@@ -8,6 +8,7 @@ import { useStore } from "../store";
 import { go, useRoute } from "../router";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, IconView, Input, MediaPicker, Modal, PageHeader, SearchBox, Select, Stat, Tabs, Textarea, Th, Td, Thumb, Toggle, Progress } from "../components/ui";
 import { downloadCSV, money, num, pct } from "../lib/format";
+import { hasFeature } from "../lib/features";
 import { generatePermanentSku, uploadImageFile } from "../lib/api";
 import { cn } from "../utils/cn";
 import type { Product, Variant } from "../types";
@@ -116,9 +117,9 @@ export function Products() {
         desc={t("Everything you sell — prices, photos, colours, sizes and stock.", "আপনার সব পণ্য — দাম, ছবি, রঙ, সাইজ ও স্টক।")}
         actions={
           <>
-            <Button icon={<Download size={15} />} onClick={() => downloadCSV("products.csv", ["SKU", "Name", "Brand", "Price", "Cost", "Stock", "Active"], list.map((p) => [p.sku, p.name, brandName(p.brandId), p.price, p.cost, stockOf(p), p.active ? "yes" : "no"]))}>Export</Button>
-            {canCreate && <Button icon={<Layers size={15} />} onClick={() => setBulkOpen(true)}>Bulk Studio</Button>}
-            {canCreate && <Button icon={<Link2 size={15} />} onClick={() => setImportOpen(true)}>Import by URL</Button>}
+            {hasFeature("pcsv") && <Button icon={<Download size={15} />} onClick={() => downloadCSV("products.csv", ["SKU", "Name", "Brand", "Price", "Cost", "Stock", "Active"], list.map((p) => [p.sku, p.name, brandName(p.brandId), p.price, p.cost, stockOf(p), p.active ? "yes" : "no"]))}>Export</Button>}
+            {canCreate && hasFeature("pblk") && <Button icon={<Layers size={15} />} onClick={() => setBulkOpen(true)}>Bulk Studio</Button>}
+            {canCreate && hasFeature("pimp") && <Button icon={<Link2 size={15} />} onClick={() => setImportOpen(true)}>Import by URL</Button>}
             {canCreate && <Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit(blank(defaultBrandId))}>Add product</Button>}
           </>
         }
