@@ -4,58 +4,106 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Order Invoice</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="assets/js/config.js?v=1794570799956"></script>
     <style>
+        :root {
+            --inv-ink: #0f172a;
+            --inv-text: #1e293b;
+            --inv-muted: #64748b;
+            --inv-border: #e2e8f0;
+            --inv-surface: #f8fafc;
+            --inv-accent: #1d4ed8;
+        }
+        * { box-sizing: border-box; }
         body {
-            font-family: 'Inter', sans-serif;
-            color: #111;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: var(--inv-ink);
             margin: 0;
-            padding: 24px 16px 48px;
-            background: #f1f5f9;
+            padding: 28px 16px 56px;
+            background: linear-gradient(180deg, #eef2f7 0%, #e2e8f0 100%);
+            min-height: 100vh;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+            font-variant-numeric: tabular-nums;
+        }
+        .ico-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            vertical-align: middle;
+        }
+        .ico {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .ico svg {
+            display: block;
         }
         .print-toolbar {
             max-width: 820px;
-            margin: 0 auto 16px;
-            background: #0f172a;
+            margin: 0 auto 18px;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: #fff;
-            padding: 12px 18px;
-            border-radius: 12px;
+            padding: 14px 20px;
+            border-radius: 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 10px;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+            gap: 12px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 12px 28px rgba(15,23,42,0.18);
         }
         .toolbar-btn {
-            background: #2563eb;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
             color: #fff;
-            border: none;
-            padding: 8px 14px;
-            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.12);
+            padding: 9px 15px;
+            border-radius: 10px;
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
+            transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+            box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+        }
+        .toolbar-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37,99,235,0.4);
         }
         .toolbar-btn.secondary {
-            background: rgba(255,255,255,0.12);
-            border: 1px solid rgba(255,255,255,0.22);
+            background: rgba(255,255,255,0.09);
+            border: 1px solid rgba(255,255,255,0.18);
+            box-shadow: none;
+        }
+        .toolbar-btn.secondary:hover {
+            background: rgba(255,255,255,0.16);
+            box-shadow: none;
         }
         .invoice-box {
-            max-width: 800px;
+            position: relative;
+            overflow: hidden;
+            max-width: 820px;
             margin: 0 auto 28px;
-            border: 1px solid #e2e8f0;
-            padding: 36px;
-            border-radius: 12px;
-            background: #fff;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-            box-sizing: border-box;
+            border: 1px solid #dbe3ee;
+            padding: 36px 38px 32px;
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 14px 38px rgba(15,23,42,0.08);
+        }
+        .invoice-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #0f172a 0%, #1d4ed8 60%, #0ea5e9 100%);
         }
         .page-break {
             page-break-before: always;
@@ -79,49 +127,151 @@
             border: 2px solid #0f172a;
         }
         .parcel-type-banner.brand-sub {
-            background: #f3e8ff;
-            color: #581c87;
-            border: 2px dashed #9333ea;
+            background: #f5f3ff;
+            color: #5b21b6;
+            border: 1.5px dashed #8b5cf6;
         }
         .header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 10px;
-            margin-bottom: 12px;
-            gap: 12px;
+            border-bottom: 1.5px solid #e2e8f0;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            gap: 16px;
         }
-        .store-info h1 { margin: 0; font-size: 21px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.4px; color: #0f172a; line-height: 1.15; }
-        .store-info p { margin: 2px 0 0; font-size: 11.5px; color: #475569; line-height: 1.3; }
+        .store-info h1 {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            margin: 0;
+            font-size: 22px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            color: var(--inv-ink);
+            line-height: 1.15;
+        }
+        .store-info p {
+            margin: 3px 0 0;
+            font-size: 12px;
+            color: #475569;
+            line-height: 1.4;
+        }
+        .store-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 6px;
+            font-size: 11.5px;
+            color: #475569;
+        }
         .invoice-title { text-align: right; }
-        .invoice-title h2 { margin: 0; font-size: 19px; color: #0f172a; font-weight: 900; letter-spacing: 0.4px; line-height: 1.15; }
-        .invoice-title p { margin: 2px 0 0; font-size: 11.5px; font-weight: 700; color: #475569; }
+        .invoice-title h2 {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            margin: 0;
+            font-size: 20px;
+            color: var(--inv-ink);
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            line-height: 1.15;
+        }
+        .invoice-title p {
+            margin: 3px 0 0;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #475569;
+        }
+        .order-id-pill {
+            display: inline-block;
+            margin-top: 4px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--inv-ink);
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
         .details-grid {
             display: grid;
-            grid-template-columns: 1.2fr 0.8fr;
-            gap: 12px;
-            margin-bottom: 12px;
+            grid-template-columns: 1.25fr 0.75fr;
+            gap: 14px;
+            margin-bottom: 18px;
         }
         .details-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 9px 12px;
+            background: var(--inv-surface);
+            border: 1px solid var(--inv-border);
+            border-radius: 12px;
+            padding: 13px 15px;
         }
         .details-box h3 {
-            margin: 0 0 5px; font-size: 10.5px; text-transform: uppercase; color: #64748b; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;
+            margin: 0 0 9px;
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #475569;
+            letter-spacing: 0.6px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 7px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
-        .details-box p { margin: 2px 0; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: #1e293b; }
+        .details-box h3 .ico { color: #2563eb; }
+        .details-box p {
+            margin: 4px 0;
+            font-size: 12.5px;
+            font-weight: 500;
+            line-height: 1.45;
+            color: var(--inv-text);
+        }
+        .info-line {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 4px 0;
+            font-size: 12.5px;
+            color: var(--inv-text);
+        }
+        .info-line .ico { color: #64748b; }
+        .address-chip {
+            margin-top: 7px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--inv-ink);
+            background: #ffffff;
+            padding: 7px 10px;
+            border: 1px solid #dbe3ee;
+            border-radius: 8px;
+            line-height: 1.4;
+        }
+        .status-pill-inline {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #e2e8f0;
+            color: #0f172a;
+        }
         .checklist-box {
             background: #f8fafc;
             border: 1.5px dashed #64748b;
-            border-radius: 8px;
-            padding: 8px 12px;
-            margin-bottom: 12px;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
         }
         .checklist-box h4 {
-            margin: 0 0 5px; font-size: 11px; text-transform: uppercase; color: #0f172a; letter-spacing: 0.4px;
+            margin: 0 0 6px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            color: #0f172a;
+            letter-spacing: 0.4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
         .checklist-grid {
             display: grid;
@@ -136,14 +286,36 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 3px 0;
+            padding: 4px 0;
             border-bottom: 1px dashed #cbd5e1;
             font-size: 11.5px;
             gap: 6px;
         }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-        th { background: #0f172a; color: #fff; text-align: left; padding: 7px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
-        td { padding: 7px 10px; border-bottom: 1px solid #e2e8f0; font-size: 12.5px; vertical-align: top; }
+        .items-table-wrap {
+            border: 1px solid var(--inv-border);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            background: #fff;
+        }
+        table.items-table { width: 100%; border-collapse: collapse; margin-bottom: 0; }
+        table.items-table th {
+            background: #0f172a;
+            color: #fff;
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        table.items-table td {
+            padding: 11px 12px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 12.5px;
+            vertical-align: top;
+        }
+        table.items-table tbody tr:last-child td { border-bottom: none; }
         .text-right { text-align: right; }
         .text-center { text-align: center; }
 
@@ -151,33 +323,33 @@
         .items-grid-header {
             background: #0f172a;
             color: #fff;
-            padding: 5px 10px;
+            padding: 7px 12px;
             font-size: 10.5px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.4px;
-            border-radius: 6px 6px 0 0;
+            border-radius: 10px 10px 0 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
         .items-grid {
             display: grid;
-            gap: 5px;
-            padding: 6px;
+            gap: 6px;
+            padding: 8px;
             border: 1px solid #cbd5e1;
             border-top: none;
-            border-radius: 0 0 6px 6px;
+            border-radius: 0 0 10px 10px;
             background: #fff;
-            margin-bottom: 10px;
+            margin-bottom: 14px;
         }
         .items-grid.items-grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .items-grid.items-grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 5px; }
         .items-grid.items-grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 4px; }
         .item-card {
             border: 1px solid #e2e8f0;
-            border-radius: 5px;
-            padding: 5px 7px;
+            border-radius: 8px;
+            padding: 6px 8px;
             background: #f8fafc;
             display: flex;
             flex-direction: column;
@@ -186,7 +358,7 @@
             min-width: 0;
         }
         .item-card-title {
-            font-weight: 800;
+            font-weight: 700;
             color: #0f172a;
             font-size: 11.5px;
             line-height: 1.25;
@@ -204,8 +376,8 @@
             font-size: 11px;
             color: #334155;
             border-top: 1px dashed #cbd5e1;
-            padding-top: 2px;
-            margin-top: 1px;
+            padding-top: 3px;
+            margin-top: 2px;
         }
         .items-grid-cols-3 .item-card { padding: 4px 5px; }
         .items-grid-cols-3 .item-card-title { font-size: 10.5px; line-height: 1.2; }
@@ -218,21 +390,23 @@
 
         /* Progressive Page Density for larger orders */
         .invoice-box.density-3 { padding: 20px; }
-        .invoice-box.density-3 .header { padding-bottom: 7px; margin-bottom: 8px; }
-        .invoice-box.density-3 .details-grid { gap: 8px; margin-bottom: 8px; }
-        .invoice-box.density-3 .details-box { padding: 6px 9px; }
-        .invoice-box.density-3 .details-box p { font-size: 11.5px; margin: 1px 0; }
-        .invoice-box.density-3 .cod-box { margin-top: 8px; padding: 6px 10px; }
-        .invoice-box.density-3 .cod-box h2 { font-size: 16px; }
-        .invoice-box.density-3 .footer { margin-top: 8px; padding-top: 6px; }
+        .invoice-box.density-3 .header { padding-bottom: 8px; margin-bottom: 10px; }
+        .invoice-box.density-3 .details-grid { gap: 8px; margin-bottom: 10px; }
+        .invoice-box.density-3 .details-box { padding: 7px 10px; }
+        .invoice-box.density-3 .details-box p,
+        .invoice-box.density-3 .info-line { font-size: 11.5px; margin: 2px 0; }
+        .invoice-box.density-3 .cod-box { margin-top: 8px; padding: 7px 10px; }
+        .invoice-box.density-3 .cod-box h2 { font-size: 15px; }
+        .invoice-box.density-3 .footer { margin-top: 10px; padding-top: 7px; }
 
         .invoice-box.density-4 { padding: 14px; }
         .invoice-box.density-4 .header { padding-bottom: 5px; margin-bottom: 6px; }
         .invoice-box.density-4 .store-info h1 { font-size: 17px; }
         .invoice-box.density-4 .invoice-title h2 { font-size: 15px; }
         .invoice-box.density-4 .details-grid { gap: 6px; margin-bottom: 6px; }
-        .invoice-box.density-4 .details-box { padding: 5px 7px; }
-        .invoice-box.density-4 .details-box p { font-size: 10.5px; margin: 1px 0; line-height: 1.25; }
+        .invoice-box.density-4 .details-box { padding: 5px 8px; }
+        .invoice-box.density-4 .details-box p,
+        .invoice-box.density-4 .info-line { font-size: 10.5px; margin: 1px 0; line-height: 1.25; }
         .invoice-box.density-4 .checklist-box { padding: 5px 8px; margin-bottom: 6px; }
         .invoice-box.density-4 .summary-table td { padding: 3px 6px; font-size: 11px; }
         .invoice-box.density-4 .summary-table tr.total-row td { font-size: 13px; padding: 5px 6px; }
@@ -240,41 +414,132 @@
         .invoice-box.density-4 .cod-box h2 { font-size: 14px; }
         .invoice-box.density-4 .footer { margin-top: 6px; padding-top: 4px; font-size: 10px; }
 
-        .summary-wrap { display: flex; justify-content: flex-end; align-items: flex-start; gap: 16px; }
-        .summary-table { width: 290px; border-collapse: collapse; margin-bottom: 0; }
-        .summary-table td { padding: 4px 8px; font-size: 12.5px; border: none; }
+        .summary-wrap {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .addons-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 10px 13px;
+            background: #fefce8;
+            border: 1px solid #fde047;
+            border-radius: 10px;
+            font-size: 12px;
+            color: #713f12;
+        }
+        .addons-card .ico { color: #ca8a04; margin-top: 1px; }
+        .summary-card {
+            width: 310px;
+            margin-left: auto;
+            background: var(--inv-surface);
+            border: 1px solid var(--inv-border);
+            border-radius: 12px;
+            padding: 8px 14px;
+        }
+        .summary-table { width: 100%; border-collapse: collapse; margin-bottom: 0; }
+        .summary-table td {
+            padding: 6px 4px;
+            font-size: 12.5px;
+            color: #334155;
+            border: none;
+        }
         .summary-table tr.total-row td {
             border-top: 2px solid #0f172a;
-            border-bottom: 2px solid #0f172a;
-            font-size: 14.5px;
+            font-size: 15.5px;
             font-weight: 900;
-            padding: 7px 8px;
+            padding: 9px 4px 6px;
             color: #0f172a;
         }
         .cod-box {
-            margin-top: 10px;
-            padding: 9px 14px;
-            border: 2px dashed #0f172a;
-            border-radius: 8px;
+            margin-top: 14px;
+            padding: 11px 16px;
+            border: 1.5px dashed #0f172a;
+            border-radius: 12px;
             text-align: center;
             background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
-        .cod-box h2 { margin: 0; font-size: 17px; font-weight: 900; }
+        .cod-box.is-paid {
+            border-color: #16a34a;
+            background: #f0fdf4;
+        }
+        .cod-box.is-sub {
+            display: block;
+        }
+        .cod-box h2 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
         .footer {
-            margin-top: 12px;
+            margin-top: 18px;
             text-align: center;
-            font-size: 11px;
+            font-size: 11.5px;
             color: #64748b;
             border-top: 1px solid #e2e8f0;
-            padding-top: 8px;
+            padding-top: 12px;
         }
         .badge-status {
-            display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
-            background: #e2e8f0; color: #0f172a;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin-top: 6px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+        .badge-status.paid {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+        .badge-status.advance {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+        }
+        .badge-status.unpaid {
+            background: #fffbeb;
+            color: #b45309;
+            border-color: #fde68a;
         }
         .var-tag {
-            display: inline-block; font-size: 10.5px; font-weight: 700; color: #334155;
-            background: #f1f5f9; border: 1px solid #cbd5e1; padding: 1px 5px; border-radius: 4px; margin-right: 3px; margin-top: 2px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #334155;
+            background: #f1f5f9;
+            border: 1px solid #dbe3ee;
+            padding: 2px 7px;
+            border-radius: 6px;
+            margin-right: 4px;
+            margin-top: 3px;
+        }
+        @media (max-width: 640px) {
+            .invoice-box { padding: 22px 16px; }
+            .details-grid { grid-template-columns: 1fr; }
+            .summary-card { width: 100%; }
+            .header { flex-direction: column; }
+            .invoice-title { text-align: left; }
         }
         @page {
             size: A4;
@@ -293,6 +558,7 @@
                 page-break-inside: avoid;
                 break-inside: avoid;
             }
+            .invoice-box::before { display: none; }
             .invoice-box.page-break {
                 page-break-before: always;
                 break-before: page;
@@ -304,12 +570,21 @@
 
 <div class="print-toolbar no-print" id="printToolbar" style="display:none;">
     <div>
-        <div style="font-weight:800;font-size:14px;" id="toolbarTitle">🖨️ Order Invoice Preview</div>
-        <div style="font-size:11.5px;color:#94a3b8;" id="toolbarSub">Ready to print or save as PDF</div>
+        <div class="ico-row" style="font-weight:800;font-size:14px;" id="toolbarTitle">
+            <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg></span>
+            <span>Order Invoice Preview</span>
+        </div>
+        <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;" id="toolbarSub">Ready to print or save as PDF</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="toolbar-btn secondary" onclick="togglePrintType()" id="toggleTypeBtn">🔄 Switch Bill / Parcel Slip</button>
-        <button class="toolbar-btn" onclick="window.print()">🖨️ Print / Save PDF</button>
+        <button class="toolbar-btn secondary" onclick="togglePrintType()" id="toggleTypeBtn">
+            <span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg></span>
+            <span>Switch Bill / Parcel Slip</span>
+        </button>
+        <button class="toolbar-btn" onclick="window.print()">
+            <span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg></span>
+            <span>Print / Save PDF</span>
+        </button>
     </div>
 </div>
 
@@ -320,6 +595,22 @@
 <script>
 var currentOrderData = null;
 var currentPrintType = 'full';
+
+var SVG_ICONS = {
+    tag: '<span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>',
+    tagSm: '<span class="ico"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>',
+    printer: '<span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg></span>',
+    pkg: '<span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></svg></span>',
+    mapPin: '<span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>',
+    phone: '<span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>',
+    mail: '<span class="ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>',
+    truck: '<span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg></span>',
+    store: '<span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/></svg></span>',
+    gift: '<span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg></span>',
+    checkCircle: '<span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span>',
+    checkSquare: '<span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>',
+    wallet: '<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>'
+};
 
 function esc(s) {
     return String(s == null ? '' : s)
@@ -347,6 +638,26 @@ function getAdaptiveCols(itemCount) {
     if (itemCount >= 17) return 3;
     if (itemCount >= 8) return 2;
     return 1;
+}
+
+function formatAddonsText(raw) {
+    if (!raw) return '';
+    if (Array.isArray(raw)) {
+        return raw.map(function(a) {
+            if (!a) return '';
+            if (typeof a === 'string') return a;
+            return a.name || a.title || '';
+        }).filter(Boolean).join(', ');
+    }
+    var str = String(raw).trim();
+    if (!str || str === '[]' || str.toLowerCase() === 'none' || str === 'null') return '';
+    if (str.charAt(0) === '[') {
+        try {
+            var parsed = JSON.parse(str);
+            return formatAddonsText(parsed);
+        } catch(e) {}
+    }
+    return str;
 }
 
 function buildSingleInvoiceHtml(o, printType, opts) {
@@ -391,13 +702,13 @@ function buildSingleInvoiceHtml(o, printType, opts) {
             var cnt = Array.isArray(so.items) ? so.items.reduce(function(s, i) { return s + (Number(i.quantity) || 1); }, 0) : 0;
             var bDisplay = (so.brand_id || (so._brandInfo && !so._brandInfo.is_main)) ? (so.brand_name || 'Brand') : formatMainShopName(so.brand_name || mainShopName);
             return '<div class="checklist-row">' +
-                '<div><b>[ &nbsp; ] Parcel ' + (idx + 1) + ':</b> 🏷️ <b>' + esc(bDisplay) + '</b> (<code>#' + esc(so.id) + '</code>)</div>' +
-                '<div style="white-space:nowrap;"><b>' + (so.items ? so.items.length : 0) + ' items (Qty: ' + cnt + ')</b> • ৳' + Math.round(so.subtotal || 0) + '</div>' +
+                '<div class="ico-row"><b>[ &nbsp; ] Parcel ' + (idx + 1) + ':</b> ' + SVG_ICONS.tagSm + ' <b>' + esc(bDisplay) + '</b> (<code>#' + esc(so.id) + '</code>)</div>' +
+                '<div style="white-space:nowrap;"><b>' + (so.items ? so.items.length : 0) + ' items (Qty: ' + cnt + ')</b> &bull; ৳' + Math.round(so.subtotal || 0) + '</div>' +
             '</div>';
         }).join('');
         checklistHtml =
             '<div class="checklist-box">' +
-                '<h4>✅ Included Parcels Checklist (Pack all parcels below together)</h4>' +
+                '<h4>' + SVG_ICONS.checkSquare + '<span>Included Parcels Checklist (Pack all parcels below together)</span></h4>' +
                 '<div class="checklist-grid ' + (useTwoColChecklist ? 'cols-2' : '') + '">' + rows + '</div>' +
             '</div>';
     }
@@ -410,7 +721,7 @@ function buildSingleInvoiceHtml(o, printType, opts) {
         var vTags = [];
         if (isMaster && item.brand_name) {
             var tagBrand = item.brand_id ? item.brand_name : formatMainShopName(item.brand_name);
-            vTags.push('<span class="var-tag" style="background:#0f172a;color:#fff;border-color:#0f172a;">🏷️ ' + esc(tagBrand) + '</span>');
+            vTags.push('<span class="var-tag" style="background:#0f172a;color:#fff;border-color:#0f172a;">' + SVG_ICONS.tagSm + ' ' + esc(tagBrand) + '</span>');
         }
         if (item.color) vTags.push('<span class="var-tag">Color: ' + esc(item.color) + '</span>');
         if (item.size)  vTags.push('<span class="var-tag">Size: ' + esc(item.size) + '</span>');
@@ -429,30 +740,32 @@ function buildSingleInvoiceHtml(o, printType, opts) {
             var vTags = buildItemTags(item);
 
             return '<tr>' +
-                '<td>' + (i + 1) + '</td>' +
+                '<td style="color:#64748b;font-weight:700;">' + (i + 1) + '</td>' +
                 '<td>' +
-                    '<div style="font-weight:800;color:#0f172a;font-size:13px;">' + esc(item.productName || item.name || 'Product') + '</div>' +
+                    '<div style="font-weight:700;color:#0f172a;font-size:13px;">' + esc(item.productName || item.name || 'Product') + '</div>' +
                     (vTags.length ? '<div style="margin-top:2px;">' + vTags.join('') + '</div>' : '') +
                 '</td>' +
-                '<td class="text-center" style="font-weight:900;font-size:13.5px;">' + qty + '</td>' +
+                '<td class="text-center" style="font-weight:800;font-size:13.5px;">' + qty + '</td>' +
                 '<td class="text-right">৳' + price.toLocaleString('en-IN') + '</td>' +
-                '<td class="text-right" style="font-weight:800;">৳' + total.toLocaleString('en-IN') + '</td>' +
+                '<td class="text-right" style="font-weight:800;color:#0f172a;">৳' + total.toLocaleString('en-IN') + '</td>' +
             '</tr>';
         }).join('');
 
         itemsSectionHtml =
-            '<table>' +
-                '<thead>' +
-                    '<tr>' +
-                        '<th style="width:32px;">#</th>' +
-                        '<th>Item Description & Variant</th>' +
-                        '<th class="text-center" style="width:55px;">Qty</th>' +
-                        '<th class="text-right" style="width:95px;">Unit Price</th>' +
-                        '<th class="text-right" style="width:105px;">Total</th>' +
-                    '</tr>' +
-                '</thead>' +
-                '<tbody>' + itemsRowsHtml + '</tbody>' +
-            '</table>';
+            '<div class="items-table-wrap">' +
+                '<table class="items-table">' +
+                    '<thead>' +
+                        '<tr>' +
+                            '<th style="width:36px;">#</th>' +
+                            '<th>Item Description &amp; Variant</th>' +
+                            '<th class="text-center" style="width:55px;">Qty</th>' +
+                            '<th class="text-right" style="width:95px;">Unit Price</th>' +
+                            '<th class="text-right" style="width:105px;">Total</th>' +
+                        '</tr>' +
+                    '</thead>' +
+                    '<tbody>' + itemsRowsHtml + '</tbody>' +
+                '</table>' +
+            '</div>';
     } else {
         var gridCardsHtml = items.map(function(item, i) {
             var qty = Number(item.quantity) || 1;
@@ -467,7 +780,7 @@ function buildSingleInvoiceHtml(o, printType, opts) {
                     (vTags.length ? '<div class="item-card-meta">' + vTags.join('') + '</div>' : '') +
                 '</div>' +
                 '<div class="item-card-foot">' +
-                    '<span>Qty: <b>' + qty + '</b> × ৳' + price.toLocaleString('en-IN') + '</span>' +
+                    '<span>Qty: <b>' + qty + '</b> &times; ৳' + price.toLocaleString('en-IN') + '</span>' +
                     '<b style="color:#0f172a;">৳' + total.toLocaleString('en-IN') + '</b>' +
                 '</div>' +
             '</div>';
@@ -475,7 +788,7 @@ function buildSingleInvoiceHtml(o, printType, opts) {
 
         itemsSectionHtml =
             '<div class="items-grid-header">' +
-                '<span>Items Summary (' + items.length + ' Products • ' + cols + '-Column Layout)</span>' +
+                '<span>Items Summary (' + items.length + ' Products &bull; ' + cols + '-Column Layout)</span>' +
                 '<span>Total Qty: ' + totalQty + '</span>' +
             '</div>' +
             '<div class="items-grid items-grid-cols-' + cols + '">' + gridCardsHtml + '</div>';
@@ -490,10 +803,10 @@ function buildSingleInvoiceHtml(o, printType, opts) {
     var codDue = (o.payment_status === 'Paid') ? 0 : Math.max(0, grandTotal - advance);
 
     var summaryRows =
-        '<tr><td>Subtotal (' + totalQty + ' qty):</td><td class="text-right">৳' + subtotal.toLocaleString('en-IN') + '</td></tr>' +
-        (addonTotal > 0 ? '<tr><td>Add-ons:</td><td class="text-right">৳' + addonTotal.toLocaleString('en-IN') + '</td></tr>' : '') +
-        (delivery > 0 || !isSubParcel ? '<tr><td>Delivery Charge:</td><td class="text-right">৳' + delivery.toLocaleString('en-IN') + '</td></tr>' : '<tr><td>Delivery Charge:</td><td class="text-right" style="font-size:11px;color:#64748b;">Combined Shipping</td></tr>') +
-        (discount > 0 ? '<tr><td>Discount ' + (o.promo_code ? '(' + esc(o.promo_code) + ')' : '') + ':</td><td class="text-right">-৳' + discount.toLocaleString('en-IN') + '</td></tr>' : '') +
+        '<tr><td>Subtotal (' + totalQty + ' qty):</td><td class="text-right" style="font-weight:600;">৳' + subtotal.toLocaleString('en-IN') + '</td></tr>' +
+        (addonTotal > 0 ? '<tr><td>Add-ons:</td><td class="text-right" style="font-weight:600;">৳' + addonTotal.toLocaleString('en-IN') + '</td></tr>' : '') +
+        (delivery > 0 || !isSubParcel ? '<tr><td>Delivery Charge:</td><td class="text-right" style="font-weight:600;">৳' + delivery.toLocaleString('en-IN') + '</td></tr>' : '<tr><td>Delivery Charge:</td><td class="text-right" style="font-size:11px;color:#64748b;">Combined Shipping</td></tr>') +
+        (discount > 0 ? '<tr><td style="color:#15803d;font-weight:600;">Discount ' + (o.promo_code ? '(' + esc(o.promo_code) + ')' : '') + ':</td><td class="text-right" style="color:#15803d;font-weight:700;">-৳' + discount.toLocaleString('en-IN') + '</td></tr>' : '') +
         '<tr class="total-row"><td>Grand Total:</td><td class="text-right">৳' + grandTotal.toLocaleString('en-IN') + '</td></tr>' +
         (advance > 0 ? '<tr><td style="color:#16a34a;font-weight:700;">Advance Paid:</td><td class="text-right" style="color:#16a34a;font-weight:700;">-৳' + advance.toLocaleString('en-IN') + '</td></tr>' : '');
 
@@ -501,16 +814,21 @@ function buildSingleInvoiceHtml(o, printType, opts) {
     if (printType === 'full') {
         if (isSubParcel && o._totalParcels > 1) {
             codHtml =
-                '<div class="cod-box">' +
-                    '<div style="font-size:11.5px;font-weight:700;color:#475569;text-transform:uppercase;">Inner Brand Parcel (' + esc(headerName) + ') — Parcel Value: ৳' + grandTotal.toLocaleString('en-IN') + '</div>' +
+                '<div class="cod-box is-sub">' +
+                    '<div style="font-size:11.5px;font-weight:700;color:#475569;text-transform:uppercase;">Inner Brand Parcel (' + esc(headerName) + ') &mdash; Parcel Value: ৳' + grandTotal.toLocaleString('en-IN') + '</div>' +
                     '<div style="font-size:11.5px;color:#64748b;margin-top:3px;">Pack inside Combined Order <b>#' + esc(o._masterOrderId || o.order_group_id) + '</b> for courier collection.</div>' +
                 '</div>';
         } else if (o.payment_status === 'Paid') {
-            codHtml = '<div class="cod-box"><h2 style="color:#16a34a;">✅ FULLY PAID — DO NOT COLLECT CASH (৳0)</h2></div>';
+            codHtml = '<div class="cod-box is-paid"><h2 style="color:#15803d;">' + SVG_ICONS.checkCircle + '<span>FULLY PAID &mdash; DO NOT COLLECT CASH (৳0)</span></h2></div>';
         } else {
-            codHtml = '<div class="cod-box"><h2>💰 CASH TO COLLECT (COD): ৳' + codDue.toLocaleString('en-IN') + '</h2></div>';
+            codHtml = '<div class="cod-box"><h2 style="color:#0f172a;">' + SVG_ICONS.wallet + '<span>CASH TO COLLECT (COD): ৳' + codDue.toLocaleString('en-IN') + '</span></h2></div>';
         }
     }
+
+    var payStatusRaw = String(o.payment_status || 'Unpaid');
+    var payStatusLow = payStatusRaw.toLowerCase();
+    var payBadgeClass = payStatusLow === 'paid' ? 'paid' : (payStatusLow.indexOf('advance') !== -1 ? 'advance' : 'unpaid');
+    var addonsText = formatAddonsText(o.addons);
 
     var dateStr = o.created_at ? new Date(o.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     var densityClass = 'density-' + cols;
@@ -519,43 +837,47 @@ function buildSingleInvoiceHtml(o, printType, opts) {
         '<div class="header">' +
             '<div class="store-info">' +
                 '<div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">' +
-                    (showLogo ? '<img class="invoice-logo" src="' + esc(headerLogo) + '" alt="' + esc(headerName) + '" style="max-height:48px;max-width:135px;display:block;object-fit:contain;border-radius:6px;">' : '') +
+                    (showLogo ? '<img class="invoice-logo" src="' + esc(headerLogo) + '" alt="' + esc(headerName) + '" style="max-height:48px;max-width:135px;display:block;object-fit:contain;border-radius:8px;">' : '') +
                     '<div>' +
                         '<h1>' + esc(headerName) + '</h1>' +
-                        (headerSub ? '<p style="font-weight:700;color:#475569;margin-top:2px;">' + esc(headerSub) + '</p>' : '') +
+                        (headerSub ? '<p style="font-weight:600;color:#64748b;margin-top:2px;">' + esc(headerSub) + '</p>' : '') +
                     '</div>' +
                 '</div>' +
-                (headerAddr ? '<p>📍 ' + esc(headerAddr) + '</p>' : '') +
-                (headerPhone ? '<p>📞 ' + esc(headerPhone) + '</p>' : '') +
+                ((headerAddr || headerPhone)
+                    ? '<div class="store-meta-row">' +
+                        (headerAddr ? '<span class="ico-row">' + SVG_ICONS.mapPin + '<span>' + esc(headerAddr) + '</span></span>' : '') +
+                        (headerPhone ? '<span class="ico-row">' + SVG_ICONS.phone + '<span>' + esc(headerPhone) + '</span></span>' : '') +
+                      '</div>'
+                    : '') +
             '</div>' +
             '<div class="invoice-title">' +
                 '<h2>' + (printType === 'bill' ? 'BILL INVOICE' : (isMaster ? 'DELIVERY SLIP' : 'DELIVERY INVOICE')) + '</h2>' +
-                '<p>Order ID: #' + esc(o.id) + '</p>' +
+                '<div class="order-id-pill">#' + esc(o.id) + '</div>' +
                 (isSubParcel && o._masterOrderId && o._masterOrderId !== o.id ? '<p style="color:#7e22ce;">Combined Order: #' + esc(o._masterOrderId) + (o._totalParcels > 1 ? ' (' + (o._parcelIndex || 1) + '/' + o._totalParcels + ')' : '') + '</p>' : '') +
-                '<p>Date: ' + esc(dateStr) + '</p>' +
-                '<div style="margin-top:4px;"><span class="badge-status">' + esc(o.payment_status || 'Unpaid') + ' (' + esc(o.payment_method || 'COD') + ')</span></div>' +
+                '<p style="margin-top:5px;">Date: ' + esc(dateStr) + '</p>' +
+                '<div><span class="badge-status ' + payBadgeClass + '">' + esc(payStatusRaw) + ' (' + esc(o.payment_method || 'COD') + ')</span></div>' +
             '</div>' +
         '</div>' +
 
         '<div class="details-grid">' +
             '<div class="details-box">' +
-                '<h3>📍 Customer & Delivery Address</h3>' +
-                '<p style="font-size:14px;font-weight:800;color:#0f172a;">' + esc(o.customer_name || '—') + '</p>' +
-                '<p style="font-size:13px;font-weight:800;color:#0f172a;">📞 ' + esc(o.customer_phone || '—') + '</p>' +
-                (o.customer_email ? '<p style="font-size:11.5px;color:#475569;">✉️ ' + esc(o.customer_email) + '</p>' : '') +
-                '<p style="margin-top:4px;font-weight:700;background:#fff;padding:4px 7px;border:1px solid #cbd5e1;border-radius:5px;">' + esc(o.address || '—') + '</p>' +
-                '<p style="font-size:11.5px;font-weight:700;color:#334155;margin-top:4px;">' +
-                    [o.upazila, o.district, o.division].filter(Boolean).map(esc).join(' • ') +
+                '<h3>' + SVG_ICONS.mapPin + '<span>Customer &amp; Delivery Address</span></h3>' +
+                '<p style="font-size:14.5px;font-weight:800;color:#0f172a;margin-bottom:5px;">' + esc(o.customer_name || '—') + '</p>' +
+                '<div class="info-line" style="font-weight:700;color:#0f172a;">' + SVG_ICONS.phone + '<span>' + esc(o.customer_phone || '—') + '</span></div>' +
+                (o.customer_email ? '<div class="info-line" style="font-size:12px;color:#475569;">' + SVG_ICONS.mail + '<span>' + esc(o.customer_email) + '</span></div>' : '') +
+                '<div class="address-chip">' + esc(o.address || '—') + '</div>' +
+                '<p style="font-size:11.5px;font-weight:700;color:#475569;margin-top:6px;">' +
+                    [o.upazila, o.district, o.division].filter(Boolean).map(esc).join(' &bull; ') +
                 '</p>' +
             '</div>' +
             '<div class="details-box">' +
-                '<h3>🚚 Order & Shipment Info</h3>' +
-                '<p><b>Order Type:</b> ' + (o.order_type === 'pickup' ? '🚶 Store Pickup' : '🚚 Home Delivery') + '</p>' +
-                '<p><b>Order Status:</b> ' + esc(o.status || 'Pending') + '</p>' +
-                '<p><b>Total Items:</b> ' + items.length + ' items (Qty: ' + totalQty + ')</p>' +
-                (o.courier_name ? '<p><b>Courier:</b> ' + esc(o.courier_name) + '</p>' : '') +
-                (o.tracking_number ? '<p><b>Tracking #:</b> ' + esc(o.tracking_number) + '</p>' : '') +
-                (o.payment_trx_id ? '<p><b>TrxID:</b> ' + esc(o.payment_trx_id) + '</p>' : '') +
+                '<h3>' + SVG_ICONS.truck + '<span>Order &amp; Shipment Info</span></h3>' +
+                '<div class="info-line"><b>Order Type:</b> <span class="ico-row">' + (o.order_type === 'pickup' ? (SVG_ICONS.store + '<span>Store Pickup</span>') : (SVG_ICONS.truck + '<span>Home Delivery</span>')) + '</span></div>' +
+                '<div class="info-line"><b>Order Status:</b> <span class="status-pill-inline">' + esc(o.status || 'Pending') + '</span></div>' +
+                '<div class="info-line"><b>Total Items:</b> <span>' + items.length + ' ' + (items.length === 1 ? 'item' : 'items') + ' (Qty: ' + totalQty + ')</span></div>' +
+                (o.courier_name ? '<div class="info-line"><b>Courier:</b> <span>' + esc(o.courier_name) + '</span></div>' : '') +
+                (o.tracking_number ? '<div class="info-line"><b>Tracking #:</b> <span>' + esc(o.tracking_number) + '</span></div>' : '') +
+                (o.payment_trx_id ? '<div class="info-line"><b>TrxID:</b> <span style="font-family:monospace;">' + esc(o.payment_trx_id) + '</span></div>' : '') +
             '</div>' +
         '</div>' +
 
@@ -564,10 +886,12 @@ function buildSingleInvoiceHtml(o, printType, opts) {
         itemsSectionHtml +
 
         '<div class="summary-wrap">' +
-            '<div style="flex:1;">' +
-                (o.addons && o.addons !== 'None' ? '<div style="padding:7px 10px;background:#fefce8;border:1px solid #fde047;border-radius:6px;font-size:11.5px;"><b>🎁 Add-ons Included:</b> ' + esc(o.addons) + '</div>' : '') +
+            '<div style="flex:1;min-width:220px;">' +
+                (addonsText ? '<div class="addons-card">' + SVG_ICONS.gift + '<div><b>Add-ons Included:</b> ' + esc(addonsText) + '</div></div>' : '') +
             '</div>' +
-            '<table class="summary-table">' + summaryRows + '</table>' +
+            '<div class="summary-card">' +
+                '<table class="summary-table">' + summaryRows + '</table>' +
+            '</div>' +
         '</div>' +
 
         codHtml +
@@ -594,7 +918,7 @@ function renderAllInvoices() {
     var htmlParts = [];
 
     if (mode === 'all_pack' && Array.isArray(currentOrderData._subOrderSummaries) && currentOrderData._subOrderSummaries.length > 0) {
-        document.getElementById('toolbarTitle').textContent = '🖨️ Complete Multi-Brand Packing Set (Combined Slip + ' + currentOrderData._subOrderSummaries.length + ' Brand Invoices)';
+        document.getElementById('toolbarTitle').innerHTML = SVG_ICONS.printer + '<span>Complete Multi-Brand Packing Set (Combined Slip + ' + currentOrderData._subOrderSummaries.length + ' Brand Invoices)</span>';
         document.getElementById('toolbarSub').textContent = 'Page 1: Outer Combined Delivery Slip • Pages 2-' + (currentOrderData._subOrderSummaries.length + 1) + ': Dedicated Brand Inner Parcel Invoices';
 
         // Page 1: Outer Combined Delivery Slip
@@ -609,12 +933,12 @@ function renderAllInvoices() {
             htmlParts.push(buildSingleInvoiceHtml(subWithSettings, currentPrintType, { mode: 'brand_sub', pageBreak: true }));
         });
     } else if (mode === 'master') {
-        document.getElementById('toolbarTitle').textContent = '📦 Combined Delivery Slip — #' + currentOrderData.id;
+        document.getElementById('toolbarTitle').innerHTML = SVG_ICONS.pkg + '<span>Combined Delivery Slip &mdash; #' + esc(currentOrderData.id) + '</span>';
         document.getElementById('toolbarSub').textContent = 'Combines all brands in this checkout into 1 Delivery Slip';
         htmlParts.push(buildSingleInvoiceHtml(currentOrderData, currentPrintType, { mode: 'master', pageBreak: false }));
     } else {
         var bName = (currentOrderData._brandInfo && currentOrderData._brandInfo.name) ? currentOrderData._brandInfo.name : 'Order';
-        document.getElementById('toolbarTitle').textContent = '🏷️ Dedicated Invoice (' + bName + ') — #' + currentOrderData.id;
+        document.getElementById('toolbarTitle').innerHTML = SVG_ICONS.tag + '<span>Dedicated Invoice (' + esc(bName) + ') &mdash; #' + esc(currentOrderData.id) + '</span>';
         document.getElementById('toolbarSub').textContent = currentOrderData._isSubParcel
             ? 'Inner Brand Parcel ' + currentOrderData._parcelIndex + ' of ' + currentOrderData._totalParcels + ' (Combined Order #' + currentOrderData._masterOrderId + ')'
             : 'Single Brand Invoice';
