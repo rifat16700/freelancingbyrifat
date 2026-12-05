@@ -5,6 +5,7 @@ import { go } from "../router";
 import { Badge, Button, Card, CardHead, Chips, Empty, PayBadge, Stat, StatusBadge, Th, Td, STATUS_HEX, Thumb } from "../components/ui";
 import { BarList, LineChart } from "../components/charts";
 import { ago, isValid, localDay, money, moneyShort, num, pct, dateShort } from "../lib/format";
+import { hasFeature } from "../lib/features";
 import { cn } from "../utils/cn";
 import type { Status } from "../types";
 
@@ -127,7 +128,7 @@ export function Dashboard() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card className={hasFeature("dair") ? "xl:col-span-2" : "xl:col-span-3"}>
           <CardHead title={t("Needs your attention", "যা এখনই করা দরকার")} sub={t("Your to-do list, ordered by importance", "গুরুত্ব অনুযায়ী আপনার কাজের তালিকা")} right={<Badge tone={actions.length ? "amber" : "green"}>{actions.length ? `${actions.length} tasks` : "All clear"}</Badge>} />
           <div className="grid gap-2.5 p-5 pt-1 sm:grid-cols-2">
             {actions.length === 0 && <div className="col-span-2"><Empty title="You're all caught up 🎉" sub="No urgent tasks right now." /></div>}
@@ -144,6 +145,7 @@ export function Dashboard() {
           </div>
         </Card>
 
+        {hasFeature("dair") && (
         <Card className="flex flex-col border-0 bg-gradient-to-b from-slate-900 to-slate-800 text-white">
           <CardHead title={<span className="flex items-center gap-2 text-white"><Sparkles size={16} className="text-amber-300" /> {t("AI Store Manager", "এআই স্টোর ম্যানেজার")}</span>} sub={<span className="text-slate-400">{t("A plain-language report of your shop", "আপনার দোকানের সহজ ভাষায় রিপোর্ট")}</span>} />
           <div className="flex-1 px-5 pb-5">
@@ -154,6 +156,7 @@ export function Dashboard() {
             <p className="mt-2 text-center text-[11px] text-slate-400">Live store metrics summary • Configure Gemini AI key in Settings → AI & Integrations.</p>
           </div>
         </Card>
+        )}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">

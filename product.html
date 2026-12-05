@@ -275,10 +275,10 @@
                         <i data-lucide="heart" id="favIcon"></i>
                     </button>
                 </div>
-                <button class="btn btn-outline btn-full" onclick="directOrder()">⚡ Buy Now</button>
+                <button class="btn btn-outline btn-full" id="buyNowBtn" onclick="directOrder()">⚡ Buy Now</button>
                 <button type="button" class="btn-ai-ask" id="askAiBtn" onclick="openProductAiChat()">
                     <span class="ai-sparkle-icon">✨</span>
-                    <span>Ask with AI (পণ্য সম্পর্কে জানুন &amp; ভয়েস কল)</span>
+                    <span id="askAiBtnLabel">Ask with AI (পণ্য সম্পর্কে জানুন &amp; ভয়েস কল)</span>
                 </button>
                 <div id="secondaryOrderBtnsRow" style="display:none;gap:10px;width:100%;align-items:stretch;">
                     <button class="btn" id="msgOrderBtn" style="display:none;flex:1;min-width:0;width:50%;background:linear-gradient(135deg,#25D366,#128C7E);color:#fff;font-weight:700;border:none;justify-content:center;align-items:center;padding:12px 6px;font-size:13px;white-space:nowrap;border-radius:12px;" onclick="openMsgSheet()">
@@ -818,6 +818,20 @@ document.addEventListener('DOMContentLoaded', function() {
         var msgBtn = document.getElementById('msgOrderBtn');
         var pickupBtn = document.getElementById('pickupBtn');
         var secRow = document.getElementById('secondaryOrderBtnsRow');
+        var askAiBtn = document.getElementById('askAiBtn');
+        var askAiBtnLabel = document.getElementById('askAiBtnLabel');
+        var cartBtn = document.getElementById('addToCartBtn');
+        var buyBtn = document.getElementById('buyNowBtn');
+
+        if (askAiBtn) {
+            if (!_hf('aic') && !_hf('aiv')) {
+                askAiBtn.style.display = 'none';
+            } else if (_hf('aic') && !_hf('aiv') && askAiBtnLabel) {
+                askAiBtnLabel.textContent = 'Ask with AI (পণ্য সম্পর্কে জানুন)';
+            }
+        }
+        if (cartBtn && !_hf('cart')) cartBtn.style.display = 'none';
+        if (buyBtn && !_hf('dir')) buyBtn.style.display = 'none';
 
         if (msgBtn) msgBtn.style.display = showMsg ? 'flex' : 'none';
         if (pickupBtn) pickupBtn.style.display = showPickup ? 'flex' : 'none';

@@ -1103,6 +1103,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-slate-700">📝 Rich Text Product Description</label>
             <div className="flex items-center gap-2">
+              {hasFeature("aig") && (
               <Button
                 size="sm"
                 variant="soft"
@@ -1112,6 +1113,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
               >
                 ✨ AI Write
               </Button>
+              )}
               <button
                 type="button"
                 onClick={() => setHtmlMode(!htmlMode)}
@@ -1555,6 +1557,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                 <Button size="sm" variant="soft" onClick={appendAutoTags} title="Append store & category keywords">
                   ➕ Auto Tags
                 </Button>
+                {hasFeature("aig") && (
                 <Button
                   size="sm"
                   variant="primary"
@@ -1565,6 +1568,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                 >
                   {generatingSeo ? "Generating…" : "✨ AI Generate Full SEO"}
                 </Button>
+                )}
               </div>
             </div>
 
