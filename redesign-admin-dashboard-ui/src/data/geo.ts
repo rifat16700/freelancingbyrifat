@@ -1,6 +1,38 @@
 import type { Perm, Settings } from "../types";
 
-export const GEO_TREE: Record<string, Record<string, string[]>> = {
+export const BD_DIVISIONS_64: Record<string, string[]> = {
+  Dhaka: [
+    "Dhaka", "Faridpur", "Gazipur", "Gopalganj", "Kishoreganj", "Madaripur",
+    "Manikganj", "Munshiganj", "Narayanganj", "Narsingdi", "Rajbari", "Shariatpur", "Tangail",
+  ],
+  Chattogram: [
+    "Bandarban", "Brahmanbaria", "Chandpur", "Chattogram", "Cox's Bazar", "Cumilla",
+    "Feni", "Khagrachhari", "Lakshmipur", "Noakhali", "Rangamati",
+  ],
+  Rajshahi: [
+    "Bogura", "Chapainawabganj", "Joypurhat", "Naogaon", "Natore", "Pabna", "Rajshahi", "Sirajganj",
+  ],
+  Khulna: [
+    "Bagerhat", "Chuadanga", "Jashore", "Jhenaidah", "Khulna", "Kushtia",
+    "Magura", "Meherpur", "Narail", "Satkhira",
+  ],
+  Barishal: [
+    "Barguna", "Barishal", "Bhola", "Jhalokati", "Patuakhali", "Pirojpur",
+  ],
+  Sylhet: [
+    "Habiganj", "Moulvibazar", "Sunamganj", "Sylhet",
+  ],
+  Rangpur: [
+    "Dinajpur", "Gaibandha", "Kurigram", "Lalmonirhat", "Nilphamari", "Panchagarh", "Rangpur", "Thakurgaon",
+  ],
+  Mymensingh: [
+    "Jamalpur", "Mymensingh", "Netrokona", "Sherpur",
+  ],
+};
+
+export const ALL_BD_DISTRICTS: string[] = Object.values(BD_DIVISIONS_64).flat().sort();
+
+const BASE_GEO_TREE: Record<string, Record<string, string[]>> = {
   Dhaka: {
     Dhaka: ["Mirpur", "Dhanmondi", "Uttara", "Gulshan", "Mohammadpur", "Badda", "Motijheel", "Savar"],
     Gazipur: ["Tongi", "Kaliakair", "Sreepur", "Gazipur Sadar"],
@@ -51,6 +83,15 @@ export const GEO_TREE: Record<string, Record<string, string[]>> = {
     Netrokona: ["Netrokona Sadar"],
   },
 };
+
+export const GEO_TREE: Record<string, Record<string, string[]>> = Object.fromEntries(
+  Object.entries(BD_DIVISIONS_64).map(([div, dists]) => [
+    div,
+    Object.fromEntries(
+      dists.map((d) => [d, BASE_GEO_TREE[div]?.[d] || [`${d} Sadar`]])
+    ),
+  ])
+);
 
 export const PERM_SCHEMA: Record<string, (keyof Perm)[]> = {
   orders: ["view", "edit", "delete"],

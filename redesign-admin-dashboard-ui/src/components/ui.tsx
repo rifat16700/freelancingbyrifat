@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type InputHTMLAttributes, 
 import { Check, ChevronLeft, ChevronRight, Code2, HelpCircle, Inbox, Lightbulb, Search, Upload, X, ChevronDown } from "lucide-react";
 import { cn } from "../utils/cn";
 import { uploadImageFile } from "../lib/api";
+import { BD_DIVISIONS_64 } from "../data/geo";
 import type { Product, Status, PayStatus } from "../types";
 
 export function Card({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
@@ -414,4 +415,175 @@ export function Th({ children, className }: { children?: ReactNode; className?: 
 }
 export function Td({ children, className }: { children?: ReactNode; className?: string }) {
   return <td className={cn("px-5 py-3 align-middle text-sm text-slate-700", className)}>{children}</td>;
+}
+
+export function DistrictMultiSelect({
+  selected,
+  onChange,
+  disabledItems,
+  disabledHint = "already used",
+  placeholder = "Select districts (64 districts)",
+}: {
+  selected: string[];
+  onChange: (next: string[]) => void;
+  disabledItems?: Set<string>;
+  disabledHint?: string;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open]);
+
+  const ql = q.trim().toLowerCase();
+  const toggleDist = (d: string) => {
+    if (selected.includes(d)) onChange(selected.filter((x) => x !== d));
+    else onChange([...selected, d]);
+  };
+  const toggleDivision = (dists: string[]) => {
+    const avail = dists.filter((d) => !disabledItems?.has(d) || selected.includes(d));
+    if (!avail.length) return;
+    const allSelected = avail.every((d) => selected.includes(d));
+    if (allSelected) {
+      onChange(selected.filter((d) => !avail.includes(d)));
+    } else {
+      const merged = new Set([...selected, ...avail]);
+      onChange(Array.from(merged));
+    }
+  };
+
+  const filteredDivisions = Object.entries(BD_DIVISIONS_64)
+    .map(([div, dists]) => {
+      const matched = ql ? dists.filter((d) => d.toLowerCase().includes(ql) || div.toLowerCase().includes(ql)) : dists;
+      return [div, matched] as const;
+    })
+    .filter(([, dists]) => dists.length > 0);
+
+  return (
+    <div ref={boxRef} className="relative space-y-2">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex h-10 flex-1 items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-700 transition hover:border-slate-300 focus:border-indigo-400"
+        >
+          <span className={cn("truncate", !selected.length && "text-slate-400")}>
+            {selected.length ? `${selected.length} of 64 districts selected` : placeholder}
+          </span>
+          <ChevronDown size={15} className={cn("shrink-0 text-slate-400 transition-transform", open && "rotate-180")} />
+        </button>
+        {selected.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => onChange([])}>
+            Clear all
+          </Button>
+        )}
+      </div>
+
+      {selected.length > 0 && (
+        <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+          {selected.map((d) => (
+            <span
+              key={d}
+              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+            >
+              {d}
+              <button
+                type="button"
+                onClick={() => toggleDist(d)}
+                className="text-indigo-400 hover:text-indigo-800"
+                title={`Remove ${d}`}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {open && (
+        <div className="absolute left-0 right-0 z-30 mt-1 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl">
+          <div className="relative mb-2">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search 64 districts or division…"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-xs outline-none focus:border-indigo-400 focus:bg-white"
+              autoFocus
+            />
+          </div>
+          <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+            {filteredDivisions.length === 0 ? (
+              <div className="py-4 text-center text-xs text-slate-400">No districts match "{q}"</div>
+            ) : (
+              filteredDivisions.map(([div, dists]) => {
+                const avail = dists.filter((d) => !disabledItems?.has(d) || selected.includes(d));
+                const allDivOn = avail.length > 0 && avail.every((d) => selected.includes(d));
+                return (
+                  <div key={div} className="rounded-xl border border-slate-100 bg-slate-50/50 p-2">
+                    <div className="mb-1.5 flex items-center justify-between px-1">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        {div} ({dists.length})
+                      </span>
+                      {avail.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleDivision(dists)}
+                          className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
+                        >
+                          {allDivOn ? "Unselect all" : "Select all"}
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                      {dists.map((d) => {
+                        const on = selected.includes(d);
+                        const dis = Boolean(disabledItems?.has(d) && !on);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            disabled={dis}
+                            onClick={() => toggleDist(d)}
+                            title={dis ? `${d} (${disabledHint})` : d}
+                            className={cn(
+                              "flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-xs transition",
+                              on
+                                ? "border-indigo-600 bg-indigo-50 font-medium text-indigo-700"
+                                : dis
+                                  ? "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300"
+                                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "grid h-3.5 w-3.5 shrink-0 place-items-center rounded border",
+                                on ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white"
+                              )}
+                            >
+                              {on && <Check size={10} />}
+                            </span>
+                            <span className="truncate">{d}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

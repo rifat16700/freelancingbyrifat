@@ -1,13 +1,11 @@
 import { useMemo, useState } from "react";
 import { Copy, Pencil, Plus, Repeat, Tag, Trash2, Wand2 } from "lucide-react";
 import { useStore } from "../store";
-import { GEO_TREE } from "../data/demo";
-import { Badge, Button, Card, Check2, ConfirmButton, Empty, Field, HelpBox, Input, Modal, PageHeader, Progress, SearchBox, Select, Stat, Toggle, Th, Td } from "../components/ui";
+import { Badge, Button, Card, Check2, ConfirmButton, DistrictMultiSelect, Empty, Field, HelpBox, Input, Modal, PageHeader, Progress, SearchBox, Select, Stat, Toggle, Th, Td } from "../components/ui";
 import { dateFull, money } from "../lib/format";
 import { cn } from "../utils/cn";
 import type { Promo } from "../types";
 
-const ALL_DISTRICTS = [...new Set(Object.values(GEO_TREE).flatMap((d) => Object.keys(d)))].sort();
 const PAY_METHODS = ["COD", "bKash", "Nagad", "Online Gateway", "Binance Pay"];
 
 const blank = (): Promo => ({
@@ -235,21 +233,11 @@ export function Promos() {
                 </Field>
 
                 <Field label={`Target Districts (${(edit.applicableDistricts || []).length || "All"})`} hint="Leave empty to allow all districts">
-                  <div className="flex max-h-28 flex-wrap gap-1 overflow-y-auto">
-                    {ALL_DISTRICTS.map((d) => {
-                      const on = (edit.applicableDistricts || []).includes(d);
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setEdit({ ...edit, applicableDistricts: toggleArr(edit.applicableDistricts, d) })}
-                          className={cn("rounded-full border px-2 py-0.5 text-[11px]", on ? "border-indigo-600 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-600")}
-                        >
-                          {d}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <DistrictMultiSelect
+                    selected={edit.applicableDistricts || []}
+                    onChange={(next) => setEdit({ ...edit, applicableDistricts: next })}
+                    placeholder="Select from all 64 districts…"
+                  />
                 </Field>
               </div>
             </details>
