@@ -11,13 +11,16 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon-192x192.png">
     <link rel="preconnect" href="https://ranonex1.alwaysdata.net" crossorigin>
     <link rel="preconnect" href="https://pub-52af6f115609460e9697b539dcb3d8f7.r2.dev" crossorigin>
-    <link rel="stylesheet" href="/assets/css/style.css?v=20261206">
+    <link rel="stylesheet" href="/assets/css/style.css?v=1796511259661">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
-    <script src="/assets/js/config.js"></script>
+    <script src="/assets/js/config.js?v=1796511259661"></script>
     <script src="/assets/js/brand-context.js"></script>
     <script src="/assets/js/layout-config.js"></script>
     <script src="/assets/js/template-v2.js"></script>
+    <link rel="stylesheet" href="/assets/css/template-v3.css?v=1796511259661">
+    <script src="/assets/js/i18n.js?v=1796511259661"></script>
+    <script src="/assets/js/template-v3.js?v=1796511259661"></script>
     <script src="/assets/js/seo-helper.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="/assets/js/supabase-init.js" defer></script>
@@ -64,6 +67,7 @@
         <input type="text" placeholder="Search products..." id="searchInput" oninput="liveSearch()" autocomplete="off">
     </div>
     <div class="navbar-actions">
+        <button type="button" class="lsw notranslate en" translate="no" onclick="window.RX_I18N && window.RX_I18N.toggleLang()" aria-label="Switch Language"><span class="l" style="opacity:1">বাং</span><span class="r" style="opacity:0">EN</span><i>EN</i></button>
         <a href="/login" class="nav-icon-btn" id="navAuthBtn" title="Account"><i data-lucide="user" class="lucide-icon"></i></a>
         <a href="/track" class="nav-icon-btn" title="Track Order"><i data-lucide="package" class="lucide-icon icon-bounce"></i></a>
         <a href="/cart" class="nav-icon-btn" id="cartBtn" title="Cart">
@@ -383,14 +387,21 @@ function loadSiteData() {
 
         applySettings(settings);
         
-        // ═ CLOUDFLARE ENV VAR: TEMPLATE VERSION (v1 বা v2) ═
+        // ═ CLOUDFLARE ENV VAR: TEMPLATE VERSION (v1, v2 বা v3) ═
         var chosenVersion = (runtimeVersion || (typeof CONFIG !== 'undefined' && CONFIG.TEMPLATE_VERSION) || (window.THEME_LAYOUT && window.THEME_LAYOUT.hero) || 'v1').toString().trim().toLowerCase();
+        var isV3 = (chosenVersion === 'v3' || chosenVersion === '3');
         var isV2 = (chosenVersion === 'v2' || chosenVersion === '2');
 
-        if (isV2) {
+        if (isV3 && typeof initV3Theme === 'function') {
+            initV3Theme(banners, cats, homeSects, publicPromos);
+        } else if (isV2) {
+            var oldV3 = document.getElementById('v3-theme-wrapper');
+            if (oldV3) oldV3.remove();
             initV2Theme(banners, cats, homeSects);
         } else {
             // Ensure V1 layout elements are clean and visible
+            var oldV3b = document.getElementById('v3-theme-wrapper');
+            if (oldV3b) oldV3b.remove();
             var oldV2 = document.getElementById('v2-theme-wrapper');
             if (oldV2) oldV2.remove();
             var mainNav = document.getElementById('mainNavbar');
@@ -409,6 +420,7 @@ function loadSiteData() {
             renderCategories(cats);
             renderFlashDeals();
             renderHomeSections(homeSects);
+            if (window.RX_I18N) window.RX_I18N.applyV1Translations();
         }
 
         document.getElementById('pageLoader').style.display = 'none';
@@ -472,7 +484,9 @@ function loadSiteData() {
                                         }
                                     }
                                 } catch(e) {}
-                                if (isV2) {
+                                if (isV3 && typeof refreshV3Products === 'function') {
+                                    refreshV3Products();
+                                } else if (isV2) {
                                     initV2Theme(banners, cats, homeSects);
                                 } else {
                                     if (!homeSects || !homeSects.length) {
@@ -481,6 +495,7 @@ function loadSiteData() {
                                         renderHomeSections(homeSects);
                                     }
                                     renderFlashDeals();
+                                    if (window.RX_I18N) window.RX_I18N.applyV1Translations();
                                 }
                             }
 
@@ -1351,7 +1366,7 @@ function saveCart(cart) { localStorage.setItem(CONFIG.CART_KEY, JSON.stringify(c
 function updateCartBadge() {
     var cart = getCart();
     var count = cart.reduce(function(s, i) { return s + (i.quantity || 1); }, 0);
-    document.querySelectorAll('#cartBadge, .cart-badge-v2').forEach(function(badge) {
+    document.querySelectorAll('#cartBadge, .cart-badge-v2, .cart-badge-v3').forEach(function(badge) {
         badge.textContent = count;
         badge.style.display = count > 0 ? 'flex' : 'none';
     });

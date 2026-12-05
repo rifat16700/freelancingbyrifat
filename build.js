@@ -11,9 +11,9 @@ const enabledFeatureCount = Object.values(parsedFeatureResult.flags).filter(Bool
 const totalFeatureCount = Object.keys(parsedFeatureResult.flags).length;
 const flagStudioPin = (process.env.FLAG_STUDIO_PIN || '2026').toString().trim();
 
-// ── Template / Site Version from Cloudflare Env Var (v1 বা v2) ──
-const rawVersion = (process.env.TEMPLATE_VERSION || process.env.VERSION || process.env.SITE_VERSION || process.env.THEME_VERSION || 'v1').toString().trim().toLowerCase();
-const templateVersion = (rawVersion === 'v2' || rawVersion === '2') ? 'v2' : 'v1';
+// ── Template / Site Version from Cloudflare Env Var (v1, v2 বা v3) ──
+const rawVersion = (process.env.template || process.env.TEMPLATE || process.env.TEMPLATE_VERSION || process.env.VERSION || process.env.SITE_VERSION || process.env.THEME_VERSION || 'v1').toString().trim().toLowerCase();
+const templateVersion = (rawVersion === 'v3' || rawVersion === '3') ? 'v3' : ((rawVersion === 'v2' || rawVersion === '2') ? 'v2' : 'v1');
 
 // ── Brand Colors from Cloudflare Env Var (BRAND_COLORS বা THEME_COLORS) ──
 const rawBrandColors = (process.env.BRAND_COLORS || process.env.THEME_COLORS || process.env.THEME_CSS || '').toString().trim();
@@ -267,7 +267,10 @@ directories.forEach(dir => {
             let content = fs.readFileSync(filePath, 'utf8');
             const updatedContent = content
                 .replace(/assets\/js\/config\.js(\?v=\d+)?/g, `assets/js/config.js?v=${timestamp}`)
-                .replace(/assets\/css\/style\.css(\?v=\d+)?/g, `assets/css/style.css?v=${timestamp}`);
+                .replace(/assets\/css\/style\.css(\?v=\d+)?/g, `assets/css/style.css?v=${timestamp}`)
+                .replace(/assets\/css\/template-v3\.css(\?v=\d+)?/g, `assets/css/template-v3.css?v=${timestamp}`)
+                .replace(/assets\/js\/template-v3\.js(\?v=\d+)?/g, `assets/js/template-v3.js?v=${timestamp}`)
+                .replace(/assets\/js\/i18n\.js(\?v=\d+)?/g, `assets/js/i18n.js?v=${timestamp}`);
             if (content !== updatedContent) {
                 fs.writeFileSync(filePath, updatedContent, 'utf8');
                 console.log(`✅ Cache busted config.js in ${file}`);
