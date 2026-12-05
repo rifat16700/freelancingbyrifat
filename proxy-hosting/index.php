@@ -2693,7 +2693,8 @@ $publicPromos = array_values(array_filter($publicPromosRaw ?: [], function($pr) 
         $ts = strtotime($pr['expires_at']);
         if ($ts !== false && $ts < time()) return false;
     }
-    $pBid = !empty($pr['brand_id']) ? (string)$pr['brand_id'] : '';
+    $pBid = !empty($pr['brand_id']) ? trim((string)$pr['brand_id']) : '';
+    if (strtolower($pBid) === 'main') $pBid = '';
     if ($activeBrandId) {
         if ($pBid && $pBid !== (string)$activeBrandId) return false;
     } else {

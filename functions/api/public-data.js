@@ -126,7 +126,8 @@ export async function onRequestGet(context) {
                 const t = Date.parse(pr.expires_at);
                 if (!Number.isNaN(t) && t < nowMs) return false;
             }
-            const pBid = pr.brand_id ? String(pr.brand_id) : '';
+            const rawBid = pr.brand_id ? String(pr.brand_id).trim() : '';
+            const pBid = rawBid.toLowerCase() === 'main' ? '' : rawBid;
             if (activeBrandId) {
                 if (pBid && pBid !== activeBrandId) return false;
             } else {

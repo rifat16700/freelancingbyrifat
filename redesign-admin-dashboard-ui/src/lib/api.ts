@@ -289,6 +289,14 @@ export async function uploadDualProductImage(file: File, opts?: { provider?: str
   return mainUrl;
 }
 
+export async function uploadSingleOptimizedImage(file: File, opts?: { provider?: string; imgbbKey?: string }): Promise<string> {
+  if (file.type === "image/svg+xml" || /\.svg$/i.test(file.name)) {
+    return await uploadImageFile(file, opts);
+  }
+  const mainFile = await compressImageToBlob(file, 1280, 0.82, "main");
+  return await uploadImageFile(mainFile, opts);
+}
+
 export function compressImageToDataUrl(file: File, maxDim = 960, quality = 0.84): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

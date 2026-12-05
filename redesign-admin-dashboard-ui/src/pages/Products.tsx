@@ -9,7 +9,7 @@ import { go, useRoute } from "../router";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, IconView, Input, MediaPicker, Modal, PageHeader, SearchBox, Select, Stat, Tabs, Textarea, Th, Td, Thumb, Toggle, Progress } from "../components/ui";
 import { downloadCSV, money, num, pct } from "../lib/format";
 import { hasFeature } from "../lib/features";
-import { generatePermanentSku, getImgThumb, uploadDualProductImage } from "../lib/api";
+import { generatePermanentSku, getImgThumb, uploadDualProductImage, uploadSingleOptimizedImage } from "../lib/api";
 import { BUILTIN_SIZE_GUIDE_PRESETS, deleteCustomSizePreset, loadCustomSizePresets, saveCustomSizePreset, type SizeGuidePreset } from "../data/sizeGuides";
 import { cn } from "../utils/cn";
 import type { Product, SizeGuide, Variant } from "../types";
@@ -711,9 +711,13 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
     if (!files.length) return;
     setUploading(true);
     try {
+      const hasExistingGallery = (p.galleryImages || []).length > 0;
       const uploaded: string[] = [];
-      for (const f of files) {
-        const url = await uploadDualProductImage(f, {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const useDual = !hasExistingGallery && i === 0;
+        const uploadFn = useDual ? uploadDualProductImage : uploadSingleOptimizedImage;
+        const url = await uploadFn(f, {
           provider: settings.imageProvider,
           imgbbKey: settings.imgbbApiKey || settings.reviewImgbbKey,
         });
@@ -1320,7 +1324,11 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                   <MediaPicker
                     value={v.image || ""}
                     onChange={(url) => setVar(vi, (x) => ({ ...x, image: url }))}
-                    onUploadFile={(f) => uploadDualProductImage(f, { provider: settings.imageProvider, imgbbKey: settings.imgbbApiKey || settings.reviewImgbbKey })}
+                    onUploadFile={(f) => {
+                      const useDual = vi === 0 && (p.galleryImages || []).length === 0;
+                      const uploadFn = useDual ? uploadDualProductImage : uploadSingleOptimizedImage;
+                      return uploadFn(f, { provider: settings.imageProvider, imgbbKey: settings.imgbbApiKey || settings.reviewImgbbKey });
+                    }}
                     placeholder="Upload or paste image URL for this specific color…"
                   />
                 </div>
@@ -1687,6 +1695,11 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
                   {idx === 0 && (
                     <span className="absolute left-2 top-2 rounded-md bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
                       Cover
+                    </span>
+                  )}
+                  {img.includes("#rx_thumb=") && (
+                    <span className="absolute bottom-2 left-2 rounded bg-emerald-600/90 px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+                      ⚡ Fast Thumb
                     </span>
                   )}
                   <button
