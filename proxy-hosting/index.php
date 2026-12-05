@@ -1549,6 +1549,150 @@ if (strpos($endpoint, 'save-review') !== false && $method === 'POST') {
 }
 
 // ----------------------------------------------------------------------------
+// SHARED PROMO VALIDATION HELPER (Live D1 Check for /verify-promo & /save-order)
+// ----------------------------------------------------------------------------
+function validatePromoAgainstOrder($rawCode, $itemsArr, $district = '', $paymentMethod = '', $requireDistrict = false) {
+    $cleanPromo = strtoupper(trim((string)explode('|v1|', (string)$rawCode)[0]));
+    if ($cleanPromo === '') {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ অনুগ্রহ করে একটি কুপন কোড লিখুন।'];
+    }
+    $prRows = d1Query(
+        "SELECT * FROM promos WHERE (UPPER(code) = ? OR UPPER(code) LIKE ?) AND COALESCE(is_repeated_config, 0) = 0 LIMIT 1",
+        [$cleanPromo, $cleanPromo . '|V1|%']
+    );
+    $pr = $prRows[0] ?? null;
+    if (!$pr || intval($pr['is_active'] ?? 0) !== 1) {
+        return ['ok' => false, 'status' => 404, 'error' => '⛔ কুপনটি সঠিক নয় বা নিষ্ক্রিয়!'];
+    }
+    if (!empty($pr['expires_at']) && strtotime((string)$pr['expires_at']) !== false && strtotime((string)$pr['expires_at']) < time()) {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ কুপনটির মেয়াদ শেষ হয়ে গেছে!'];
+    }
+    $uLim = intval($pr['usage_limit'] ?? 0);
+    if ($uLim > 0) {
+        $cntRows = d1Query(
+            "SELECT COUNT(*) AS cnt FROM orders WHERE (UPPER(promo_code) = ? OR UPPER(promo_code) LIKE ?) AND LOWER(COALESCE(status,'')) != 'cancelled'",
+            [$cleanPromo, $cleanPromo . '|V1|%']
+        );
+        $usedCount = intval($cntRows[0]['cnt'] ?? 0);
+        if ($usedCount >= $uLim) {
+            return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটির ব্যবহারের সীমা শেষ হয়ে গেছে!'];
+        }
+    }
+
+    $appDists = is_array($pr['applicable_districts'] ?? null) ? $pr['applicable_districts'] : (json_decode((string)($pr['applicable_districts'] ?? '[]'), true) ?: []);
+    if (!empty($appDists)) {
+        $ordDist = strtolower(trim((string)$district));
+        if ($ordDist === '') {
+            if ($requireDistrict) {
+                return ['ok' => false, 'status' => 400, 'error' => '⛔ Coupon only valid for: ' . implode(', ', $appDists) . ' (Please select District first)'];
+            }
+            return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটি ব্যবহারের জন্য আগে জেলা সিলেক্ট করুন!'];
+        }
+        $distMatch = false;
+        foreach ($appDists as $ad) {
+            if (strtolower(trim((string)$ad)) === $ordDist) { $distMatch = true; break; }
+        }
+        if (!$distMatch) {
+            return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটি শুধু এই জেলাগুলোর জন্য প্রযোজ্য: ' . implode(', ', $appDists)];
+        }
+    }
+
+    $appPays = is_array($pr['applicable_payments'] ?? null) ? $pr['applicable_payments'] : (json_decode((string)($pr['applicable_payments'] ?? '[]'), true) ?: []);
+    if (!empty($appPays) && $paymentMethod !== '') {
+        $ordPay = strtolower(trim((string)$paymentMethod));
+        $payMatch = false;
+        foreach ($appPays as $ap) {
+            if ($ap !== '' && strpos($ordPay, strtolower(trim((string)$ap))) !== false) { $payMatch = true; break; }
+        }
+        if (!$payMatch) {
+            return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটি আপনার সিলেক্ট করা পেমেন্ট মেথডের জন্য প্রযোজ্য নয়!'];
+        }
+    }
+
+    $appProds = is_array($pr['applicable_products'] ?? null) ? $pr['applicable_products'] : (json_decode((string)($pr['applicable_products'] ?? '[]'), true) ?: []);
+    $appCats  = is_array($pr['applicable_categories'] ?? null) ? $pr['applicable_categories'] : (json_decode((string)($pr['applicable_categories'] ?? '[]'), true) ?: []);
+    $pcLookup = [];
+    if (!empty($appCats)) {
+        $pcRows = d1Query("SELECT product_id, category_id FROM product_categories");
+        foreach ($pcRows as $r) {
+            $pcLookup[(string)($r['product_id'] ?? '')][] = (string)($r['category_id'] ?? '');
+        }
+    }
+    $promoBrand = !empty($pr['brand_id']) ? (string)$pr['brand_id'] : '';
+    $appProdSet = array_map('strval', $appProds);
+    $appCatSet  = array_map('strval', $appCats);
+    $eligibleSub = 0.0;
+    $hasBrandMatch = false;
+    $hasProdMatch  = false;
+    $hasCatMatch   = false;
+    foreach ($itemsArr as $it) {
+        if (!is_array($it)) continue;
+        $pid = (string)($it['productId'] ?? $it['id'] ?? '');
+        $brandOk = ($promoBrand === '' || (string)($it['brand_id'] ?? '') === $promoBrand);
+        if ($brandOk) $hasBrandMatch = true;
+        $prodOk = (empty($appProdSet) || in_array($pid, $appProdSet, true));
+        if ($prodOk) $hasProdMatch = true;
+        $catOk = empty($appCatSet);
+        if (!$catOk) {
+            $itCats = $pcLookup[$pid] ?? [];
+            if (!empty($it['category_id'])) $itCats[] = (string)$it['category_id'];
+            $catOk = !empty(array_intersect($itCats, $appCatSet));
+        }
+        if ($catOk) $hasCatMatch = true;
+        if ($brandOk && $prodOk && $catOk) {
+            $eligibleSub += (float)($it['price'] ?? 0) * max(1, (int)($it['quantity'] ?? 1));
+        }
+    }
+    if ($promoBrand !== '' && !$hasBrandMatch) {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটি কার্টের বর্তমান ব্র্যান্ডের প্রোডাক্টের জন্য প্রযোজ্য নয়!'];
+    }
+    if (!empty($appProdSet) && !$hasProdMatch) {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটি কার্টের নির্বাচিত প্রোডাক্টগুলোর জন্য প্রযোজ্য নয়!'];
+    }
+    if (!empty($appCatSet) && !$hasCatMatch) {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ এই কুপনটি কার্টের ক্যাটাগরির জন্য প্রযোজ্য নয়!'];
+    }
+    if ($eligibleSub <= 0) {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ কার্টের কোনো পণ্যই এই কুপনের শর্ত পূরণ করে না!'];
+    }
+    $minSpend = (float)($pr['min_spend'] ?? 0);
+    if ($minSpend > 0 && $eligibleSub < $minSpend) {
+        return ['ok' => false, 'status' => 400, 'error' => '⛔ কুপনটির ন্যূনতম অর্ডার শর্ত (৳' . $minSpend . ') পূরণ হয়নি!'];
+    }
+
+    $pr['is_active'] = true;
+    $pr['applicable_products']   = $appProdSet;
+    $pr['applicable_categories'] = $appCatSet;
+    $pr['applicable_districts']  = $appDists;
+    $pr['applicable_payments']   = $appPays;
+
+    return ['ok' => true, 'promo' => $pr, 'eligible_subtotal' => $eligibleSub];
+}
+
+// ----------------------------------------------------------------------------
+// USER WRITE / VERIFY ROUTE: POST /verify-promo (Live Coupon Verification)
+// ----------------------------------------------------------------------------
+if (strpos($endpoint, 'verify-promo') !== false && $method === 'POST') {
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    $body     = readJsonBody();
+    $code     = (string)($body['code'] ?? '');
+    $itemsArr = is_array($body['items'] ?? null) ? $body['items'] : [];
+    $district = (string)($body['district'] ?? '');
+    $check    = validatePromoAgainstOrder($code, $itemsArr, $district, '', true);
+    if (!$check['ok']) {
+        http_response_code($check['status'] ?? 400);
+        echo json_encode(['success' => false, 'error' => $check['error']], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    echo json_encode([
+        'success'           => true,
+        'promo'             => $check['promo'],
+        'eligible_subtotal' => $check['eligible_subtotal']
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ----------------------------------------------------------------------------
 // USER WRITE ROUTE 2: POST /api/save-order (Customer Order Placement)
 // ----------------------------------------------------------------------------
 if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
@@ -1581,89 +1725,16 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
 
         // Strict server-side promo validation & usage_limit enforcement for customer orders
         if (!$adminPayload && !empty($ord['promo_code'])) {
-            $cleanPromo = strtoupper(trim((string)explode('|v1|', (string)$ord['promo_code'])[0]));
-            $prRows = d1Query("SELECT * FROM promos WHERE UPPER(code) = ? OR UPPER(code) LIKE ? LIMIT 1", [$cleanPromo, $cleanPromo . '|V1|%']);
-            $pr = $prRows[0] ?? null;
-            if (!$pr || intval($pr['is_active'] ?? 0) !== 1) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => '⛔ কুপনটি সঠিক নয় বা নিষ্ক্রিয়!'], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            if (!empty($pr['expires_at']) && strtotime((string)$pr['expires_at']) !== false && strtotime((string)$pr['expires_at']) < time()) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => '⛔ কুপনটির মেয়াদ শেষ হয়ে গেছে!'], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $uLim = intval($pr['usage_limit'] ?? 0);
-            if ($uLim > 0) {
-                $cntRows = d1Query("SELECT COUNT(*) AS cnt FROM orders WHERE (UPPER(promo_code) = ? OR UPPER(promo_code) LIKE ?) AND LOWER(COALESCE(status,'')) != 'cancelled'", [$cleanPromo, $cleanPromo . '|V1|%']);
-                $usedCount = intval($cntRows[0]['cnt'] ?? 0);
-                if ($usedCount >= $uLim) {
-                    http_response_code(400);
-                    echo json_encode(['success' => false, 'error' => '⛔ এই কুপনটির ব্যবহারের সীমা শেষ হয়ে গেছে!'], JSON_UNESCAPED_UNICODE);
-                    exit;
-                }
-            }
-            $appDists = is_array($pr['applicable_districts'] ?? null) ? $pr['applicable_districts'] : (json_decode((string)($pr['applicable_districts'] ?? '[]'), true) ?: []);
-            if (!empty($appDists)) {
-                $ordDist = strtolower(trim((string)($ord['district'] ?? '')));
-                $distMatch = false;
-                foreach ($appDists as $ad) {
-                    if (strtolower(trim((string)$ad)) === $ordDist && $ordDist !== '') { $distMatch = true; break; }
-                }
-                if (!$distMatch) {
-                    http_response_code(400);
-                    echo json_encode(['success' => false, 'error' => '⛔ এই কুপনটি আপনার সিলেক্ট করা জেলার জন্য প্রযোজ্য নয়!'], JSON_UNESCAPED_UNICODE);
-                    exit;
-                }
-            }
-            $appPays = is_array($pr['applicable_payments'] ?? null) ? $pr['applicable_payments'] : (json_decode((string)($pr['applicable_payments'] ?? '[]'), true) ?: []);
-            if (!empty($appPays)) {
-                $ordPay = strtolower(trim((string)($ord['payment_method'] ?? '')));
-                $payMatch = false;
-                foreach ($appPays as $ap) {
-                    if ($ap !== '' && strpos($ordPay, strtolower(trim((string)$ap))) !== false) { $payMatch = true; break; }
-                }
-                if (!$payMatch) {
-                    http_response_code(400);
-                    echo json_encode(['success' => false, 'error' => '⛔ এই কুপনটি আপনার সিলেক্ট করা পেমেন্ট মেথডের জন্য প্রযোজ্য নয়!'], JSON_UNESCAPED_UNICODE);
-                    exit;
-                }
-            }
-            $appProds = is_array($pr['applicable_products'] ?? null) ? $pr['applicable_products'] : (json_decode((string)($pr['applicable_products'] ?? '[]'), true) ?: []);
-            $appCats  = is_array($pr['applicable_categories'] ?? null) ? $pr['applicable_categories'] : (json_decode((string)($pr['applicable_categories'] ?? '[]'), true) ?: []);
-            $pcLookup = [];
-            if (!empty($appCats)) {
-                $pcRows = d1Query("SELECT product_id, category_id FROM product_categories");
-                foreach ($pcRows as $r) {
-                    $pcLookup[(string)($r['product_id'] ?? '')][] = (string)($r['category_id'] ?? '');
-                }
-            }
-            $promoBrand = !empty($pr['brand_id']) ? (string)$pr['brand_id'] : '';
-            $appProdSet = array_map('strval', $appProds);
-            $appCatSet  = array_map('strval', $appCats);
-            $eligibleSub = 0.0;
-            foreach ($itemsArr as $it) {
-                if (!is_array($it)) continue;
-                $pid = (string)($it['productId'] ?? $it['id'] ?? '');
-                if ($promoBrand !== '' && (string)($it['brand_id'] ?? '') !== $promoBrand) continue;
-                if (!empty($appProdSet) && !in_array($pid, $appProdSet, true)) continue;
-                if (!empty($appCatSet)) {
-                    $itCats = $pcLookup[$pid] ?? [];
-                    if (!empty($it['category_id'])) $itCats[] = (string)$it['category_id'];
-                    if (empty(array_intersect($itCats, $appCatSet))) continue;
-                }
-                $eligibleSub += (float)($it['price'] ?? 0) * max(1, (int)($it['quantity'] ?? 1));
-            }
-            if (($promoBrand !== '' || !empty($appProdSet) || !empty($appCatSet)) && $eligibleSub <= 0) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => '⛔ এই কুপনটি কার্টের প্রোডাক্ট/ক্যাটাগরি/ব্র্যান্ডের জন্য প্রযোজ্য নয়!'], JSON_UNESCAPED_UNICODE);
-                exit;
-            }
-            $minSpend = (float)($pr['min_spend'] ?? 0);
-            if ($minSpend > 0 && $eligibleSub < $minSpend) {
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => '⛔ কুপনটির ন্যূনতম অর্ডার শর্ত (৳' . $minSpend . ') পূরণ হয়নি!'], JSON_UNESCAPED_UNICODE);
+            $pCheck = validatePromoAgainstOrder(
+                (string)$ord['promo_code'],
+                $itemsArr,
+                (string)($ord['district'] ?? ''),
+                (string)($ord['payment_method'] ?? ''),
+                false
+            );
+            if (!$pCheck['ok']) {
+                http_response_code($pCheck['status'] ?? 400);
+                echo json_encode(['success' => false, 'error' => $pCheck['error']], JSON_UNESCAPED_UNICODE);
                 exit;
             }
         }
@@ -2400,7 +2471,7 @@ if (strpos($endpoint, 'checkout-data') !== false) {
     $rawSettings  = $settingsRows[0] ?? [];
     $zones        = d1Query("SELECT * FROM delivery_zones");
     $addons       = d1Query("SELECT * FROM addons WHERE is_active = 1 ORDER BY created_at");
-    $promos       = d1Query("SELECT * FROM promos WHERE is_active = 1 LIMIT 500");
+    $promos       = d1Query("SELECT * FROM promos WHERE is_active = 1 AND LOWER(COALESCE(type, 'public')) = 'public' AND COALESCE(is_repeated_config, 0) = 0 LIMIT 200");
     $prodCats     = d1Query("SELECT product_id, category_id FROM product_categories");
 
     if ($activeBrand) {

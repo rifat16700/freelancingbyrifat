@@ -28,8 +28,8 @@ export async function onRequestGet(context) {
         const p1 = env.DB.prepare("SELECT * FROM settings WHERE id=1");
         const p2 = env.DB.prepare("SELECT * FROM delivery_zones");
         const p3 = env.DB.prepare("SELECT * FROM addons WHERE is_active=1 ORDER BY created_at");
-        // Return all active promos (with brand_id included) so Checkout can validate global (brand_id IS NULL) vs brand-specific promos
-        const p4 = env.DB.prepare("SELECT * FROM promos WHERE is_active=1 LIMIT 500");
+        // Return only PUBLIC active promos for the "Available Coupons" list (never leak private/repeat-reward codes)
+        const p4 = env.DB.prepare("SELECT * FROM promos WHERE is_active=1 AND LOWER(COALESCE(type, 'public')) = 'public' AND COALESCE(is_repeated_config, 0) = 0 LIMIT 200");
 
         const p5 = activeBrand
             ? env.DB.prepare("SELECT id,name,base_price,flash_sale_price,gallery_images,variants,brand_id FROM products WHERE is_add_once=1 AND is_active=1 AND brand_id = ?").bind(activeBrand.id)

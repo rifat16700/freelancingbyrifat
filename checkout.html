@@ -1427,8 +1427,8 @@ function removePromo() {
     applyPromo('');
 }
 
-function applyPromo(providedCode) {
-    var code = (providedCode || document.getElementById('promoInput').value || '').trim().toUpperCase();
+async function applyPromo(providedCode) {
+    var code = (providedCode !== undefined ? String(providedCode) : (document.getElementById('promoInput').value || '')).trim().toUpperCase();
     var msg = document.getElementById('promoMsg');
     
     if (!code) {
@@ -1445,79 +1445,53 @@ function applyPromo(providedCode) {
         return;
     }
 
-    // Match by clean code (strip |v1| if old format)
-    var promo = allPromos.find(function(p) {
-        if (!p.is_active) return false;
-        var clean = p.code ? p.code.split('|v1|')[0].toUpperCase() : '';
-        return clean === code;
+    msg.innerHTML = '⏳ Checking coupon...';
+    msg.style.color = '#666';
+
+    var distVal = (document.getElementById('distSelect') && document.getElementById('distSelect').value) || '';
+    var payload = JSON.stringify({ code: code, items: cart, district: distVal });
+    var apiBase = (CONFIG.PROXY_API_URL || CONFIG.HF_API_BASE || '').replace(/\/+$/, '');
+    var res = null;
+
+    // 1. Primary: verify live against AlwaysData / Proxy Hosting (/verify-promo, zero cache)
+    if (apiBase) {
+        try {
+            var r1 = await fetch(apiBase + '/verify-promo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: payload
+            });
+            res = await r1.json().catch(function(){ return null; });
+        } catch(e) {}
+    }
+
+    // 2. Fallback: Cloudflare Pages Function (/api/verify-promo) only if hosting unreachable
+    if (!res) {
+        try {
+            var r2 = await fetch('/api/verify-promo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store',
+                body: payload
+            });
+            res = await r2.json().catch(function(){ return null; });
+        } catch(e) {}
+    }
+
+    if (!res || !res.success || !res.promo) {
+        msg.innerHTML = (res && res.error) ? res.error : '⛔ Invalid or inactive promo code';
+        msg.style.color = 'var(--danger)';
+        return;
+    }
+
+    var promo = res.promo;
+    promo.is_active = true;
+    ['applicable_products','applicable_categories','applicable_districts','applicable_payments'].forEach(function(k){
+        if (typeof promo[k] === 'string') { try { promo[k] = JSON.parse(promo[k]); } catch(e) { promo[k] = []; } }
+        if (!Array.isArray(promo[k])) promo[k] = [];
     });
-
-    if (!promo) {
-        msg.innerHTML = '⛔ Invalid or inactive promo code';
-        msg.style.color = 'var(--danger)'; return;
-    }
-    if (promo.expires_at && new Date(promo.expires_at) < new Date()) {
-        msg.innerHTML = '⛔ This promo code has expired';
-        msg.style.color = 'var(--danger)'; return;
-    }
-
-    var subtotal = cart.reduce(function(s,i){ return s + i.price*(i.quantity||1); }, 0);
-    var minSpend  = promo.min_spend   || 0;
-    var discType  = promo.disc_type   || 'flat';
-    var discVal   = promo.disc_val    || promo.discount || 0;
-    var maxCap    = promo.max_cap     || null;
-    var delReward = promo.del_reward  || 'none';
-    var delAmt    = promo.del_disc_amount || null;
-    var delCap    = promo.del_disc_cap    || null;
-    var appProds  = Array.isArray(promo.applicable_products)   ? promo.applicable_products   : [];
-    var appCats   = Array.isArray(promo.applicable_categories) ? promo.applicable_categories : [];
-    var appDists  = Array.isArray(promo.applicable_districts)  ? promo.applicable_districts  : [];
-    var appPays   = Array.isArray(promo.applicable_payments)   ? promo.applicable_payments   : [];
-
-    // 0. Brand, Product & Category restriction checks + eligibleSubtotal calculation
-    var promoBrandId = promo.brand_id || null;
-    if (promoBrandId) {
-        var hasBrandItem = cart.some(function(i) { return String(i.brand_id || '') === String(promoBrandId); });
-        if (!hasBrandItem) {
-            msg.innerHTML = '⛔ এই কুপনটি কার্টের বর্তমান ব্র্যান্ডের প্রোডাক্টের জন্য প্রযোজ্য নয়';
-            msg.style.color = 'var(--danger)'; return;
-        }
-    }
-    if (appProds.length) {
-        var appProdIds = appProds.map(String);
-        var matched = cart.some(function(i){ return appProdIds.indexOf(String(i.productId || i.id || '')) > -1; });
-        if (!matched) { msg.innerHTML = '⛔ Coupon not valid for products in your cart'; msg.style.color='var(--danger)'; return; }
-    }
-    if (appCats.length) {
-        var appCatIds = appCats.map(String);
-        var catMatched = cart.some(function(i) {
-            var pid = String(i.productId || i.id || '');
-            var itemCats = checkoutProdCats.filter(function(pc){ return String(pc.product_id) === pid; }).map(function(pc){ return String(pc.category_id); });
-            if (i.category_id) itemCats.push(String(i.category_id));
-            return itemCats.some(function(cid){ return appCatIds.indexOf(cid) !== -1; });
-        });
-        if (!catMatched) { msg.innerHTML = '⛔ Coupon not valid for categories in your cart'; msg.style.color='var(--danger)'; return; }
-    }
-
-    var eligInfo = getPromoEligibleSubtotal(promo);
-    var eligibleSubtotal = eligInfo.eligibleSubtotal;
-    if (eligibleSubtotal <= 0) {
-        msg.innerHTML = '⛔ Coupon not valid for selected items in your cart';
-        msg.style.color = 'var(--danger)'; return;
-    }
-
-    // 1. Min spend check (only on eligible brand/category/product items)
-    if (minSpend && eligibleSubtotal < minSpend) {
-        msg.innerHTML = '⛔ Minimum eligible cart value of ৳' + minSpend + ' required';
-        msg.style.color = 'var(--danger)'; return;
-    }
-
-    // 3. District restriction
-    if (appDists.length) {
-        var dist = document.getElementById('distSelect').value;
-        var distOk = dist && appDists.some(function(d){ return d.toLowerCase() === dist.toLowerCase(); });
-        if (!distOk) { msg.innerHTML = '⛔ Coupon only valid for: ' + appDists.join(', '); msg.style.color='var(--danger)'; return; }
-    }
+    var appPays = promo.applicable_payments;
 
     activePromoObj = promo;
     promoCode = promo.code ? promo.code.split('|v1|')[0] : code;
@@ -1532,9 +1506,14 @@ function applyPromo(providedCode) {
     
     var succMsg = '✅ Coupon "' + promoCode + '" applied! ';
     if (promoDiscount > 0) succMsg += '৳' + promoDiscount.toFixed(0) + ' discount. ';
-    if (promo.del_reward === 'free') succMsg += '🚚 Free Delivery! ';
-    else if (promo.del_reward === 'amount' && promo.del_disc_amount) succMsg += '🚚 ৳' + promo.del_disc_amount + ' delivery discount! ';
-    else if (promo.del_reward === 'percent' && promo.del_disc_amount) succMsg += '🚚 ' + promo.del_disc_amount + '% delivery discount! ';
+    var capAmt = parseFloat(promo.del_disc_cap || 0);
+    if (promo.del_reward === 'free') {
+        succMsg += (capAmt > 0) ? ('🚚 Up to ৳' + capAmt + ' delivery discount! ') : '🚚 Free Delivery! ';
+    } else if (promo.del_reward === 'amount' && promo.del_disc_amount) {
+        succMsg += '🚚 ৳' + promo.del_disc_amount + ' delivery discount! ';
+    } else if (promo.del_reward === 'percent' && promo.del_disc_amount) {
+        succMsg += '🚚 ' + promo.del_disc_amount + '% delivery discount! ';
+    }
     
     // Always rebuild payment options when coupon has delivery discount OR payment restriction
     // This ensures advance amount reflects delivery discount correctly
