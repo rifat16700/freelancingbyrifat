@@ -88,7 +88,6 @@ export async function onRequestGet(context) {
             }), {
                 headers: {
                     "Content-Type": "application/json",
-                    "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
                     "Access-Control-Allow-Origin": "*"
                 }
             });
@@ -164,7 +163,6 @@ export async function onRequestGet(context) {
             }), {
                 headers: {
                     "Content-Type": "application/json",
-                    "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
                     "Access-Control-Allow-Origin": "*"
                 }
             });
@@ -204,7 +202,6 @@ export async function onRequestGet(context) {
         return new Response(JSON.stringify({ success: true, data }), {
             headers: {
                 "Content-Type": "application/json",
-                "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
                 "Access-Control-Allow-Origin": "*"
             }
         });

@@ -20,8 +20,8 @@ export async function onRequest(context) {
                 status: res.status,
                 headers: {
                     'Content-Type': 'application/json; charset=utf-8',
-                    'Access-Control-Allow-Origin': '*',
-                    'Cache-Control': 'public, max-age=300, s-maxage=300'
+                    'Access-Control-Allow-Origin': '*'
+                    // Caching is controlled by Cloudflare Dashboard Cache Rules per domain
                 }
             });
         } catch (err) {

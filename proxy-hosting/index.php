@@ -2251,8 +2251,7 @@ if ((strpos($endpoint, 'clear-cache') !== false || strpos($endpoint, 'clean-null
     exit;
 }
 
-// Cloudflare Edge & Browser caches public GET responses for 5 minutes (300 seconds)
-header('Cache-Control: public, max-age=' . CACHE_TTL_SECONDS . ', s-maxage=' . CACHE_TTL_SECONDS . ', stale-while-revalidate=600');
+// Caching is controlled by Cloudflare Dashboard Cache Rules per domain (no code-level Edge cache header)
 
 // ----------------------------------------------------------------------------
 // ROUTE A: /api/public-reviews?product_id=<id> (Targeted Product Reviews Only)
