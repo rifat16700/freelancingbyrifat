@@ -1,4 +1,6 @@
 <?php
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
+@ini_set('display_errors', '0');
 /**
  * ============================================================================
  * RANONEX UNIVERSAL STATELESS PROXY ENGINE (PHP Edition)
@@ -14,8 +16,8 @@ define('CF_ACCOUNT_ID',      'YOUR_CLOUDFLARE_ACCOUNT_ID');    // 2. Cloudflare 
 define('CF_D1_DATABASE_ID',  'YOUR_D1_DATABASE_ID');           // 3. Cloudflare D1 Database ID
 define('CF_API_TOKEN',       'YOUR_CF_API_TOKEN_D1_READ');     // 4. Cloudflare API Token (D1 Read + Write Permission)
 
-define('ADMIN_USERNAME',     getenv('ADMIN_USERNAME') ?: 'admin');
-define('ADMIN_PASSWORD',     getenv('ADMIN_PASSWORD') ?: 'admin123');
+define('ADMIN_USERNAME',     getenv('ADMIN_USERNAME') ?: '');
+define('ADMIN_PASSWORD',     getenv('ADMIN_PASSWORD') ?: '');
 define('ADMIN_SECRET_TOKEN', getenv('ADMIN_SECRET_TOKEN') ?: (getenv('JWT_SECRET') ?: 'fbr-secure-ecommerce-secret-key-2026'));
 define('TELEGRAM_BOT_TOKEN', getenv('TELEGRAM_BOT_TOKEN') ?: ($_ENV['TELEGRAM_BOT_TOKEN'] ?? ($_SERVER['TELEGRAM_BOT_TOKEN'] ?? '')));
 define('TELEGRAM_CHAT_ID',   getenv('TELEGRAM_CHAT_ID') ?: ($_ENV['TELEGRAM_CHAT_ID'] ?? ($_SERVER['TELEGRAM_CHAT_ID'] ?? '')));
@@ -98,7 +100,7 @@ function d1Exec($sql, $params = []) {
     ]);
     $res  = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    // curl_close($ch); // deprecated in PHP 8.5
 
     if (!$res) {
         return ['success' => false, 'results' => [], 'error' => 'D1 connection failed'];
@@ -335,7 +337,7 @@ function sendTelegramOtpMessage($botToken, $chatId, $otp, $purposeLabel, $accoun
     $res  = curl_exec($ch);
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $cerr = curl_error($ch);
-    curl_close($ch);
+    // curl_close($ch); // deprecated in PHP 8.5
 
     if (!$res) {
         return ['success' => false, 'error' => 'Telegram API সংযোগ ব্যর্থ: ' . ($cerr ?: 'Network error')];
@@ -989,53 +991,11 @@ if ((strpos($endpoint, 'admin-login') !== false || strpos($endpoint, 'verify-adm
     }
 
     // 3. First-time Master Bootstrap ONLY when NO Master Admin exists yet
+    //    No default admin exists; the very first /admin login attempt becomes the sole Master Admin after Telegram 2FA OTP verification.
     if (!$isValid && !$masterExists) {
-        // Step 1: Check explicit AlwaysData env vars first if configured
-        if (getenv('ADMIN_USERNAME') && getenv('ADMIN_PASSWORD')) {
-            $validUser = strtolower(trim((string)getenv('ADMIN_USERNAME')));
-            $validPass = (string)getenv('ADMIN_PASSWORD');
-            if ($inputUser === $validUser && hash_equals($validPass, $inputPass)) {
-                $isValid     = true;
-                $matchedUser = trim((string)getenv('ADMIN_USERNAME'));
-            }
-        }
-
-        // Step 2: Verify once server-to-server against Cloudflare Pages /api/admin-login
-        if (!$isValid) {
-            $cfSiteUrl = rtrim((string)ALLOWED_SITE_URL, '/');
-            if ($cfSiteUrl !== '' && strpos($cfSiteUrl, 'your-domain.com') === false) {
-                $ch = curl_init($cfSiteUrl . '/api/admin-login');
-                curl_setopt_array($ch, [
-                    CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_POST           => true,
-                    CURLOPT_POSTFIELDS     => json_encode(['username' => $inputUser, 'password' => $inputPass]),
-                    CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-                    CURLOPT_TIMEOUT        => 10
-                ]);
-                $cfRes  = curl_exec($ch);
-                $cfCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
-                $cfJson = $cfRes ? json_decode($cfRes, true) : null;
-                if ($cfCode === 200 && !empty($cfJson['success'])) {
-                    $isValid     = true;
-                    $matchedUser = $cfJson['user']['email'] ?? $inputUser;
-                }
-            }
-        }
-
-        // Step 3: Fallback check against D1 admins table
-        if (!$isValid) {
-            $adminRows = d1Query("SELECT * FROM admins WHERE LOWER(email) = ? LIMIT 1", [$inputUser]);
-            if (!empty($adminRows[0]['password_hash'])) {
-                $storedHash = (string)$adminRows[0]['password_hash'];
-                if (verifySecretPbkdf2($inputPass, $storedHash) || hash_equals($storedHash, $inputPass)) {
-                    $isValid     = true;
-                    $matchedUser = $adminRows[0]['email'];
-                }
-            }
-        }
-
-        if ($isValid) {
+        if ($inputUser !== '' && strlen($inputPass) >= 4) {
+            $isValid       = true;
+            $matchedUser   = trim((string)($body['username'] ?? $body['email'] ?? $inputUser));
             $matchedRole   = 'master_admin';
             $tokenVersion  = 1;
             $otpPurpose    = 'bootstrap_master';
@@ -2192,6 +2152,10 @@ if (strpos($endpoint, 'update-settings') !== false && $method === 'POST') {
     $p = readJsonBody();
     $adminUser = requireAdminAuth($p, 'settings', 'edit');
 
+    // Safe auto-migration for newer settings columns
+    d1Exec("ALTER TABLE settings ADD COLUMN ai_config TEXT DEFAULT ''");
+    d1Exec("ALTER TABLE settings ADD COLUMN web3_wallet_address TEXT DEFAULT ''");
+
     $sql = "UPDATE settings SET
         store_name=?, logo_url=?, favicon_url=?, footer_text=?, whatsapp_number=?, facebook_url=?, instagram_url=?, youtube_url=?,
         bkash_number=?, nagad_number=?, binance_manual_uid=?, gateway_api_key=?, gateway_api_key_v2=?, gateway_version=?,
@@ -2420,6 +2384,7 @@ if (strpos($endpoint, 'public-reviews') !== false) {
 // ROUTE B: /api/checkout-data (Targeted Checkout Data Only — NO Full Product DB!)
 // ----------------------------------------------------------------------------
 if (strpos($endpoint, 'checkout-data') !== false) {
+    header('Cache-Control: no-store, no-cache, must-revalidate');
     $allBrands   = d1Query("SELECT * FROM brands WHERE is_active = 1 ORDER BY sort_order ASC, created_at ASC");
     $activeBrand = null;
     if ($brandSlug) {
@@ -2449,19 +2414,39 @@ if (strpos($endpoint, 'checkout-data') !== false) {
         );
     }
 
+    $mergedSettings = mergeBrandSettings($rawSettings, $activeBrand);
+    $merchantWallet = trim((string)($mergedSettings['web3_wallet_address'] ?? ''));
+    if ($merchantWallet === '' && !empty($mergedSettings['ai_config'])) {
+        $aiCfg = is_string($mergedSettings['ai_config']) ? json_decode($mergedSettings['ai_config'], true) : $mergedSettings['ai_config'];
+        if (is_array($aiCfg) && !empty($aiCfg['web3WalletAddress'])) {
+            $merchantWallet = trim((string)$aiCfg['web3WalletAddress']);
+            $mergedSettings['web3_wallet_address'] = $merchantWallet;
+        }
+    }
+    if ($merchantWallet === '') {
+        $merchantWallet = getEnvAny(['MERCHANT_WALLET']);
+    }
+
     echo json_encode([
         'success'      => true,
         'source'       => 'alwaysdata_proxy',
         'proxy_engine' => 'AlwaysData PHP Engine',
         'data'         => [
-            'settings' => mergeBrandSettings($rawSettings, $activeBrand),
-            'brand'    => $activeBrand,
-            'brands'   => $allBrands,
-            'zones'    => $zones,
-            'addons'   => $addons,
+            'settings'           => $mergedSettings,
+            'brand'              => $activeBrand,
+            'brands'             => $allBrands,
+            'zones'              => $zones,
+            'addons'             => $addons,
             'promos'             => $promos,
             'add_once'           => $addOnce,
-            'product_categories' => $prodCats
+            'product_categories' => $prodCats,
+            'web3_config'        => [
+                'reown_project_id' => getEnvAny(['REOWN_PROJECT_ID']),
+                'merchant_wallet'  => $merchantWallet,
+                'usdt_contract'    => getEnvAny(['USDT_CONTRACT']) ?: '0x55d398326f99059fF775485246999027B3197955',
+                'usdt_decimals'    => (int)(getEnvAny(['USDT_DECIMALS']) ?: 18),
+                'chain_id'         => 56
+            ]
         ]
     ], JSON_UNESCAPED_UNICODE);
     exit;
