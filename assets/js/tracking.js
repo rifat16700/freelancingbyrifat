@@ -9,6 +9,7 @@
 
     // Load config at startup
     async function loadConfig() {
+        if (typeof window.hasFeature === 'function' && !window.hasFeature('pxl')) return;
         try {
             const res = await fetch('/tracking-config.json');
             if (res.ok) {

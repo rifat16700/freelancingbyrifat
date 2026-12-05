@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { Badge, Button, Card, CardHead, ConfirmButton, Field, Input, MediaPicker, PageHeader, Select, Textarea, Toggle } from "../components/ui";
 import { CustomPaymentModal } from "../components/CustomPaymentModal";
 import { proxyFetch } from "../lib/api";
+import { hasFeature } from "../lib/features";
 import { cn } from "../utils/cn";
 import { downloadJSON, money } from "../lib/format";
 import type { CryptoCoin, CustomPaymentMethod, MessagingApp } from "../types";
@@ -244,6 +245,15 @@ export function Settings() {
 
   const enabledAppsCount = (draft.messagingApps || []).filter((a) => a.enabled).length;
 
+  const visibleTabs = TABS.filter((x) => {
+    if (x.id === "messaging") return hasFeature("msg");
+    if (x.id === "seo") return hasFeature("seo");
+    if (x.id === "orders") return hasFeature("pkp") || hasFeature("low");
+    if (x.id === "notify") return hasFeature("tg");
+    if (x.id === "integrations") return hasFeature("aig") || hasFeature("aic") || hasFeature("aiv") || hasFeature("aio") || hasFeature("dev");
+    return true;
+  });
+
   return (
     <div className="pb-24">
       <PageHeader icon={<Cog size={22} />} title={t("Settings", "সেটিংস")} desc="Complete store configuration — branding, messaging apps, gateways, crypto wallets, Telegram bots & AI." />
@@ -262,7 +272,7 @@ export function Settings() {
       )}
       <div className="grid gap-6 lg:grid-cols-[230px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-          {TABS.map((x) => (
+          {visibleTabs.map((x) => (
             <button key={x.id} onClick={() => setTab(x.id)} className={cn("flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition", tab === x.id ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20" : "text-slate-600 hover:bg-white")}>
               <x.icon size={17} />
               <span className="flex-1">{s.lang === "bn" ? x.bn : x.label}</span>
@@ -372,31 +382,38 @@ export function Settings() {
               </Card>
 
               <Section title="Cash on delivery & advance" sub="Advance payments protect you from fake orders.">
-                <Toggle checked={draft.cod} onChange={(v) => d({ cod: v })} label="Allow Cash on Delivery (COD)" hint="Off = customers must pay online / bKash / Nagad first." />
-                <Toggle checked={draft.funPromise} onChange={(v) => d({ funPromise: v })} label="Fun promise checkboxes" hint="Light-hearted “I promise to receive the parcel” tick boxes for COD." />
-                <Toggle checked={draft.allowWhatsappOrder} onChange={(v) => d({ allowWhatsappOrder: v })} label="WhatsApp direct order button" hint="Quick WhatsApp button on product pages." />
-                <Field label="Advance amount (৳)" hint={draft.advanceAmount === 0 ? "No advance — pure COD" : draft.advanceAmount === -1 ? "Advance equals the delivery charge" : `Customers pay ${money(draft.advanceAmount)} in advance`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Input type="number" value={draft.advanceAmount} onChange={(e) => d({ advanceAmount: Number(e.target.value) })} className="!w-32" />
-                    {[["None (0)", 0], ["= Delivery charge (-1)", -1], ["৳100", 100], ["৳200", 200]].map(([l, v]) => <Button key={l as string} size="sm" variant={draft.advanceAmount === v ? "soft" : "secondary"} onClick={() => d({ advanceAmount: v as number })}>{l}</Button>)}
-                  </div>
-                </Field>
-                <Field label="Advance payment method">
-                  <Select value={draft.advanceMode} onChange={(e) => d({ advanceMode: e.target.value as "manual" | "auto" })}>
-                    <option value="manual">Manual — bKash / Nagad (Customer enters TrxID)</option>
-                    <option value="auto">Auto — Online Payment Gateway redirect</option>
-                  </Select>
-                </Field>
+                {hasFeature("cod") && <Toggle checked={draft.cod} onChange={(v) => d({ cod: v })} label="Allow Cash on Delivery (COD)" hint="Off = customers must pay online / bKash / Nagad first." />}
+                {hasFeature("fun") && <Toggle checked={draft.funPromise} onChange={(v) => d({ funPromise: v })} label="Fun promise checkboxes" hint="Light-hearted “I promise to receive the parcel” tick boxes for COD." />}
+                {hasFeature("wa") && <Toggle checked={draft.allowWhatsappOrder} onChange={(v) => d({ allowWhatsappOrder: v })} label="WhatsApp direct order button" hint="Quick WhatsApp button on product pages." />}
+                {hasFeature("adv") && (
+                  <>
+                    <Field label="Advance amount (৳)" hint={draft.advanceAmount === 0 ? "No advance — pure COD" : draft.advanceAmount === -1 ? "Advance equals the delivery charge" : `Customers pay ${money(draft.advanceAmount)} in advance`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input type="number" value={draft.advanceAmount} onChange={(e) => d({ advanceAmount: Number(e.target.value) })} className="!w-32" />
+                        {[["None (0)", 0], ["= Delivery charge (-1)", -1], ["৳100", 100], ["৳200", 200]].map(([l, v]) => <Button key={l as string} size="sm" variant={draft.advanceAmount === v ? "soft" : "secondary"} onClick={() => d({ advanceAmount: v as number })}>{l}</Button>)}
+                      </div>
+                    </Field>
+                    <Field label="Advance payment method">
+                      <Select value={draft.advanceMode} onChange={(e) => d({ advanceMode: e.target.value as "manual" | "auto" })}>
+                        <option value="manual">Manual — bKash / Nagad (Customer enters TrxID)</option>
+                        {hasFeature("ogw") && <option value="auto">Auto — Online Payment Gateway redirect</option>}
+                      </Select>
+                    </Field>
+                  </>
+                )}
               </Section>
 
+              {(hasFeature("mfs") || hasFeature("bnm")) && (
               <Section title="Manual Payment Numbers (bKash, Nagad & Manual Binance UID)" sub="Customers send money to these accounts and submit TrxID / Order ID.">
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <Field label="bKash Number"><Input value={draft.bkashNumber} onChange={(e) => d({ bkashNumber: e.target.value })} placeholder="01XXXXXXXXX" maxLength={11} /></Field>
-                  <Field label="Nagad Number"><Input value={draft.nagadNumber} onChange={(e) => d({ nagadNumber: e.target.value })} placeholder="01XXXXXXXXX" maxLength={11} /></Field>
-                  <Field label="Manual Binance Pay UID"><Input value={draft.binanceManualUid} onChange={(e) => d({ binanceManualUid: e.target.value })} placeholder="e.g. 123456789" /></Field>
+                  {hasFeature("mfs") && <Field label="bKash Number"><Input value={draft.bkashNumber} onChange={(e) => d({ bkashNumber: e.target.value })} placeholder="01XXXXXXXXX" maxLength={11} /></Field>}
+                  {hasFeature("mfs") && <Field label="Nagad Number"><Input value={draft.nagadNumber} onChange={(e) => d({ nagadNumber: e.target.value })} placeholder="01XXXXXXXXX" maxLength={11} /></Field>}
+                  {hasFeature("bnm") && <Field label="Manual Binance Pay UID"><Input value={draft.binanceManualUid} onChange={(e) => d({ binanceManualUid: e.target.value })} placeholder="e.g. 123456789" /></Field>}
                 </div>
               </Section>
+              )}
 
+              {hasFeature("cpm") && (
               <Section
                 title="Custom Payment Methods"
                 sub="Add banks, mobile wallets, or any custom manual method with flexible details, verification fields, and ImgBB screenshot proof."
@@ -458,7 +475,9 @@ export function Settings() {
                   </div>
                 )}
               </Section>
+              )}
 
+              {hasFeature("ogw") && (
               <Section title="⚡ Online Payment Gateway (v1 / v2)" sub="Automatic bKash/Nagad/Card checkout gateway.">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Gateway Version">
@@ -474,15 +493,17 @@ export function Settings() {
                   <Field label="Gateway API Key (v2)"><Secret value={draft.gatewayKeyV2} onChange={(v) => d({ gatewayKeyV2: v })} placeholder="Your secret API key for v2" /></Field>
                 </div>
               </Section>
+              )}
 
+              {(hasFeature("cry") || hasFeature("web3")) && (
               <Section title="🪙 Crypto & Binance Pay (Auto Verification + Multi-Network Wallets)" sub="Accept Binance Pay & On-chain Crypto with custom networks & QR codes.">
                 <Toggle checked={draft.crypto} onChange={(v) => d({ crypto: v })} label="Enable Crypto / Binance Pay at Checkout" />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Auto Binance Pay UID"><Input value={draft.binanceUid} onChange={(e) => d({ binanceUid: e.target.value })} placeholder="e.g. 123456789" /></Field>
+                  {hasFeature("cry") && <Field label="Auto Binance Pay UID"><Input value={draft.binanceUid} onChange={(e) => d({ binanceUid: e.target.value })} placeholder="e.g. 123456789" /></Field>}
                   <Field label="1 USD = ? BDT" hint="Conversion rate for USDT / Crypto checkout"><Input type="number" step="0.01" value={draft.usdRate} onChange={(e) => d({ usdRate: Number(e.target.value) })} /></Field>
-                  <Field label="Web3 Merchant Wallet Address (BSC BEP-20 USDT)" hint="Direct WalletConnect / MetaMask / Trust Wallet / Binance Web3 receiving address (0x...)" className="sm:col-span-2"><Input value={draft.web3WalletAddress} onChange={(e) => d({ web3WalletAddress: e.target.value.trim() })} placeholder="0xYourBscUsdtReceivingWalletAddress" className="font-mono text-xs" /></Field>
-                  <Field label="Binance API Key"><Secret value={draft.binanceApiKey} onChange={(v) => d({ binanceApiKey: v })} placeholder="Your Binance API Key" /></Field>
-                  <Field label="Binance API Secret"><Secret value={draft.binanceApiSecret} onChange={(v) => d({ binanceApiSecret: v })} placeholder="Your Binance API Secret" /></Field>
+                  {hasFeature("web3") && <Field label="Web3 Merchant Wallet Address (BSC BEP-20 USDT)" hint="Direct WalletConnect / MetaMask / Trust Wallet / Binance Web3 receiving address (0x...)" className="sm:col-span-2"><Input value={draft.web3WalletAddress} onChange={(e) => d({ web3WalletAddress: e.target.value.trim() })} placeholder="0xYourBscUsdtReceivingWalletAddress" className="font-mono text-xs" /></Field>}
+                  {hasFeature("cry") && <Field label="Binance API Key"><Secret value={draft.binanceApiKey} onChange={(v) => d({ binanceApiKey: v })} placeholder="Your Binance API Key" /></Field>}
+                  {hasFeature("cry") && <Field label="Binance API Secret"><Secret value={draft.binanceApiSecret} onChange={(v) => d({ binanceApiSecret: v })} placeholder="Your Binance API Secret" /></Field>}
                   <Field label="Verification System (verify_mode)" className="sm:col-span-2">
                     <Select value={draft.gateway || "cloudflare"} onChange={(e) => d({ gateway: e.target.value })}>
                       <option value="cloudflare">☁️ Cloudflare Proxy (Default & Recommended) — Edge verify</option>
@@ -533,21 +554,26 @@ export function Settings() {
                   </div>
                 </div>
               </Section>
+              )}
             </>
           )}
 
           {tab === "orders" && (
             <>
+              {hasFeature("pkp") && (
               <Section title="🚶 Store pickup" sub="Let nearby customers collect from your shop.">
                 <Toggle checked={draft.pickup} onChange={(v) => d({ pickup: v })} label="Allow pickup from store" hint="Shows a “Pickup from store” button on product pages." />
                 <Field label="Shop address"><Input value={draft.pickupAddress} onChange={(e) => d({ pickupAddress: e.target.value })} placeholder="Shop #5, Mirpur 10, Dhaka" /></Field>
                 <Field label="Google Maps link"><Input value={draft.pickupMap} onChange={(e) => d({ pickupMap: e.target.value })} placeholder="https://maps.google.com/…" /></Field>
               </Section>
+              )}
+              {hasFeature("low") && (
               <Section title="Stock alerts">
                 <Field label="Warn me when a variant has this many left or fewer">
                   <Input type="number" min={0} value={draft.lowStockLimit} onChange={(e) => d({ lowStockLimit: Number(e.target.value) })} className="!w-32" />
                 </Field>
               </Section>
+              )}
             </>
           )}
 
@@ -626,6 +652,7 @@ export function Settings() {
                 </div>
               </Section>
 
+              {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv") || hasFeature("aio")) && (
               <Section title="🤖 AI (Google Gemini)" sub="Separate Admin & Customer keys so rate limits and quotas stay isolated.">
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                   <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Admin AI Configuration</div>
@@ -664,11 +691,12 @@ export function Settings() {
                 </div>
 
                 <div className="divide-y divide-slate-100">
-                  <Toggle checked={draft.aiChat} onChange={(v) => d({ aiChat: v })} label="💬 Product page AI chat" />
-                  <Toggle checked={draft.aiVoice} onChange={(v) => d({ aiVoice: v })} label="📞 Live voice call mode" />
-                  <Toggle checked={draft.aiCompare} onChange={(v) => d({ aiCompare: v })} label="⚖️ Hold-to-compare AI" />
+                  {hasFeature("aic") && <Toggle checked={draft.aiChat} onChange={(v) => d({ aiChat: v })} label="💬 Product page AI chat" />}
+                  {hasFeature("aiv") && <Toggle checked={draft.aiVoice} onChange={(v) => d({ aiVoice: v })} label="📞 Live voice call mode" />}
+                  {hasFeature("aio") && <Toggle checked={draft.aiCompare} onChange={(v) => d({ aiCompare: v })} label="⚖️ Hold-to-compare AI" />}
                 </div>
               </Section>
+              )}
 
               <Section title="Cache & Backup Tools">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4">

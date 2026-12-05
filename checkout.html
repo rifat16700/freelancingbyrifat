@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
-    <script src="/assets/js/config.js?v=1794570029121"></script>
+    <script src="/assets/js/config.js?v=1796479200720"></script>
     <script src="/assets/js/brand-context.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="/assets/js/supabase-init.js" defer></script>
@@ -358,7 +358,7 @@
                 </div>
 
                 <!-- Promo Code -->
-                <div style="margin-top:16px;display:flex;gap:8px;align-items:center;">
+                <div id="promoBoxWrap" style="margin-top:16px;display:flex;gap:8px;align-items:center;">
                     <div style="position:relative; flex:1;">
                         <input class="form-input" id="promoInput" placeholder="Promo code (optional)" style="width:100%; padding-right:32px;" oninput="document.getElementById('removePromoBtn').style.display=this.value.trim()?'block':'none'">
                         <button id="removePromoBtn" onclick="removePromo()" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; color:#ff3b30; font-size:16px; font-weight:bold; cursor:pointer; display:none; padding:4px; line-height:1;" title="Remove Promo">✕</button>
@@ -599,9 +599,20 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('navBrand').textContent = settings.store_name || CONFIG.STORE_NAME;
         document.getElementById('pageLoader').style.display = 'none';
 
+        var _hf = function(c){ return typeof window.hasFeature === 'function' ? window.hasFeature(c) : true; };
+        if (!_hf('pkp') && isPickup) isPickup = false;
+        if (!_hf('prm')) {
+            var pbWrap = document.getElementById('promoBoxWrap');
+            if (pbWrap) pbWrap.style.display = 'none';
+        }
+        if (!_hf('cry') && !_hf('web3')) {
+            var tBar = document.getElementById('transferTabBar');
+            if (tBar) tBar.style.display = 'none';
+        }
+
         renderSummaryItems();
-        renderAddons();
-        renderAddOnce();
+        if (_hf('adn')) { renderAddons(); } else { var aSec = document.getElementById('addonsSection'); if (aSec) aSec.style.display = 'none'; }
+        if (_hf('ado')) { renderAddOnce(); } else { var aoSec = document.getElementById('addOnceSection'); if (aoSec) aoSec.style.display = 'none'; }
         loadBdDivisions();
 
         // Tracking: InitiateCheckout
@@ -1053,7 +1064,8 @@ function buildPaymentOptions() {
     var total = subtotal + addonTotal + effectiveDelivery - promoDiscount;
 
     // Advance: only for COD, and only if delivery is not free
-    var advAmt = parseInt(settings.advance_amount);
+    var _hfAdv = typeof window.hasFeature === 'function' ? window.hasFeature('adv') : true;
+    var advAmt = _hfAdv ? parseInt(settings.advance_amount) : 0;
     if (isNaN(advAmt)) advAmt = 0;
     if (isFreeDelivery || isPickup) {
         advancePayable = 0; // free delivery = no advance needed
@@ -1096,14 +1108,15 @@ function buildPaymentOptions() {
         return allowed.some(function(pm){ return key.toLowerCase().includes(pm.toLowerCase()); });
     }
 
+    var _hf = function(c){ return typeof window.hasFeature === 'function' ? window.hasFeature(c) : true; };
     var proxyUrl = settings.gateway_proxy_url || CONFIG.GATEWAY_PROXY_URL;
-    var hasGateway   = !!(proxyUrl && isAllowed('online'));
-    var hasBkash     = !!(settings.bkash_number && isAllowed('bkash'));
-    var hasNagad     = !!(settings.nagad_number && isAllowed('nagad'));
-    var hasBinanceM  = !!(settings.binance_pay_uid && isAllowed('binance'));
-    var customPays   = getActiveCustomPaymentMethods().filter(function(cm){ return isAllowed(cm.name || 'custom'); });
+    var hasGateway   = !!(_hf('ogw') && proxyUrl && isAllowed('online'));
+    var hasBkash     = !!(_hf('mfs') && settings.bkash_number && isAllowed('bkash'));
+    var hasNagad     = !!(_hf('mfs') && settings.nagad_number && isAllowed('nagad'));
+    var hasBinanceM  = !!(_hf('bnm') && settings.binance_pay_uid && isAllowed('binance'));
+    var customPays   = _hf('cpm') ? getActiveCustomPaymentMethods().filter(function(cm){ return isAllowed(cm.name || 'custom'); }) : [];
     var hasManual    = hasBkash || hasNagad || hasBinanceM || customPays.length > 0;
-    var hasCod       = settings.allow_cod && !isPickup && isAllowed('cod');
+    var hasCod       = _hf('cod') && settings.allow_cod && !isPickup && isAllowed('cod');
 
     var total = updateSummaryTotals();
     var html = '';
@@ -1522,8 +1535,9 @@ function _updateAdvanceFunUI(isCod, advAmt, total) {
     }
 
     var funWrap = document.getElementById('funPromiseWrapper');
+    var _hfFun = typeof window.hasFeature === 'function' ? window.hasFeature('fun') : true;
     if (funWrap) {
-        if (settings.enable_fun_checkbox && isCod) {
+        if (_hfFun && settings.enable_fun_checkbox && isCod) {
             funWrap.style.display = 'flex';
         } else {
             funWrap.style.display = 'none';
@@ -2452,9 +2466,11 @@ function buildInternationalOptions() {
     document.getElementById('intlRateLabel').textContent = 'Rate: 1 USD = ৳' + usdRate;
 
     var html = '';
+    var _hf = function(c){ return typeof window.hasFeature === 'function' ? window.hasFeature(c) : true; };
     var hasProxy = !!(settings.binance_proxy_url || CONFIG.BINANCE_PROXY_URL);
     var web3Wallet = (settings.web3_wallet_address || (window.web3Config && window.web3Config.merchant_wallet) || '').trim();
 
+    if (_hf('web3')) {
     // Always show Web3 Direct Wallet Pay (USDT BSC BEP-20) in International Transfer
     html += '<div class="crypto-opt" id="copt_web3_usdt" onclick="selectIntlMethod(\'web3_usdt\')">' +
         '<span style="font-size:26px;">🦊</span>' +
@@ -2464,9 +2480,10 @@ function buildInternationalOptions() {
         '</div>' +
         '<input type="radio" name="intlMethod" value="web3_usdt" style="width:18px;height:18px;accent-color:#F0B90B;">' +
         '</div>';
+    }
 
     // Binance Pay option
-    if (settings.binance_pay_uid) {
+    if (_hf('cry') && settings.binance_pay_uid) {
         var badge = hasProxy ? '' : '<span class="backup-badge">Manual Review</span>';
         html += '<div class="crypto-opt" id="copt_binance_pay" onclick="selectIntlMethod(\'binance_pay\')">' +
             '<span style="font-size:26px;">🟡</span>' +
@@ -2480,7 +2497,7 @@ function buildInternationalOptions() {
 
     // Crypto coins
     var coins = settings.crypto_coins || [];
-    var hasCoins = coins.some(function(c) { return c.symbol && c.networks && c.networks.length; });
+    var hasCoins = _hf('cry') && coins.some(function(c) { return c.symbol && c.networks && c.networks.length; });
     
     if (hasCoins) {
         html += '<div class="crypto-opt" id="copt_crypto_main" onclick="selectIntlMethod(\'crypto_main\')">' +

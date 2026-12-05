@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Feature Flag Studio — Internal Control</title>
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/feature-flags.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #273449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --rose: #f43f5e;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    button, input { font-family: inherit; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 24px 18px 80px; }
+
+    /* Lock screen */
+    .lock-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lock-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .lock-icon {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 14px;
+      border-radius: 14px;
+      background: var(--accent-soft);
+      color: #a5b4fc;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(165, 180, 252, 0.25);
+    }
+    .lock-card h1 { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+    .lock-card p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+    .pin-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 11px 14px;
+      font-size: 16px;
+      letter-spacing: 0.18em;
+      text-align: center;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .pin-input:focus { border-color: var(--accent); }
+    .err-msg { color: #fda4af; font-size: 12px; margin-bottom: 10px; min-height: 18px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 13px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: #475569; background: #263449; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #4f46e5; }
+    .btn-green { background: #059669; border-color: #059669; color: #fff; }
+    .btn-green:hover { background: #047857; }
+    .btn-sm { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+
+    /* Header */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .brand-title { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-title h1 { font-size: 20px; font-weight: 700; }
+    .brand-title p { font-size: 12.5px; color: var(--muted); }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+    .dot-off { background: #64748b; }
+
+    /* Sticky Code Card */
+    .sticky-panel {
+      position: sticky;
+      top: 12px;
+      z-index: 20;
+      background: rgba(17, 24, 39, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+    .presets-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .preset-btn {
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .preset-btn:hover { border-color: #6366f1; color: #fff; }
+    .preset-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #c7d2fe;
+    }
+    .code-box-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: stretch;
+      margin-bottom: 12px;
+    }
+    .code-output {
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: #6ee7b7;
+      word-break: break-all;
+      max-height: 92px;
+      overflow-y: auto;
+    }
+    .decode-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .decode-input {
+      flex: 1;
+      min-width: 220px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 8px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      outline: none;
+    }
+    .decode-input:focus { border-color: var(--accent); }
+    .status-note { font-size: 12px; color: var(--muted); }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .search-input {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      color: var(--text);
+      padding: 9px 13px;
+      font-size: 13px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cat-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .cat-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Category Grid */
+    .cat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .cat-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 18px;
+      background: rgba(30, 41, 59, 0.55);
+      border-bottom: 1px solid var(--border);
+    }
+    .cat-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .cat-count {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+    }
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 10px;
+      padding: 14px;
+    }
+    .feat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      background: rgba(11, 17, 32, 0.65);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .feat-row.on {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.06);
+    }
+    .feat-row:hover { border-color: #475569; }
+    .feat-meta { min-width: 0; flex: 1; }
+    .feat-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+    }
+    .feat-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .scope-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .feat-desc { font-size: 11.5px; color: var(--muted); }
+
+    /* Switch */
+    .switch-wrap { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .state-txt { font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; width: 34px; text-align: right; }
+    .state-on { color: #34d399; }
+    .state-off { color: #64748b; }
+    .sw {
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: #334155;
+      position: relative;
+      transition: 0.16s;
+      border: none;
+      cursor: pointer;
+    }
+    .sw.on { background: var(--green); }
+    .sw::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: 0.16s;
+    }
+    .sw.on::after { transform: translateX(18px); }
+    @media (max-width: 600px) {
+      .feat-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Owner Lock Screen -->
+  <div id="lockScreen" class="lock-wrap">
+    <div class="lock-card">
+      <div class="lock-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h1>Owner Flag Studio</h1>
+      <p>Hidden configuration builder for Cloudflare <code style="color:#a5b4fc;">FEATURE_FLAGS</code> short codes.</p>
+      <form id="unlockForm">
+        <input id="pinInput" type="password" class="pin-input" placeholder="Enter PIN" autocomplete="off" autofocus>
+        <div id="pinErr" class="err-msg"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:10px 16px;">Unlock Studio</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Studio App -->
+  <div id="studioApp" class="container" style="display:none;">
+    <div class="top-bar">
+      <div class="brand-title">
+        <div class="brand-badge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </div>
+        <div>
+          <h1>Feature Flag Studio</h1>
+          <p>Toggle any feature True/False or pick a package base to generate Cloudflare <code style="color:#a5b4fc;">FEATURE_FLAGS</code> short code.</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="live-pill" id="liveBuildPill">
+          <span class="dot"></span>
+          <span id="liveBuildText">Live Build: 52/52</span>
+        </div>
+        <button id="lockBtn" class="btn btn-sm" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Lock
+        </button>
+      </div>
+    </div>
+
+    <!-- Sticky Generator & Decoder -->
+    <div class="sticky-panel">
+      <div class="presets-row" id="presetsRow">
+        <span style="font-size:11.5px;color:var(--muted);font-weight:600;margin-right:4px;">Base Mode / Preset:</span>
+        <button type="button" class="preset-btn" data-mode="custom">Custom (in-only)</button>
+        <button type="button" class="preset-btn" data-mode="pkg-8k">Starter (8k)</button>
+        <button type="button" class="preset-btn" data-mode="pkg-12k">Growth (12k)</button>
+        <button type="button" class="preset-btn" data-mode="pkg-16k">Pro (16k)</button>
+        <button type="button" class="preset-btn" data-mode="pkg-20k">Flagship (20k)</button>
+        <button type="button" class="preset-btn" data-mode="all">All On</button>
+        <button type="button" class="preset-btn" data-mode="none">All Off</button>
+      </div>
+
+      <div class="code-box-wrap">
+        <div class="code-output" id="codeOutput"></div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" id="copyCodeBtn">Copy Short Code</button>
+          <button type="button" class="btn btn-green btn-sm" id="copyEnvBtn">Copy FEATURE_FLAGS=...</button>
+          <button type="button" class="btn btn-sm" id="loadLiveBtn">Load Live Build</button>
+        </div>
+      </div>
+
+      <div class="decode-row">
+        <input id="decodeInput" class="decode-input" placeholder="Paste existing code e.g. pkg-8k in-(cpm,rep) ex-(wa) or in-(prd,cat,cod)">
+        <button type="button" class="btn btn-sm" id="decodeBtn">Decode &amp; Apply</button>
+        <span class="status-note" id="summaryNote">Selected: 52/52 features</span>
+      </div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <input id="searchInput" class="search-input" placeholder="Search feature name, short code (e.g. cpm, rep, web3), or scope...">
+      <div class="cat-pills" id="catPills"></div>
+    </div>
+
+    <!-- Categories & Toggles -->
+    <div id="catalogContainer"></div>
+  </div>
+
+  <script>
+    (function () {
+      var SESSION_KEY = 'rx_flag_studio_unlocked';
+      var API = window.RX_FEATURES;
+      var CATALOG = API.FEATURE_CATALOG;
+      var PACKAGES = API.PACKAGES;
+      var ALL_CODES = API.ALL_CODES;
+
+      var expectedPin = String((window.CONFIG && window.CONFIG.FLAG_STUDIO_PIN) || '2026');
+      var liveFlags = (window.CONFIG && window.CONFIG.FEATURES) ? window.CONFIG.FEATURES : API.makeMap(true);
+      var liveRaw = (window.CONFIG && window.CONFIG.FEATURE_FLAGS_RAW) ? window.CONFIG.FEATURE_FLAGS_RAW : '';
+
+      var state = {
+        mode: 'custom',
+        flags: API.makeMap(true),
+        search: '',
+        category: 'All'
+      };
+
+      // Initialize from live build expression if set
+      if (liveRaw) {
+        var parsedLive = API.parseFeatureExpression(liveRaw);
+        state.flags = parsedLive.flags;
+        state.mode = parsedLive.baseMode;
+      } else {
+        state.flags = Object.assign({}, liveFlags);
+        state.mode = 'all';
+      }
+
+      var lockScreen = document.getElementById('lockScreen');
+      var studioApp = document.getElementById('studioApp');
+      var pinInput = document.getElementById('pinInput');
+      var pinErr = document.getElementById('pinErr');
+
+      function showStudio() {
+        lockScreen.style.display = 'none';
+        studioApp.style.display = 'block';
+        renderAll();
+      }
+
+      function showLock() {
+        sessionStorage.removeItem(SESSION_KEY);
+        studioApp.style.display = 'none';
+        lockScreen.style.display = 'flex';
+        pinInput.value = '';
+        pinErr.textContent = '';
+      }
+
+      if (sessionStorage.getItem(SESSION_KEY) === '1') {
+        showStudio();
+      }
+
+      document.getElementById('unlockForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (pinInput.value.trim() === expectedPin) {
+          sessionStorage.setItem(SESSION_KEY, '1');
+          showStudio();
+        } else {
+          pinErr.textContent = 'Invalid studio PIN.';
+        }
+      });
+
+      document.getElementById('lockBtn').addEventListener('click', showLock);
+
+      // Update live build pill
+      var liveOnCount = ALL_CODES.filter(function (c) { return liveFlags[c] !== false; }).length;
+      document.getElementById('liveBuildText').textContent = 'Live Build: ' + liveOnCount + '/' + ALL_CODES.length + (liveRaw ? ' (' + liveRaw.slice(0, 26) + (liveRaw.length > 26 ? '...' : '') + ')' : ' (Default All)');
+
+      function updateOutput() {
+        var expr = API.generateFeatureExpression(state.flags, state.mode);
+        document.getElementById('codeOutput').textContent = expr;
+        var onCnt = ALL_CODES.filter(function (c) { return !!state.flags[c]; }).length;
+        document.getElementById('summaryNote').textContent = 'Selected: ' + onCnt + '/' + ALL_CODES.length + ' features | Mode: ' + state.mode;
+        document.querySelectorAll('.preset-btn').forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-mode') === state.mode);
+        });
+      }
+
+      function getCategories() {
+        var cats = ['All'];
+        CATALOG.forEach(function (f) {
+          if (cats.indexOf(f.category) === -1) cats.push(f.category);
+        });
+        return cats;
+      }
+
+      function renderCatPills() {
+        var wrap = document.getElementById('catPills');
+        wrap.innerHTML = '';
+        getCategories().forEach(function (cat) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cat-pill' + (state.category === cat ? ' active' : '');
+          b.textContent = cat;
+          b.onclick = function () {
+            state.category = cat;
+            renderCatPills();
+            renderCatalog();
+          };
+          wrap.appendChild(b);
+        });
+      }
+
+      function renderCatalog() {
+        var container = document.getElementById('catalogContainer');
+        container.innerHTML = '';
+        var q = state.search.trim().toLowerCase();
+
+        var grouped = {};
+        CATALOG.forEach(function (f) {
+          if (state.category !== 'All' && f.category !== state.category) return;
+          if (q) {
+            var hay = (f.code + ' ' + f.name + ' ' + f.desc + ' ' + f.category + ' ' + f.scope).toLowerCase();
+            if (hay.indexOf(q) === -1) return;
+          }
+          if (!grouped[f.category]) grouped[f.category] = [];
+          grouped[f.category].push(f);
+        });
+
+        var catNames = Object.keys(grouped);
+        if (!catNames.length) {
+          container.innerHTML = '<div class="cat-card" style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">No matching features found.</div>';
+          return;
+        }
+
+        catNames.forEach(function (catName) {
+          var items = grouped[catName];
+          var onInCat = items.filter(function (f) { return !!state.flags[f.code]; }).length;
+          var card = document.createElement('div');
+          card.className = 'cat-card';
+
+          var head = document.createElement('div');
+          head.className = 'cat-head';
+          head.innerHTML = '<div class="cat-title"><span>' + catName + '</span><span class="cat-count">' + onInCat + '/' + items.length + ' True</span></div>';
+
+          var acts = document.createElement('div');
+          acts.style.display = 'flex';
+          acts.style.gap = '6px';
+
+          var allT = document.createElement('button');
+          allT.type = 'button';
+          allT.className = 'btn btn-sm';
+          allT.textContent = 'All True';
+          allT.onclick = function () {
+            items.forEach(function (f) { state.flags[f.code] = true; });
+            renderCatalog();
+            updateOutput();
+          };
+
+          var allF = document.createElement('button');
+          allF.type = 'button';
+          allF.className = 'btn btn-sm';
+          allF.textContent = 'All False';
+          allF.onclick = function () {
+            items.forEach(function (f) { state.flags[f.code] = false; });
+            renderCatalog();
+            updateOutput();
+          };
+
+          acts.appendChild(allT);
+          acts.appendChild(allF);
+          head.appendChild(acts);
+          card.appendChild(head);
+
+          var grid = document.createElement('div');
+          grid.className = 'feat-grid';
+
+          items.forEach(function (f) {
+            var isOn = !!state.flags[f.code];
+            var isLiveOn = liveFlags[f.code] !== false;
+            var row = document.createElement('div');
+            row.className = 'feat-row' + (isOn ? ' on' : '');
+            row.innerHTML =
+              '<div class="feat-meta">' +
+                '<div class="feat-top">' +
+                  '<span class="code-tag">' + f.code + '</span>' +
+                  '<span class="feat-name">' + f.name + '</span>' +
+                  '<span class="scope-tag">' + f.scope + '</span>' +
+                  '<span class="dot ' + (isLiveOn ? '' : 'dot-off') + '" title="' + (isLiveOn ? 'Live ON in current build' : 'Hidden in current build') + '"></span>' +
+                '</div>' +
+                '<div class="feat-desc">' + f.desc + '</div>' +
+              '</div>' +
+              '<div class="switch-wrap">' +
+                '<span class="state-txt ' + (isOn ? 'state-on' : 'state-off') + '">' + (isOn ? 'TRUE' : 'FALSE') + '</span>' +
+                '<button type="button" class="sw ' + (isOn ? 'on' : '') + '" aria-pressed="' + isOn + '"></button>' +
+              '</div>';
+
+            row.onclick = function () {
+              state.flags[f.code] = !state.flags[f.code];
+              renderCatalog();
+              updateOutput();
+            };
+            grid.appendChild(row);
+          });
+
+          card.appendChild(grid);
+          container.appendChild(card);
+        });
+      }
+
+      function renderAll() {
+        renderCatPills();
+        renderCatalog();
+        updateOutput();
+      }
+
+      // Presets click
+      document.querySelectorAll('.preset-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var mode = btn.getAttribute('data-mode');
+          if (mode === 'all') {
+            state.mode = 'all';
+            state.flags = API.makeMap(true);
+          } else if (mode === 'none') {
+            state.mode = 'custom';
+            state.flags = API.makeMap(false);
+          } else if (mode === 'custom') {
+            state.mode = 'custom';
+          } else if (PACKAGES[mode]) {
+            state.mode = mode;
+            state.flags = API.makeMap(false);
+            PACKAGES[mode].codes.forEach(function (c) { state.flags[c] = true; });
+          }
+          renderAll();
+        });
+      });
+
+      document.getElementById('searchInput').addEventListener('input', function (e) {
+        state.search = e.target.value;
+        renderCatalog();
+      });
+
+      function copyText(btn, text, origLabel) {
+        var fallback = function () {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.cssText = 'position:fixed;opacity:0;';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+        };
+        var ok = function () {
+          btn.textContent = 'Copied!';
+          setTimeout(function () { btn.textContent = origLabel; }, 1300);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(ok).catch(function () { fallback(); ok(); });
+        } else {
+          fallback();
+          ok();
+        }
+      }
+
+      document.getElementById('copyCodeBtn').addEventListener('click', function () {
+        copyText(this, document.getElementById('codeOutput').textContent, 'Copy Short Code');
+      });
+
+      document.getElementById('copyEnvBtn').addEventListener('click', function () {
+        var val = document.getElementById('codeOutput').textContent;
+        copyText(this, 'FEATURE_FLAGS=' + val, 'Copy FEATURE_FLAGS=...');
+      });
+
+      document.getElementById('loadLiveBtn').addEventListener('click', function () {
+        if (liveRaw) {
+          var res = API.parseFeatureExpression(liveRaw);
+          state.flags = res.flags;
+          state.mode = res.baseMode;
+        } else {
+          state.flags = Object.assign({}, liveFlags);
+          state.mode = 'all';
+        }
+        renderAll();
+      });
+
+      document.getElementById('decodeBtn').addEventListener('click', function () {
+        var val = document.getElementById('decodeInput').value.trim();
+        var parsed = API.parseFeatureExpression(val);
+        state.flags = parsed.flags;
+        state.mode = parsed.baseMode;
+        renderAll();
+        if (parsed.unknownCodes.length) {
+          document.getElementById('summaryNote').textContent = 'Decoded (ignored unknown codes: ' + parsed.unknownCodes.join(', ') + ')';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

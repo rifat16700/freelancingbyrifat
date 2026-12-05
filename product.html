@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/assets/css/style.css">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
-    <script src="/assets/js/config.js?v=1794570029121"></script>
+    <script src="/assets/js/config.js?v=1796479200720"></script>
     <script src="/assets/js/brand-context.js"></script>
     <script src="/assets/js/cf-db.js"></script>
     <script src="/assets/js/seo-helper.js" defer></script>
@@ -798,14 +798,23 @@ document.addEventListener('DOMContentLoaded', function() {
             if(storeBtn) storeBtn.style.display = 'none';
         }
 
+        var _hf = function(c){ return typeof window.hasFeature === 'function' ? window.hasFeature(c) : true; };
+
         try { renderProduct(product); } catch(e) { console.error('renderProduct error:', e); }
-        try { renderReviews(ratings, initialReviews); } catch(e) { console.error('renderReviews error:', e); }
-        try { setupStarInput(); } catch(e) {}
-        try { setupReviewUpload(); } catch(e) {}
+        if (_hf('rev')) {
+            try { renderReviews(ratings, initialReviews); } catch(e) { console.error('renderReviews error:', e); }
+            try { setupStarInput(); } catch(e) {}
+            try { setupReviewUpload(); } catch(e) {}
+        } else {
+            var revSum = document.getElementById('reviewSummary'); if (revSum) revSum.style.display = 'none';
+            var revSec = document.getElementById('reviewsSection'); if (revSec) revSec.style.display = 'none';
+        }
         try { loadRelatedProducts(); } catch(e) { console.error('related error:', e); }
 
-        var showMsg = !!((settings.allow_whatsapp_order || settings.allow_msg_order) && settings.messaging_apps);
-        var showPickup = !!settings.allow_pickup;
+        var showWaOnly = _hf('wa') && !!settings.allow_whatsapp_order;
+        var showMsgApps = _hf('msg') && !!(settings.allow_msg_order && settings.messaging_apps);
+        var showMsg = showWaOnly || showMsgApps;
+        var showPickup = _hf('pkp') && !!settings.allow_pickup;
         var msgBtn = document.getElementById('msgOrderBtn');
         var pickupBtn = document.getElementById('pickupBtn');
         var secRow = document.getElementById('secondaryOrderBtnsRow');
@@ -818,7 +827,7 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('productPage').style.display = 'grid';
 
         // Trigger decoupled, non-blocking background review sync (Edge CDN + Local Cache)
-        if (typeof fetchReviewsNonBlocking === 'function' && product && product.id) {
+        if (_hf('rev') && typeof fetchReviewsNonBlocking === 'function' && product && product.id) {
             fetchReviewsNonBlocking(product.id);
         }
 

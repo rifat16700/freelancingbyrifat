@@ -1,7 +1,15 @@
 const fs = require('fs');
 const path = require('path');
+const { parseFeatureExpression } = require('./assets/js/feature-flags.js');
 
 const s = (val) => (val || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+// ── Feature Flags from Cloudflare Env Var (FEATURE_FLAGS / PLAN_FLAGS) ──
+const rawFeatureFlags = (process.env.FEATURE_FLAGS || process.env.PLAN_FLAGS || '').toString().trim();
+const parsedFeatureResult = parseFeatureExpression(rawFeatureFlags);
+const enabledFeatureCount = Object.values(parsedFeatureResult.flags).filter(Boolean).length;
+const totalFeatureCount = Object.keys(parsedFeatureResult.flags).length;
+const flagStudioPin = (process.env.FLAG_STUDIO_PIN || '2026').toString().trim();
 
 // ── Template / Site Version from Cloudflare Env Var (v1 বা v2) ──
 const rawVersion = (process.env.TEMPLATE_VERSION || process.env.VERSION || process.env.SITE_VERSION || process.env.THEME_VERSION || 'v1').toString().trim().toLowerCase();
@@ -60,12 +68,23 @@ var CONFIG = {
     DIRECT_ORDER_KEY: 'fbr_direct_order',
     SESSION_KEY:      'fbr_session',
     ADMIN_PATH:       '/admin',
+
+    // ── Feature Flags (Cloudflare Env Var: FEATURE_FLAGS) ─────
+    FEATURE_FLAGS_RAW: '${s(rawFeatureFlags)}',
+    FLAG_STUDIO_PIN:   '${s(flagStudioPin)}',
+    FEATURES:          ${JSON.stringify(parsedFeatureResult.flags)}
+};
+
+window.hasFeature = function(code) {
+    if (!CONFIG || !CONFIG.FEATURES || !code) return true;
+    return CONFIG.FEATURES[code] !== false;
 };
 `;
 
 const configPath = path.join(__dirname, 'assets', 'js', 'config.js');
 fs.writeFileSync(configPath, configJs, 'utf8');
 console.log('✅ assets/js/config.js generated successfully during build with TEMPLATE_VERSION: ' + templateVersion);
+console.log('✅ Feature flags resolved: ' + enabledFeatureCount + '/' + totalFeatureCount + ' enabled (mode: ' + parsedFeatureResult.baseMode + ')');
 
 // If BRAND_COLORS provided during build, statically sync assets/css/theme.css
 if (rawBrandColors) {

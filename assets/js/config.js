@@ -39,4 +39,14 @@ var CONFIG = {
     DIRECT_ORDER_KEY: 'fbr_direct_order',
     SESSION_KEY:      'fbr_session',
     ADMIN_PATH:       '/admin',
+
+    // ── Feature Flags (Cloudflare Env Var: FEATURE_FLAGS) ─────
+    FEATURE_FLAGS_RAW: '',
+    FLAG_STUDIO_PIN:   '2026',
+    FEATURES:          {"prd":true,"var":true,"fls":true,"cat":true,"mbr":true,"low":true,"bnr":true,"hsec":true,"tv2":true,"thm":true,"mnt":true,"pkp":true,"acc":true,"dz":true,"adn":true,"ado":true,"fun":true,"wa":true,"msg":true,"cod":true,"adv":true,"mfs":true,"cpm":true,"ogw":true,"bnm":true,"cry":true,"web3":true,"prm":true,"ptg":true,"rep":true,"rev":true,"aic":true,"aiv":true,"aio":true,"aig":true,"ord":true,"spl":true,"inv":true,"trk":true,"frd":true,"kpi":true,"ins":true,"crm":true,"pxl":true,"seo":true,"tg":true,"t2f":true,"stf":true,"dev":true,"tsal":true,"tid":true,"wrk":true}
+};
+
+window.hasFeature = function(code) {
+    if (!CONFIG || !CONFIG.FEATURES || !code) return true;
+    return CONFIG.FEATURES[code] !== false;
 };

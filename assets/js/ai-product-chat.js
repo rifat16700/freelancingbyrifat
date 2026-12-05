@@ -14,6 +14,12 @@
 (function (window) {
     'use strict';
 
+    if (typeof window.hasFeature === 'function' && !window.hasFeature('aic')) {
+        window.openProductAiChat = function () {};
+        window.ProductAiChat = { open: function () {}, close: function () {} };
+        return;
+    }
+
     var currentProduct       = null;
     var chatHistory          = [];
     var isVoiceCallActive    = false;

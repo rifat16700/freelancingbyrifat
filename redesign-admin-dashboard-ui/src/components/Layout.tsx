@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Bell, CheckCircle2, ExternalLink, Info, LogOut, Menu, Moon, RefreshCw, Search, Sun, X } from "lucide-react";
 import { NAV, ALL_NAV, LogoIcon } from "../nav";
+import { hasFeature } from "../lib/features";
 import { useStore } from "../store";
 import { go } from "../router";
 import { cn } from "../utils/cn";
@@ -37,6 +38,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
     return NAV.map((g) => ({
       ...g,
       items: g.items.filter((n) => {
+        if (n.feature && !hasFeature(n.feature)) return false;
         if (isStaff && (n.path === "/staff" || n.path === "/developer" || n.module === "staff")) return false;
         if (isStaff && n.module && !hasPerm(n.module, "view")) return false;
         return true;

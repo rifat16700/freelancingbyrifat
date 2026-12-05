@@ -8,6 +8,11 @@
 (function (window) {
     'use strict';
 
+    if (typeof window.hasFeature === 'function' && !window.hasFeature('aio')) {
+        window.AiCompare = { selectProduct: function () {} };
+        return;
+    }
+
     var productA = null;
     var productB = null;
 

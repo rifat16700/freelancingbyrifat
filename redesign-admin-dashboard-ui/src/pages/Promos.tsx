@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { Badge, Button, Card, Check2, ConfirmButton, DistrictMultiSelect, Empty, Field, HelpBox, Input, Modal, PageHeader, Progress, SearchBox, Select, Stat, Toggle, Th, Td } from "../components/ui";
 import { dateFull, money } from "../lib/format";
 import { cn } from "../utils/cn";
+import { hasFeature } from "../lib/features";
 import type { Promo } from "../types";
 
 const PAY_METHODS = ["COD", "bKash", "Nagad", "Online Gateway", "Binance Pay"];
@@ -165,7 +166,7 @@ export function Promos() {
         desc="Discount codes that bring customers back — and what they really cost you."
         actions={
           <>
-            {canEdit && <Button icon={<Repeat size={15} />} onClick={() => setRep(true)}>Repeat-customer reward</Button>}
+            {canEdit && hasFeature("rep") && <Button icon={<Repeat size={15} />} onClick={() => setRep(true)}>Repeat-customer reward</Button>}
             {canCreate && <Button variant="primary" icon={<Plus size={16} />} onClick={() => setEdit(blank())}>New coupon</Button>}
           </>
         }
@@ -177,6 +178,7 @@ export function Promos() {
         <Stat label="Revenue with coupons" value={money(tot.rev)} sub={`${((tot.disc / (tot.rev + tot.disc || 1)) * 100).toFixed(1)}% cost ratio`} icon={<Tag size={20} />} tone="violet" />
       </div>
 
+      {hasFeature("rep") && (
       <Card className={cn("mb-5 flex flex-wrap items-center gap-4 p-5", repDraft.repeatEnabled ? "border-emerald-200 bg-emerald-50/50" : "")}>
         <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-700"><Repeat /></div>
         <div className="min-w-0 flex-1">
@@ -191,6 +193,7 @@ export function Promos() {
         {canEdit && repDirty && <Button size="sm" variant="primary" disabled={repSaving} onClick={saveRep}>{repSaving ? "Saving…" : "Save"}</Button>}
         {canEdit && <Button onClick={() => setRep(true)} icon={<Pencil size={14} />}>Configure</Button>}
       </Card>
+      )}
 
       <HelpBox id="promos" title="Public vs Private"><p><b>Public</b> coupons are suggested to customers at checkout. <b>Private</b> coupons only work if typed exactly — perfect for influencers and Facebook lives.</p></HelpBox>
 
@@ -263,6 +266,7 @@ export function Promos() {
               <Toggle checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label="Active" />
             </div>
 
+            {hasFeature("ptg") && (
             <details className="rounded-2xl border border-slate-200 p-4">
               <summary className="cursor-pointer text-sm font-semibold text-slate-700">⚙️ Advanced Targeting (Products, Categories, Districts, Payments & Delivery Cap)</summary>
               <div className="mt-4 space-y-4">
@@ -337,10 +341,12 @@ export function Promos() {
                 </Field>
               </div>
             </details>
+            )}
           </div>
         )}
       </Modal>
 
+      {hasFeature("rep") && (
       <Modal
         open={rep}
         onClose={() => setRep(false)}
@@ -370,6 +376,7 @@ export function Promos() {
           <Toggle disabled={repSaving} checked={repDraft.repeatFreeShip} onChange={(v) => patchRep({ repeatFreeShip: v })} label="Also give free delivery" />
         </div>
       </Modal>
+      )}
     </div>
   );
 }

@@ -18,6 +18,8 @@ import { Theme, Tracking } from "./pages/Branding";
 import { Staff } from "./pages/Staff";
 import { Developer } from "./pages/Developer";
 import { getAdminToken, proxyFetch } from "./lib/api";
+import { hasFeature } from "./lib/features";
+import { ALL_NAV } from "./nav";
 
 const ROUTES: Record<string, () => ReactElement> = {
   "/dashboard": () => <Dashboard />,
@@ -109,10 +111,20 @@ function Shell() {
     return <Login onDone={(u) => setAuthUser(u)} />;
   }
 
-  const page = ROUTES[path] || ROUTES["/dashboard"];
+  const resolvedPath = ROUTES[path] ? path : "/dashboard";
+  const matchedNav = ALL_NAV.find((n) => n.path === resolvedPath);
+  const blocked = matchedNav?.feature ? !hasFeature(matchedNav.feature) : false;
+  const page = ROUTES[resolvedPath];
   return (
-    <Layout path={ROUTES[path] ? path : "/dashboard"} onLogout={handleLogout}>
-      {page()}
+    <Layout path={resolvedPath} onLogout={handleLogout}>
+      {blocked ? (
+        <div className="mx-auto mt-12 max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <div className="text-base font-semibold text-slate-900">Feature not enabled</div>
+          <p className="mt-1 text-sm text-slate-500">This module is disabled in your current Cloudflare <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">FEATURE_FLAGS</code> plan configuration.</p>
+        </div>
+      ) : (
+        page()
+      )}
     </Layout>
   );
 }
