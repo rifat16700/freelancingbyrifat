@@ -15,6 +15,7 @@ export const RESERVED_SLUGS = new Set([
     'shop', 'product', 'cart', 'checkout', 'track', 'policies', 'team', 'profile',
     'login', 'register', 'forgot-password', 'success', 'invoice', 'offline', '404',
     'fraud-chack', 'full-page-demo', 'hero-v2-demo', 'pricing-section', 'premium_e_commerce_pricing',
+    'rx-flag-studio', 'rx-flag-studio.html',
     'appwrite-schema-builder', 'sitemap', 'sitemap.xml', 'robots', 'robots.txt',
     'favicon', 'favicon.ico', 'sw', 'sw.js', 'index', 'index.html', 'public_data.json'
 ]);
