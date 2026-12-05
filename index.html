@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon-192x192.png">
     <link rel="preconnect" href="https://ranonex1.alwaysdata.net" crossorigin>
     <link rel="preconnect" href="https://pub-52af6f115609460e9697b539dcb3d8f7.r2.dev" crossorigin>
-    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/style.css?v=20261206">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
     <script src="/assets/js/config.js"></script>
@@ -405,7 +405,7 @@ function loadSiteData() {
             var mobileNav = document.querySelector('.mobile-bottom-nav');
             if (mobileNav) mobileNav.style.display = '';
 
-            renderHero(banners, publicPromos);
+            renderHero(banners, publicPromos, cats);
             renderCategories(cats);
             renderFlashDeals();
             renderHomeSections(homeSects);
@@ -615,10 +615,23 @@ function escHeroHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
+function parsePromoJsonArr(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) return val.filter(Boolean);
+    if (typeof val === 'string') {
+        try {
+            var p = JSON.parse(val);
+            return Array.isArray(p) ? p.filter(Boolean) : [];
+        } catch(e) { return []; }
+    }
+    return [];
+}
+
 function formatVaultPromo(pr) {
     var dType = String(pr.disc_type || '').toLowerCase();
     var dVal = Number(pr.disc_val || pr.discount || 0);
     var delReward = String(pr.del_reward || '').toLowerCase();
+    var delAmt = Number(pr.del_disc_amount || 0);
     var badge = 'SPECIAL OFFER';
     var headline = 'Special Discount';
 
@@ -626,27 +639,98 @@ function formatVaultPromo(pr) {
         badge = 'FREE DELIVERY';
         headline = 'Free Shipping';
     } else if (dType === 'percent' || (!dType && dVal > 0 && dVal <= 100 && Number(pr.discount || 0) === dVal)) {
-        badge = 'LIMITED COUPON';
+        badge = 'PERCENT COUPON';
         headline = dVal + '% OFF';
     } else if (dVal > 0) {
-        badge = 'INSTANT SAVINGS';
+        badge = 'FLAT DISCOUNT';
         headline = '৳' + dVal + ' OFF';
+    } else if (delReward === 'half') {
+        badge = 'DELIVERY OFFER';
+        headline = '50% Off Delivery';
+    } else if (delAmt > 0) {
+        badge = 'DELIVERY OFFER';
+        headline = '৳' + delAmt + ' Off Delivery';
     }
 
-    var conds = [];
-    if (Number(pr.min_spend || 0) > 0) conds.push('Min order ৳' + Number(pr.min_spend));
-    if (Number(pr.max_cap || 0) > 0 && dType === 'percent') conds.push('Up to ৳' + Number(pr.max_cap));
-    if (delReward === 'free' && dType !== 'free_delivery') conds.push('+ Free Delivery');
-    else if (delReward === 'half') conds.push('+ 50% Off Delivery');
+    var chips = [];
+    var minSpend = Number(pr.min_spend || 0);
+    var maxCap = Number(pr.max_cap || 0);
+    var appCats = parsePromoJsonArr(pr.applicable_categories);
+    var appProds = parsePromoJsonArr(pr.applicable_products);
+    var appDists = parsePromoJsonArr(pr.applicable_districts);
+    var appPays = parsePromoJsonArr(pr.applicable_payments);
+
+    if (minSpend > 0) {
+        chips.push({ text: 'Min অর্ডার ৳' + minSpend, accent: true });
+    }
+    if (maxCap > 0 && dType === 'percent') {
+        chips.push({ text: 'সর্বোচ্চ ছাড় ৳' + maxCap, accent: false });
+    }
+    if (delReward === 'free' && dType !== 'free_delivery') {
+        chips.push({ text: '+ Free Delivery', accent: true });
+    } else if (delReward === 'half' && dVal > 0) {
+        chips.push({ text: '+ 50% Del. Off', accent: false });
+    } else if (delAmt > 0 && dVal > 0) {
+        chips.push({ text: '+ ৳' + delAmt + ' Del. Off', accent: false });
+    }
+
+    if (appCats.length > 0) {
+        var heroCats = window.__heroCats || [];
+        var catNames = appCats.map(function(cid) {
+            var found = heroCats.find(function(c) { return String(c.id) === String(cid) || String(c.name).toLowerCase() === String(cid).toLowerCase(); });
+            return found ? found.name : cid;
+        });
+        var catLabel = catNames.slice(0, 2).join(', ') + (catNames.length > 2 ? ' +' + (catNames.length - 2) : '');
+        chips.push({ text: 'Cat: ' + catLabel, accent: false });
+    }
+    if (appProds.length > 0) {
+        if (appProds.length === 1 && Array.isArray(window.allProducts)) {
+            var mp = window.allProducts.find(function(x) { return String(x.id) === String(appProds[0]); });
+            chips.push({ text: mp ? ('Item: ' + String(mp.name).slice(0, 18)) : 'Selected Product', accent: false });
+        } else {
+            chips.push({ text: appProds.length + ' Selected Items', accent: false });
+        }
+    }
+    if (appDists.length > 0) {
+        var dLabel = appDists.slice(0, 2).join(', ') + (appDists.length > 2 ? ' +' + (appDists.length - 2) : '');
+        chips.push({ text: 'Area: ' + dLabel, accent: false });
+    }
+    var payLabelText = '';
+    if (appPays.length > 0) {
+        var payMap = { cod: 'COD', bkash: 'bKash', nagad: 'Nagad', online: 'Online', gateway: 'Online', binance: 'Binance', crypto: 'Crypto', web3: 'Web3' };
+        var pNames = appPays.map(function(pm) {
+            var k = String(pm || '').toLowerCase();
+            return payMap[k] || pm;
+        });
+        payLabelText = pNames.slice(0, 2).join(', ') + (pNames.length > 2 ? '+' : '');
+        chips.push({ text: 'Pay: ' + payLabelText, accent: true });
+    }
     if (pr.expires_at) {
         var expD = new Date(pr.expires_at);
         if (!isNaN(expD.getTime())) {
-            conds.push('Valid till ' + expD.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }));
+            chips.push({ text: 'Till ' + expD.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), accent: false });
         }
     }
-    if (!conds.length) conds.push('Apply at checkout for instant savings');
+    if (Number(pr.usage_limit || 0) > 0) {
+        chips.push({ text: 'Limited Uses', accent: false });
+    }
+    if (!chips.length) {
+        chips.push({ text: 'All Products • No Min Spend', accent: false });
+    }
 
-    return { badge: badge, headline: headline, cond: conds.join(' • '), code: String(pr.code || '').toUpperCase() };
+    var steps = ['Copy কোড'];
+    if (minSpend > 0) steps.push('৳' + minSpend + '+ অর্ডার করুন');
+    if (payLabelText) steps.push(payLabelText + ' সিলেক্ট করুন');
+    steps.push('Checkout-এ Promo বক্সে Apply করুন');
+    var howto = '💡 ' + steps.join(' → ');
+
+    return {
+        badge: badge,
+        headline: headline,
+        chips: chips,
+        howto: howto,
+        code: String(pr.code || '').toUpperCase()
+    };
 }
 
 function renderVaultSlide() {
@@ -664,10 +748,17 @@ function renderVaultSlide() {
         stage.style.animation = 'none';
         void stage.offsetWidth;
         stage.style.animation = 'couponSwapIn 0.42s cubic-bezier(0.22, 1, 0.36, 1)';
+        var visibleChips = info.chips.slice(0, 4);
+        var extraChips = info.chips.length - visibleChips.length;
+        var chipsHtml = visibleChips.map(function(ch) {
+            return '<span class="vault-req-chip' + (ch.accent ? ' accent' : '') + '" title="' + escHeroHtml(ch.text) + '">' + escHeroHtml(ch.text) + '</span>';
+        }).join('') + (extraChips > 0 ? '<span class="vault-req-chip">+' + extraChips + ' more</span>' : '');
+
         stage.innerHTML =
             '<span class="vault-offer-tag">' + escHeroHtml(info.badge) + '</span>' +
             '<div class="vault-headline">' + escHeroHtml(info.headline) + '</div>' +
-            '<div class="vault-cond" title="' + escHeroHtml(info.cond) + '">' + escHeroHtml(info.cond) + '</div>';
+            '<div class="vault-req-list">' + chipsHtml + '</div>' +
+            '<div class="vault-howto" title="' + escHeroHtml(info.howto) + '">' + escHeroHtml(info.howto) + '</div>';
     }
     if (codeEl) codeEl.textContent = info.code;
     if (copyBtn) {
@@ -761,10 +852,11 @@ function quickTrackOrder(e) {
     window.location.href = '/track' + (params.length ? ('?' + params.join('&')) : '');
 }
 
-function renderHero(banners, publicPromos) {
+function renderHero(banners, publicPromos, cats) {
     var section = document.getElementById('heroSection');
     if (!banners.length) { section.style.display = 'none'; return; }
     section.style.display = '';
+    if (Array.isArray(cats)) window.__heroCats = cats;
 
     var promosAllowed = !(typeof window.hasFeature === 'function' && !window.hasFeature('prm'));
     var trackAllowed = !(typeof window.hasFeature === 'function' && !window.hasFeature('trk'));
@@ -810,10 +902,14 @@ function renderHero(banners, publicPromos) {
 
     var vaultHtml = '';
     if (vaultPromosList.length > 0) {
+        var multiClass = vaultPromosList.length > 1 ? ' has-multi' : '';
         vaultHtml =
-            '<div class="coupon-vault-card" id="couponVaultCard">' +
+            '<div class="coupon-vault-card' + multiClass + '" id="couponVaultCard">' +
                 '<div class="vault-glow-orb"></div>' +
                 '<div class="vault-sheen"></div>' +
+                (vaultPromosList.length > 1 ?
+                    '<button type="button" class="vault-edge-arrow vault-edge-prev" onclick="prevVaultPromo()" aria-label="Previous promo" title="Previous promo">‹</button>' +
+                    '<button type="button" class="vault-edge-arrow vault-edge-next" onclick="nextVaultPromo()" aria-label="Next promo" title="Next promo">›</button>' : '') +
                 '<div class="vault-header">' +
                     '<span class="vault-live-badge"><span class="vault-live-dot"></span> Live Coupon Vault</span>' +
                     (vaultPromosList.length > 1 ?

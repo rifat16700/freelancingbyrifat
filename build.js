@@ -265,7 +265,9 @@ directories.forEach(dir => {
         if (file.endsWith('.html')) {
             const filePath = path.join(dir, file);
             let content = fs.readFileSync(filePath, 'utf8');
-            const updatedContent = content.replace(/assets\/js\/config\.js\?v=\d+/g, `assets/js/config.js?v=${timestamp}`);
+            const updatedContent = content
+                .replace(/assets\/js\/config\.js(\?v=\d+)?/g, `assets/js/config.js?v=${timestamp}`)
+                .replace(/assets\/css\/style\.css(\?v=\d+)?/g, `assets/css/style.css?v=${timestamp}`);
             if (content !== updatedContent) {
                 fs.writeFileSync(filePath, updatedContent, 'utf8');
                 console.log(`✅ Cache busted config.js in ${file}`);
