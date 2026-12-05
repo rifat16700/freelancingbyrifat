@@ -34,6 +34,8 @@ let selectedProvider = null;
 let selectedAccount = "";
 let selectedWalletName = "";
 let isProcessing = false;
+let appKitAccount = { address: "", isConnected: false };
+let appKitProvider = null;
 
 // Discover all installed EIP-6963 browser wallets (prevents MetaMask from hijacking window.ethereum)
 const discoveredProviders = new Map();
@@ -58,12 +60,29 @@ function setWeb3Status(type, html) {
   box.innerHTML = html;
 }
 
-function isWalletConnected() {
-  return Boolean(appKit?.getIsConnected?.() || (selectedProvider && selectedAccount));
+function getConnectedAddress() {
+  return (
+    appKitAccount.address ||
+    appKit?.getAddress?.("eip155") ||
+    appKit?.getAddress?.() ||
+    appKit?.getAccount?.("eip155")?.address ||
+    appKit?.getAccount?.()?.address ||
+    selectedAccount ||
+    ""
+  );
 }
 
-function getConnectedAddress() {
-  return appKit?.getAddress?.() || selectedAccount || "";
+function isWalletConnected() {
+  const addr = getConnectedAddress();
+  const akConnected = Boolean(
+    appKitAccount.isConnected ||
+    appKit?.getIsConnectedState?.() ||
+    appKit?.getIsConnected?.() ||
+    appKit?.getAccount?.("eip155")?.isConnected ||
+    appKit?.getAccount?.()?.isConnected ||
+    addr
+  );
+  return Boolean(akConnected || (selectedProvider && selectedAccount));
 }
 
 function updateWeb3UI() {
@@ -152,7 +171,30 @@ function init(projectId) {
   });
 
   appKit.subscribeState(() => updateWeb3UI());
-  appKit.subscribeAccount(() => ensureBscNetwork().catch(() => {}));
+  appKit.subscribeAccount((acc) => {
+    appKitAccount = {
+      address: acc?.address || "",
+      isConnected: Boolean(acc?.isConnected || acc?.address)
+    };
+    updateWeb3UI();
+    if (appKitAccount.isConnected) {
+      ensureBscNetwork().catch(() => {});
+    }
+  });
+  if (typeof appKit.subscribeProviders === "function") {
+    appKit.subscribeProviders((providers) => {
+      appKitProvider = providers?.eip155 || providers?.["eip155"] || null;
+      updateWeb3UI();
+    });
+  }
+  // Sync initial restored session immediately
+  const initialAcc = appKit?.getAccount?.("eip155") || appKit?.getAccount?.();
+  if (initialAcc?.address || initialAcc?.isConnected) {
+    appKitAccount = {
+      address: initialAcc.address || "",
+      isConnected: Boolean(initialAcc.isConnected || initialAcc.address)
+    };
+  }
   updateWeb3UI();
   return true;
 }
@@ -312,13 +354,13 @@ async function ensureBscNetwork() {
   if (!isWalletConnected()) return false;
 
   if (appKit) {
-    const currentChainId = Number(appKit.getChainId());
+    const currentChainId = Number(appKit.getChainId?.() ?? appKit.getCaipNetwork?.()?.id);
     if (currentChainId === BSC_CHAIN_ID) return true;
 
     setWeb3Status("loading", "🔄 Switching wallet network to BNB Smart Chain (BSC Mainnet)...");
     await appKit.switchNetwork(bsc);
 
-    const updatedChainId = Number(appKit.getChainId());
+    const updatedChainId = Number(appKit.getChainId?.() ?? appKit.getCaipNetwork?.()?.id);
     if (updatedChainId !== BSC_CHAIN_ID) {
       throw new Error("Please switch your wallet network to BNB Smart Chain (Chain ID 56).");
     }
@@ -394,7 +436,12 @@ async function payInvoice({ invoiceId, amountUsdt, merchantWallet, tokenContract
   try {
     await ensureBscNetwork();
 
-    const walletProvider = appKit?.getWalletProvider?.() || selectedProvider || window.ethereum;
+    const walletProvider =
+      appKitProvider ||
+      appKit?.getProvider?.("eip155") ||
+      appKit?.getWalletProvider?.() ||
+      selectedProvider ||
+      window.ethereum;
     if (!walletProvider) {
       throw new Error("Wallet provider unavailable. Please reconnect your wallet.");
     }
