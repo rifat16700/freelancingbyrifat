@@ -398,9 +398,70 @@
             }
         }
 
-        // Category Filter Panel
+        // Category Filter Chips + Homepage Sections + Flash Sale + Category-Wise Product Rows
         var cats = state.cats || [];
+        var allProds = Array.isArray(window.allProducts) ? window.allProducts : [];
+        var activeSects = (state.homeSects || []).filter(function(s) { return s && s.is_active !== false; })
+            .slice().sort(function(a, b) { return Number(a.sort_order || 0) - Number(b.sort_order || 0); });
+
+        var hasCustomFlash = activeSects.some(function(s) {
+            return s.type === 'flash' || /flash|ফ্ল্যাশ/i.test(String(s.title || ''));
+        });
+
+        var flashPool = allProds.filter(function(p) { return Number(p.flash_sale_price || 0) > 0; });
+        var defaultFlashHtml = '';
+        if (flashEnabled && !hasCustomFlash && flashPool.length > 0) {
+            defaultFlashHtml =
+                '<section class="v3-flash-block" id="v3FlashSaleSection">' +
+                    '<div class="v3-sec-head">' +
+                        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+                            '<h3>⚡ ' + esc(tr('flash_sale', 'Flash Sale')) + '</h3>' +
+                            '<span class="v3-flash-pill" id="v3FlashSaleTimer">' + esc(tr('ends_in', 'Ends')) + ': --:--:--</span>' +
+                        '</div>' +
+                        '<a href="/shop?flash=1">' + esc(tr('view_all', 'View All')) + ' ›</a>' +
+                    '</div>' +
+                    '<div class="v3-grid">' + flashPool.slice(0, 5).map(v3ProductCardHtml).join('') + '</div>' +
+                '</section>';
+        }
+
+        var usedCatSectionIds = {};
+        var homeSectsHtml = '';
+        activeSects.forEach(function(sec) {
+            var prods = [];
+            var maxP = Number(sec.max_products || 10);
+            if (sec.type === 'all_products') {
+                prods = allProds.slice(0, maxP);
+            } else if (sec.type === 'category' && sec.category_id) {
+                usedCatSectionIds[String(sec.category_id)] = true;
+                prods = allProds.filter(function(p) {
+                    var cids = p.category_ids || [];
+                    return cids.some(function(id) { return String(id) === String(sec.category_id); }) || String(p.category_id) === String(sec.category_id);
+                }).slice(0, maxP);
+            } else if (sec.type === 'custom' && Array.isArray(sec.product_ids) && sec.product_ids.length) {
+                prods = sec.product_ids.map(function(id) {
+                    return allProds.find(function(p) { return String(p.id) === String(id); });
+                }).filter(Boolean).slice(0, maxP);
+            } else if (sec.type === 'flash') {
+                prods = flashPool.slice(0, maxP);
+            }
+            if (!prods.length) return;
+
+            var isFlashSec = sec.type === 'flash' || /flash|ফ্ল্যাশ/i.test(String(sec.title || ''));
+            var viewHref = (sec.type === 'category' && sec.category_id)
+                ? ('/shop?cat=' + esc(sec.category_id))
+                : (sec.type === 'flash' ? '/shop?flash=1' : (sec.type === 'all_products' ? '/shop' : ''));
+            homeSectsHtml +=
+                '<section class="' + (isFlashSec ? 'v3-flash-block' : 'v3-section-block') + '">' +
+                    '<div class="v3-sec-head">' +
+                        '<h3>' + (isFlashSec ? '⚡ ' : '✨ ') + esc(sec.title) + '</h3>' +
+                        (viewHref ? '<a href="' + viewHref + '">' + esc(tr('view_all', 'View All')) + ' ›</a>' : '') +
+                    '</div>' +
+                    '<div class="v3-grid">' + prods.map(v3ProductCardHtml).join('') + '</div>' +
+                '</section>';
+        });
+
         var catsHtml = '';
+        var catWiseHtml = '';
         if (cats.length > 0) {
             var chips = '<button type="button" class="v3-cat-chip' + (state.activeCat === '' ? ' active' : '') + '" onclick="window.__v3FilterCat(\'\')"><span class="v3-cat-chip-ic">🌟</span><span>' + esc(tr('all', 'All')) + '</span></button>' +
                 cats.map(function(c) {
@@ -416,6 +477,29 @@
                     '<div class="v3-sec-head"><h3>🧭 ' + esc(tr('categories', 'Categories')) + '</h3><a href="/shop">' + esc(tr('view_all', 'View All')) + ' ›</a></div>' +
                     '<div class="v3-cat-scroll">' + chips + '</div>' +
                 '</section>';
+
+            var catRowsRendered = 0;
+            cats.forEach(function(c) {
+                if (catRowsRendered >= 6 || usedCatSectionIds[String(c.id)]) return;
+                var cProds = allProds.filter(function(p) {
+                    var cids = p.category_ids || [];
+                    return cids.some(function(id) { return String(id) === String(c.id); }) || String(p.category_id) === String(c.id);
+                });
+                if (!cProds.length) return;
+                catRowsRendered++;
+                var cIcUrl = (c.icon_url || '').trim();
+                var cIcEl = cIcUrl.startsWith('<')
+                    ? '<span class="v3-cat-block-ic">' + cIcUrl + '</span>'
+                    : (cIcUrl ? '<span class="v3-cat-block-ic"><img src="' + esc(cIcUrl) + '" alt="" loading="lazy"></span>' : '<span class="v3-cat-block-ic">🏷️</span>');
+                catWiseHtml +=
+                    '<section class="v3-cat-block">' +
+                        '<div class="v3-sec-head">' +
+                            '<h3>' + cIcEl + '<span>' + esc(c.name) + '</span></h3>' +
+                            '<a href="/shop?cat=' + esc(c.id) + '">' + esc(tr('view_all', 'View All')) + ' ›</a>' +
+                        '</div>' +
+                        '<div class="v3-grid">' + cProds.slice(0, 5).map(v3ProductCardHtml).join('') + '</div>' +
+                    '</section>';
+            });
         }
 
         wrap.innerHTML =
@@ -452,14 +536,20 @@
 
                 megaZoneHtml +
 
+                '<div class="v3-sv-strip">' +
+                    '<div class="v3-sv-card"><span class="v3-sv-ic">🚚</span><div><b>' + esc(tr('fast_delivery', 'Fast Delivery')) + '</b><small>' + esc(tr('fast_delivery_sub', 'Nationwide parcel service')) + '</small></div></div>' +
+                    '<div class="v3-sv-card"><span class="v3-sv-ic">🛡️</span><div><b>' + esc(tr('secure_payment', 'Secure Payment')) + '</b><small>' + esc(tr('secure_payment_sub', 'COD & verified checkout')) + '</small></div></div>' +
+                    '<a class="v3-sv-card" href="/return-policy"><span class="v3-sv-ic">🔄</span><div><b>' + esc(tr('easy_return', 'Easy Return')) + '</b><small>' + esc(tr('easy_return_sub', 'Hassle-free return & exchange')) + '</small></div></a>' +
+                    '<a class="v3-sv-card" href="/track"><span class="v3-sv-ic">🇧🇩</span><div><b>' + esc(tr('full_bd_delivery', 'Full Bangladesh Delivery')) + '</b><small>' + esc(tr('full_bd_delivery_sub', '64 districts doorstep parcel')) + '</small></div></a>' +
+                '</div>' +
+
+                defaultFlashHtml +
+
+                homeSectsHtml +
+
                 catsHtml +
 
-                '<div class="v3-sv-strip">' +
-                    '<div class="v3-sv-card"><span class="v3-sv-ic">💵</span><div><b>' + esc(tr('cod', 'Cash on Delivery')) + '</b><small>' + esc(tr('cod_sub', 'Pay when you receive')) + '</small></div></div>' +
-                    '<div class="v3-sv-card"><span class="v3-sv-ic">🚚</span><div><b>' + esc(tr('fast_delivery', 'Fast Delivery')) + '</b><small>' + esc(tr('fast_delivery_sub', 'Nationwide parcel service')) + '</small></div></div>' +
-                    '<a class="v3-sv-card" href="/return-policy"><span class="v3-sv-ic">🔄</span><div><b>' + esc(tr('return_policy', 'Return Policy')) + '</b><small>' + esc(tr('easy_exchange_sub', 'Keep unboxing video ready')) + '</small></a>' +
-                    '<a class="v3-sv-card" href="/track"><span class="v3-sv-ic">💬</span><div><b>' + esc(tr('chat_support', 'Chat Support')) + '</b><small>' + esc(tr('chat_support_sub', 'Message anytime for help')) + '</small></a>' +
-                '</div>' +
+                catWiseHtml +
 
                 '<div class="v3-tabs-bar" id="v3ProductsSection">' +
                     '<div class="v3-tabs">' +
@@ -495,17 +585,24 @@
         }
 
         if (state.flashInterval) clearInterval(state.flashInterval);
-        if (megaItems.length > 0) {
-            var endTime = megaItems[0].flash_sale_end ? new Date(megaItems[0].flash_sale_end) : new Date();
-            if (!megaItems[0].flash_sale_end) endTime.setHours(23, 59, 59);
+        var timerSrc = (megaItems && megaItems.length > 0) ? megaItems : flashPool;
+        if (timerSrc && timerSrc.length > 0) {
+            var endTime = timerSrc[0].flash_sale_end ? new Date(timerSrc[0].flash_sale_end) : new Date();
+            if (!timerSrc[0].flash_sale_end) endTime.setHours(23, 59, 59);
             var tickMega = function() {
-                var el = document.getElementById('v3FlashTimer');
-                if (!el) return;
                 var diff = endTime - Date.now();
-                if (diff <= 0) { el.textContent = tr('ended', 'Ended!'); return; }
-                var h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
-                var p2 = function(n) { return n < 10 ? '0' + n : n; };
-                el.textContent = tr('ends_in', 'Ends') + ': ' + p2(h) + ':' + p2(m) + ':' + p2(s);
+                var textVal = '';
+                if (diff <= 0) {
+                    textVal = tr('ended', 'Ended!');
+                } else {
+                    var h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+                    var p2 = function(n) { return n < 10 ? '0' + n : n; };
+                    textVal = tr('ends_in', 'Ends') + ': ' + p2(h) + ':' + p2(m) + ':' + p2(s);
+                }
+                var el = document.getElementById('v3FlashTimer');
+                if (el) el.textContent = textVal;
+                var el2 = document.getElementById('v3FlashSaleTimer');
+                if (el2) el2.textContent = textVal;
             };
             tickMega();
             state.flashInterval = setInterval(tickMega, 1000);
@@ -594,6 +691,8 @@
 
     window.initV3Theme = function(banners, cats, homeSects, publicPromos) {
         ensureV3Css();
+        var preShell = document.getElementById('v3PreloadShell');
+        if (preShell) preShell.remove();
         state.banners = banners || [];
         state.cats = cats || [];
         state.homeSects = homeSects || [];

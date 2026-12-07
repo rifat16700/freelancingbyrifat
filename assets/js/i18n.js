@@ -73,7 +73,18 @@
         remaining: { en: 'remaining', bn: 'টি বাকি' },
         return_policy: { en: 'Return Policy', bn: 'রিটার্ন পলিসি' },
         mega_sale_badge: { en: 'MEGA SALE', bn: 'মেগা সেল' },
-        save_badge: { en: 'OFF', bn: 'ছাড়' }
+        save_badge: { en: 'OFF', bn: 'ছাড়' },
+        flash_sale: { en: 'Flash Sale', bn: 'ফ্ল্যাশ সেল' },
+        secure_payment_sub: { en: 'COD & verified checkout', bn: 'ক্যাশ অন ডেলিভারি ও নিরাপদ পেমেন্ট' },
+        easy_return_sub: { en: 'Hassle-free return & exchange', bn: 'সহজ রিটার্ন ও এক্সচেঞ্জ সুবিধা' },
+        full_bd_delivery: { en: 'Full Bangladesh Delivery', bn: 'সারা বাংলাদেশে ডেলিভারি' },
+        full_bd_delivery_sub: { en: '64 districts doorstep parcel', bn: '৬৪ জেলায় হোম ডেলিভারি' },
+        explore_categories: { en: 'Explore Categories', bn: 'ক্যাটাগরি অনুযায়ী দেখুন' },
+        on_sale: { en: 'On Sale', bn: 'ছাড়ের পণ্য' },
+        under_500: { en: 'Under ৳500', bn: '৳৫০০ এর নিচে' },
+        price_500_1500: { en: '৳500 – ৳1500', bn: '৳৫০০ – ৳১৫০০' },
+        above_1500: { en: '৳1500+', bn: '৳১৫০০+' },
+        reset: { en: 'Reset', bn: 'রিসেট' }
     };
 
     function normalizeLang(raw) {

@@ -9,11 +9,12 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon-192x192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon-192x192.png">
     <link rel="preconnect" href="https://ranonex1.alwaysdata.net" crossorigin>
-    <link rel="stylesheet" href="/assets/css/style.css">
+    <link rel="stylesheet" href="/assets/css/style.css?v=1796678983977">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
-    <script src="/assets/js/config.js?v=1796491446523"></script>
+    <script src="/assets/js/config.js?v=1796678983977"></script>
     <script src="/assets/js/brand-context.js"></script>
+    <script src="/assets/js/i18n.js?v=1796678983977"></script>
     <script src="/assets/js/seo-helper.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="/assets/js/supabase-init.js" defer></script>
@@ -24,27 +25,166 @@
     <script src="/assets/js/ai-product-chat.js?v=3.9.2" defer></script>
     <script src="/assets/js/ai-compare.js?v=3.9.2" defer></script>
     <style>
-        .shop-layout { display: grid; grid-template-columns: 240px 1fr; gap: 20px; padding: 20px 0; }
-        .sidebar { background: #fff; border-radius: 14px; padding: 20px; border: 1px solid #eee; height: fit-content; position: sticky; top: 76px; }
-        .sidebar h3 { font-size: 14px; font-weight: 800; color: var(--text-dark); margin-bottom: 12px; }
-        .sidebar-cat { display: flex; flex-direction: column; gap: 4px; margin-bottom: 20px; }
-        .sidebar-cat a { padding: 9px 12px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-body); transition: var(--transition); }
-        .sidebar-cat a:hover, .sidebar-cat a.active { background: rgba(255,77,77,0.08); color: var(--primary); }
-        .price-range-row { display: flex; gap: 8px; align-items: center; }
-
-        /* Filter bar on top (mobile) */
-        .shop-top-bar {
+        /* Visual Category Showcase + Combined Filter Toolbar (Full-Width Catalog) */
+        .shop-wrap { padding: 18px 0 32px; }
+        .shop-cat-showcase {
+            background: #fff;
+            border: 1px solid var(--border-light, #eaecef);
+            border-radius: 18px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.03);
+        }
+        .shop-cat-head {
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 10px;
+            margin-bottom: 12px;
+        }
+        .shop-cat-head h2 {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .shop-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 10px;
+        }
+        @media (max-width: 768px) {
+            .shop-cat-showcase { padding: 12px; border-radius: 14px; }
+            .shop-cat-grid {
+                display: flex;
+                overflow-x: auto;
+                gap: 8px;
+                padding-bottom: 4px;
+                scrollbar-width: none;
+            }
+            .shop-cat-grid::-webkit-scrollbar { display: none; }
+        }
+        .shop-cat-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 8px;
+            border-radius: 14px;
+            border: 1.5px solid var(--border-light, #eceef2);
+            background: var(--bg-subtle, #f8f9fc);
+            color: var(--text-dark);
+            text-decoration: none;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.18s ease;
+            min-width: 92px;
+            flex-shrink: 0;
+        }
+        .shop-cat-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.06);
+        }
+        .shop-cat-card.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+            box-shadow: 0 6px 16px rgba(139, 26, 26, 0.22);
+        }
+        .shop-cat-ic {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-size: 20px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+            color: var(--primary);
+        }
+        .shop-cat-ic img { width: 100%; height: 100%; object-fit: cover; }
+        .shop-cat-name {
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.25;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .shop-cat-cnt {
+            font-size: 10px;
+            font-weight: 700;
+            opacity: 0.72;
+        }
+
+        /* Combined Filter Toolbar */
+        .shop-filter-bar {
+            background: #fff;
+            border: 1px solid var(--border-light, #eaecef);
+            border-radius: 16px;
+            padding: 12px 16px;
             margin-bottom: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.025);
+        }
+        .shop-quick-pills {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+        .shop-qpill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 13px;
+            border-radius: 999px;
+            border: 1.5px solid var(--border-light, #e5e7eb);
+            background: var(--bg-subtle, #f8fafc);
+            color: var(--text-dark);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            white-space: nowrap;
+        }
+        .shop-qpill:hover, .shop-qpill.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .shop-controls-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .price-range-row { display: flex; gap: 6px; align-items: center; }
+        .price-range-row input { width: 88px; font-size: 12.5px; padding: 7px 9px; border-radius: 10px; }
+        .shop-top-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
             flex-wrap: wrap;
         }
         .shop-filter-btn {
-            display: none; /* shown on mobile via media query */
+            display: none;
             align-items: center;
             gap: 6px;
-            padding: 8px 14px;
+            padding: 7px 14px;
             background: #fff;
             border: 1.5px solid var(--border);
             border-radius: 10px;
@@ -52,20 +192,24 @@
             font-weight: 700;
             color: var(--text-dark);
             cursor: pointer;
-            transition: var(--transition);
         }
         .shop-filter-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
         .shop-filter-active-dot {
-            width: 8px; height: 8px;
-            background: var(--primary);
-            border-radius: 50%;
-            display: none;
+            width: 8px; height: 8px; background: var(--primary); border-radius: 50%; display: none;
         }
         .shop-filter-active-dot.show { display: inline-block; }
 
+        .shop-wide-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        @media (min-width: 640px) { .shop-wide-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; } }
+        @media (min-width: 1024px) { .shop-wide-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; } }
+        @media (min-width: 1280px) { .shop-wide-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; } }
+
         @media (max-width: 768px) {
-            .shop-layout { grid-template-columns: minmax(0, 1fr); }
-            .sidebar { display: none; }
+            .shop-filter-bar { display: none; }
             .shop-filter-btn { display: flex; }
 
             /* Mobile Navbar Layout: 2 rows with right-pinned buttons & full-width search */
@@ -75,17 +219,9 @@
                 row-gap: 10px !important;
                 column-gap: 8px !important;
             }
-            .navbar > .nav-icon-btn:first-child {
-                order: 1;
-            }
-            .navbar > .navbar-brand {
-                order: 2;
-                margin-right: auto;
-            }
-            .navbar > .navbar-actions {
-                order: 3;
-                margin-left: auto !important;
-            }
+            .navbar > .nav-icon-btn:first-child { order: 1; }
+            .navbar > .navbar-brand { order: 2; margin-right: auto; }
+            .navbar > .navbar-actions { order: 3; margin-left: auto !important; }
             .navbar > .navbar-search {
                 display: block !important;
                 order: 4;
@@ -129,6 +265,7 @@
         <button type="button" id="searchClearBtn" onclick="clearSearch()" aria-label="Clear search" style="display:none; position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); font-size:16px; cursor:pointer; padding:4px; line-height:1;">✕</button>
     </div>
     <div class="navbar-actions">
+        <button type="button" class="lsw notranslate en" translate="no" onclick="window.RX_I18N && window.RX_I18N.toggleLang()" aria-label="Switch Language"><span class="l" style="opacity:1">বাং</span><span class="r" style="opacity:0">EN</span><i>EN</i></button>
         <a href="/track" class="nav-icon-btn" title="Track"><i data-lucide="package" class="lucide-icon icon-bounce"></i></a>
         <a href="/cart" class="nav-icon-btn" id="cartBtn">
             <i data-lucide="shopping-cart" class="lucide-icon icon-bounce"></i><span class="cart-badge" id="cartBadge" style="display:none;">0</span>
@@ -136,79 +273,85 @@
     </div>
 </nav>
 
-<div class="container" style="flex:1;">
-    <div class="shop-layout">
-        <!-- Sidebar -->
-        <aside class="sidebar">
-            <div>
-                <h3>📂 Categories</h3>
-                <div class="sidebar-cat" id="sidebarCats">
-                    <a href="#" class="active" data-cat="" onclick="selectCat('',this)">🌟 All Products</a>
-                </div>
-            </div>
-            <div>
-                <h3><i data-lucide="badge-dollar-sign" class="lucide-icon icon-bounce"></i> Price Range</h3>
-                <div class="price-range-row">
-                    <input class="form-input" id="minPrice" type="number" placeholder="Min ৳" oninput="applyFilters()" style="font-size:13px;padding:9px 10px;">
-                    <span>—</span>
-                    <input class="form-input" id="maxPrice" type="number" placeholder="Max ৳" oninput="applyFilters()" style="font-size:13px;padding:9px 10px;">
-                </div>
-            </div>
-            <div style="margin-top:16px;">
-                <h3>🔀 Sort By</h3>
-                <select class="form-select" id="sortBy" onchange="applyFilters()" style="font-size:13px;">
-                    <option value="newest">Newest First</option>
-                    <option value="price_low">Price: Low to High</option>
-                    <option value="price_high">Price: High to Low</option>
-                    <option value="sale">On Sale First</option>
-                </select>
-            </div>
-            <div style="margin-top:16px;">
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;font-weight:600;">
-                    <input type="checkbox" id="onlyFlash" onchange="applyFilters()" style="width:16px;height:16px;accent-color:var(--primary);">
-                    ⚡ Flash Deals Only
-                </label>
-            </div>
-        </aside>
-
-        <!-- Products -->
-        <div>
-            <div class="shop-top-bar">
-                <div style="font-size:14px;font-weight:600;color:#888;" id="resultCount">Loading products...</div>
-                <!-- Mobile filter button (always shown on mobile) -->
-                <button class="shop-filter-btn" id="mobileFilterBtn" onclick="openMobileFilters()">
-                    <i data-lucide="sliders-horizontal" class="lucide-icon"></i> Filters
-                    <span class="shop-filter-active-dot" id="filterActiveDot"></span>
-                </button>
-                <!-- Sort select (visible on mobile) -->
-                <select class="form-select" id="sortByMobile" onchange="document.getElementById('sortBy').value=this.value;applyFilters();" style="font-size:13px;display:none;min-width:120px;">
-                    <option value="newest">Newest</option>
-                    <option value="price_low">Price ↑</option>
-                    <option value="price_high">Price ↓</option>
-                    <option value="sale">Sale</option>
-                </select>
-            </div>
-
-            <!-- Mobile category pills -->
-            <div class="cat-scroll" id="mobileCatRow" style="margin-bottom:16px;display:none;"></div>
-
-            <div class="products-grid" id="productsGrid"></div>
-
-            <!-- Load More Button -->
-            <div id="loadMoreWrap" style="text-align:center;padding:24px 0;display:none;">
-                <button id="loadMoreBtn" class="btn btn-outline" onclick="loadMoreShop()" style="padding:12px 36px;border-radius:30px;font-weight:700;font-size:14px;border:2px solid var(--primary);color:var(--primary);background:transparent;transition:all 0.2s;">
-                    <i data-lucide="chevrons-down" class="lucide-icon"></i> Load More Products
-                </button>
-                <div id="loadMoreInfo" style="font-size:12px;color:#888;margin-top:8px;"></div>
-            </div>
-
-            <!-- Empty state -->
-            <div id="emptyState" style="display:none;text-align:center;padding:80px 20px;color:#999;">
-                <div style="font-size:56px;margin-bottom:14px;"><i data-lucide="search" class="lucide-icon"></i></div>
-                <div style="font-size:18px;font-weight:700;color:var(--text-dark);margin-bottom:6px;">No products found</div>
-                <div>Try different filters or <a href="/shop" style="color:var(--primary);font-weight:700;">reset all</a></div>
-            </div>
+<div class="container shop-wrap" style="flex:1;">
+    <!-- Visual Category Showcase (Inspired by V3 / BadhonsWorld Category Hub) -->
+    <section class="shop-cat-showcase">
+        <div class="shop-cat-head">
+            <h2>📂 <span id="shopCatHeading">Explore Categories</span></h2>
+            <button type="button" id="shopResetCatBtn" onclick="resetFilters()" style="display:none;border:0;background:none;color:var(--primary);font-size:12.5px;font-weight:800;cursor:pointer;text-decoration:underline;">Reset All Filters</button>
         </div>
+        <div class="shop-cat-grid" id="sidebarCats">
+            <a href="#" class="shop-cat-card active" data-cat="" onclick="selectCat('',this);return false;">
+                <span class="shop-cat-ic">🌟</span>
+                <span class="shop-cat-name">All Products</span>
+            </a>
+        </div>
+    </section>
+
+    <!-- Combined Desktop Filter Toolbar (Merged Quick Pills + Price + Sort + Flash) -->
+    <section class="shop-filter-bar">
+        <div class="shop-quick-pills" id="shopQuickPills">
+            <button type="button" class="shop-qpill active" data-qtab="all" onclick="selectShopQuickTab('all',this)">🌟 All</button>
+            <button type="button" class="shop-qpill" data-qtab="flash" onclick="selectShopQuickTab('flash',this)">⚡ Flash Deals</button>
+            <button type="button" class="shop-qpill" data-qtab="new" onclick="selectShopQuickTab('new',this)">✨ New Arrivals</button>
+            <button type="button" class="shop-qpill" data-qprice="0-500" onclick="applyPricePreset(0,500,this)">Under ৳500</button>
+            <button type="button" class="shop-qpill" data-qprice="500-1500" onclick="applyPricePreset(500,1500,this)">৳500 – ৳1500</button>
+            <button type="button" class="shop-qpill" data-qprice="1500-" onclick="applyPricePreset(1500,'',this)">৳1500+</button>
+        </div>
+        <div class="shop-controls-right">
+            <div class="price-range-row">
+                <input class="form-input" id="minPrice" type="number" placeholder="Min ৳" oninput="clearPricePresetHighlight();applyFilters()">
+                <span style="color:#999;">—</span>
+                <input class="form-input" id="maxPrice" type="number" placeholder="Max ৳" oninput="clearPricePresetHighlight();applyFilters()">
+            </div>
+            <select class="form-select" id="sortBy" onchange="applyFilters()" style="font-size:12.5px;min-width:150px;">
+                <option value="newest">Newest First</option>
+                <option value="price_low">Price: Low to High</option>
+                <option value="price_high">Price: High to Low</option>
+                <option value="sale">On Sale / Discount</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-light,#e5e7eb);">
+                <input type="checkbox" id="onlyFlash" onchange="applyFilters()" style="width:15px;height:15px;accent-color:var(--primary);">
+                ⚡ Sale Only
+            </label>
+        </div>
+    </section>
+
+    <!-- Meta Bar & Mobile Controls -->
+    <div class="shop-top-meta">
+        <div style="font-size:14px;font-weight:700;color:#666;" id="resultCount">Loading products...</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+            <button class="shop-filter-btn" id="mobileFilterBtn" onclick="openMobileFilters()">
+                <i data-lucide="sliders-horizontal" class="lucide-icon"></i> Filters
+                <span class="shop-filter-active-dot" id="filterActiveDot"></span>
+            </button>
+            <select class="form-select" id="sortByMobile" onchange="document.getElementById('sortBy').value=this.value;applyFilters();" style="font-size:13px;display:none;min-width:120px;">
+                <option value="newest">Newest</option>
+                <option value="price_low">Price ↑</option>
+                <option value="price_high">Price ↓</option>
+                <option value="sale">Sale</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="mobileCatRow" style="display:none;"></div>
+
+    <!-- Full-Width Product Grid -->
+    <div class="shop-wide-grid" id="productsGrid"></div>
+
+    <!-- Load More Button -->
+    <div id="loadMoreWrap" style="text-align:center;padding:24px 0;display:none;">
+        <button id="loadMoreBtn" class="btn btn-outline" onclick="loadMoreShop()" style="padding:12px 36px;border-radius:30px;font-weight:700;font-size:14px;border:2px solid var(--primary);color:var(--primary);background:transparent;transition:all 0.2s;">
+            <i data-lucide="chevrons-down" class="lucide-icon"></i> Load More Products
+        </button>
+        <div id="loadMoreInfo" style="font-size:12px;color:#888;margin-top:8px;"></div>
+    </div>
+
+    <!-- Empty state -->
+    <div id="emptyState" style="display:none;text-align:center;padding:80px 20px;color:#999;">
+        <div style="font-size:56px;margin-bottom:14px;"><i data-lucide="search" class="lucide-icon"></i></div>
+        <div style="font-size:18px;font-weight:700;color:var(--text-dark);margin-bottom:6px;">No products found</div>
+        <div>Try different filters or <a href="/shop" style="color:var(--primary);font-weight:700;">reset all</a></div>
     </div>
 </div>
 
@@ -280,6 +423,7 @@
             <a href="#" id="footerWa">WhatsApp</a>
             <a href="/track">Track Order</a>
             <a href="/policies">Policies & Terms</a>
+            <a href="/return-policy">Return Policy</a>
             <a href="#" id="footerStoreLocBtn" target="_blank" style="color:#34C759;font-weight:600;"><i data-lucide="map-pin" class="lucide-icon icon-sm"></i> Store Location</a>
         </div>
     </div>
@@ -554,6 +698,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                 if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
                                     window.BRAND.indexProducts(freshToAdd);
                                 }
+                                renderCategories();
                                 applyFilters();
                             }
 
@@ -597,38 +742,109 @@ document.addEventListener('DOMContentLoaded', function() {
     // Mobile responsive show/hide
     function checkMobile() {
         var isMobile = window.innerWidth <= 768;
-        var sortByMobile  = document.getElementById('sortByMobile');
-        var mobileCatRow  = document.getElementById('mobileCatRow');
+        var sortByMobile = document.getElementById('sortByMobile');
         if (sortByMobile) sortByMobile.style.display = isMobile ? 'block' : 'none';
-        if (mobileCatRow) mobileCatRow.style.display  = isMobile ? 'flex'  : 'none';
     }
     checkMobile();
     window.addEventListener('resize', checkMobile);
+
+    if (window.RX_I18N && window.RX_I18N.syncToggleButtons) {
+        applyShopTranslations();
+        window.addEventListener('rx:langchange', applyShopTranslations);
+    }
 });
 
-function renderCategories() {
-    var sidebarCats = document.getElementById('sidebarCats');
-    var mobilePills = document.getElementById('mobileCatRow');
+function applyShopTranslations() {
+    if (!window.RX_I18N) return;
+    var t = window.RX_I18N.t;
+    window.RX_I18N.syncToggleButtons(window.RX_I18N.getLang());
+    var si = document.getElementById('searchInput');
+    if (si) si.placeholder = t('search_placeholder', 'Search products...');
+    var h = document.getElementById('shopCatHeading');
+    if (h) h.textContent = t('explore_categories', 'Explore Categories');
+    var rb = document.getElementById('shopResetCatBtn');
+    if (rb) rb.textContent = t('reset', 'Reset');
+    renderCategories();
+    if (allProducts.length) applyFilters();
+}
 
-    var html = '<a href="#" class="' + (!activeCatId?'active':'') + '" data-cat="" onclick="selectCat(\'\',this);return false;">🌟 All Products</a>';
-    var mobileHtml = '<a href="#" class="cat-pill' + (!activeCatId?' active':'') + '" onclick="selectCat(\'\',this);return false;">🌟 All</a>';
+var shopQuickMode = 'all';
+
+function renderCategories() {
+    var showcase = document.getElementById('sidebarCats');
+    if (!showcase) return;
+    var t = (window.RX_I18N && window.RX_I18N.t) ? window.RX_I18N.t : function(_, f){ return f; };
+    var esc = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+
+    var totalAll = allProducts.length;
+    var html = '<a href="#" class="shop-cat-card' + (!activeCatId ? ' active' : '') + '" data-cat="" onclick="selectCat(\'\',this);return false;">' +
+        '<span class="shop-cat-ic">🌟</span>' +
+        '<span class="shop-cat-name">' + esc(t('all_products', 'All Products')) + '</span>' +
+        (totalAll ? '<span class="shop-cat-cnt">' + totalAll + '</span>' : '') +
+        '</a>';
 
     allCategories.forEach(function(c) {
         var isActive = String(activeCatId) === String(c.id);
-        html += '<a href="#" class="' + (isActive?'active':'') + '" data-cat="' + c.id + '" onclick="selectCat(\'' + c.id + '\',this);return false;">' + c.name + '</a>';
-        mobileHtml += '<a href="#" class="cat-pill' + (isActive?' active':'') + '" onclick="selectCat(\'' + c.id + '\',this);return false;">' + c.name + '</a>';
+        var icUrl = (c.icon_url || '').trim();
+        var icEl = icUrl.startsWith('<')
+            ? '<span class="shop-cat-ic">' + icUrl + '</span>'
+            : (icUrl ? '<span class="shop-cat-ic"><img src="' + esc(icUrl) + '" alt="" loading="lazy"></span>' : '<span class="shop-cat-ic">📁</span>');
+        var cnt = allProducts.filter(function(p) {
+            var cids = p.category_ids || [];
+            return cids.some(function(id){ return String(id) === String(c.id); }) || String(p.category_id) === String(c.id);
+        }).length;
+        html += '<a href="#" class="shop-cat-card' + (isActive ? ' active' : '') + '" data-cat="' + esc(c.id) + '" onclick="selectCat(\'' + esc(c.id) + '\',this);return false;">' +
+            icEl +
+            '<span class="shop-cat-name">' + esc(c.name) + '</span>' +
+            (cnt ? '<span class="shop-cat-cnt">' + cnt + '</span>' : '') +
+            '</a>';
     });
 
-    sidebarCats.innerHTML = html;
-    mobilePills.innerHTML = mobileHtml;
-    if (document.getElementById('mobileSidebarCats')) document.getElementById('mobileSidebarCats').innerHTML = html;
+    showcase.innerHTML = html;
 }
 
 function selectCat(id, el) {
     activeCatId = String(id || '');
-    document.querySelectorAll('[data-cat],.cat-pill').forEach(function(a) { a.classList.remove('active'); });
-    if (el) el.classList.add('active');
+    document.querySelectorAll('#sidebarCats .shop-cat-card, #mobileSidebarCats a').forEach(function(a) {
+        a.classList.toggle('active', String(a.dataset.cat || '') === activeCatId);
+    });
     applyFilters();
+}
+
+function selectShopQuickTab(mode, btn) {
+    shopQuickMode = mode || 'all';
+    document.querySelectorAll('#shopQuickPills [data-qtab]').forEach(function(el) {
+        el.classList.toggle('active', el === btn || el.dataset.qtab === shopQuickMode);
+    });
+    if (shopQuickMode === 'flash') {
+        document.getElementById('onlyFlash').checked = true;
+    } else {
+        document.getElementById('onlyFlash').checked = false;
+        if (shopQuickMode === 'new') document.getElementById('sortBy').value = 'newest';
+    }
+    applyFilters();
+}
+
+function applyPricePreset(minV, maxV, btn) {
+    var minEl = document.getElementById('minPrice');
+    var maxEl = document.getElementById('maxPrice');
+    var already = btn && btn.classList.contains('active');
+    clearPricePresetHighlight();
+    if (already) {
+        minEl.value = '';
+        maxEl.value = '';
+    } else {
+        if (btn) btn.classList.add('active');
+        minEl.value = minV !== '' && minV !== undefined ? minV : '';
+        maxEl.value = maxV !== '' && maxV !== undefined ? maxV : '';
+    }
+    applyFilters();
+}
+
+function clearPricePresetHighlight() {
+    document.querySelectorAll('#shopQuickPills [data-qprice]').forEach(function(el) {
+        el.classList.remove('active');
+    });
 }
 
 var filteredProducts = [];
@@ -641,17 +857,22 @@ function showMaintenancePage(msg) {
 }
 
 function applyFilters() {
-
     var q      = (document.getElementById('searchInput').value || '').toLowerCase().trim();
     var min    = parseInt(document.getElementById('minPrice').value) || 0;
     var max    = parseInt(document.getElementById('maxPrice').value) || Infinity;
     var sort   = document.getElementById('sortBy').value;
     var onSale = document.getElementById('onlyFlash') ? document.getElementById('onlyFlash').checked : false;
 
+    var hasAnyFilter = Boolean(activeCatId || q || min > 0 || max !== Infinity || onSale || shopQuickMode !== 'all');
+    var resetBtn = document.getElementById('shopResetCatBtn');
+    if (resetBtn) resetBtn.style.display = hasAnyFilter ? 'inline-block' : 'none';
+    var filterDot = document.getElementById('filterActiveDot');
+    if (filterDot) filterDot.classList.toggle('show', hasAnyFilter);
+
     filteredProducts = allProducts.filter(function(p) {
         var price = p.flash_sale_price > 0 ? p.base_price - p.flash_sale_price : p.base_price;
         var nameMatch = (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q);
-        var catMatch = !activeCatId || (p.category_ids && p.category_ids.some(function(cid){ return String(cid) === String(activeCatId); }));
+        var catMatch = !activeCatId || (p.category_ids && p.category_ids.some(function(cid){ return String(cid) === String(activeCatId); })) || String(p.category_id) === String(activeCatId);
         return (!q          || nameMatch) &&
                catMatch &&
                (price >= min && price <= max) &&
@@ -785,12 +1006,16 @@ function closeMobileFilters() {
     document.getElementById('mobileFilterModal').style.display = 'none'; 
 }
 function populateMobileFilters() {
-    document.getElementById('mobileSidebarCats').innerHTML = document.getElementById('sidebarCats').innerHTML;
+    var mCats = '<a href="#" class="' + (!activeCatId ? 'active' : '') + '" data-cat="" style="display:block;padding:8px 10px;border-radius:8px;font-weight:700;">🌟 All Products</a>';
+    allCategories.forEach(function(c) {
+        mCats += '<a href="#" class="' + (String(activeCatId)===String(c.id)?'active':'') + '" data-cat="' + c.id + '" style="display:block;padding:8px 10px;border-radius:8px;font-weight:600;">' + c.name + '</a>';
+    });
+    document.getElementById('mobileSidebarCats').innerHTML = mCats;
     document.getElementById('mobileMinPrice').value = document.getElementById('minPrice').value;
     document.getElementById('mobileMaxPrice').value = document.getElementById('maxPrice').value;
     document.getElementById('mobileSortBy').value = document.getElementById('sortBy').value;
     document.getElementById('mobileOnlyFlash').checked = document.getElementById('onlyFlash').checked;
-    document.querySelectorAll('#mobileSidebarCats a').forEach(a => {
+    document.querySelectorAll('#mobileSidebarCats a').forEach(function(a) {
         a.onclick = function(e) { e.preventDefault(); selectCat(a.dataset.cat, a); closeMobileFilters(); };
     });
 }
@@ -814,6 +1039,11 @@ function clearSearch() {
 }
 function resetFilters() {
     activeCatId = '';
+    shopQuickMode = 'all';
+    clearPricePresetHighlight();
+    document.querySelectorAll('#shopQuickPills [data-qtab]').forEach(function(el) {
+        el.classList.toggle('active', el.dataset.qtab === 'all');
+    });
     var sInput = document.getElementById('searchInput');
     if (sInput) sInput.value = '';
     toggleSearchClear();
@@ -821,6 +1051,7 @@ function resetFilters() {
     document.getElementById('maxPrice').value = '';
     document.getElementById('sortBy').value = 'newest';
     document.getElementById('onlyFlash').checked = false;
+    renderCategories();
     applyFilters();
     closeMobileFilters();
 }
