@@ -187,6 +187,83 @@
         grid.innerHTML = shown.map(v3ProductCardHtml).join('') + loadMoreHtml;
     }
 
+    function buildTopHeaderHtml(storeName, logoMarkup, promosAllowed, trackAllowed, authHref, langSwitchHtml) {
+        return '<div class="v3-top">' +
+                '<a class="v3-logo notranslate" translate="no" href="/">' + logoMarkup + '</a>' +
+                (promosAllowed ? '<a class="v3-tcoin" href="#v3FlashZone">🔥 ' + esc(tr('offers', 'Offers')) + '</a>' : '<span style="margin-left:auto;"></span>') +
+                langSwitchHtml +
+            '</div>' +
+            '<header class="v3-head">' +
+                '<div class="v3-shell v3-head-in">' +
+                    '<a class="v3-logo v3-dlogo notranslate" translate="no" href="/">' + logoMarkup + '</a>' +
+                    '<div class="v3-sx-wrap">' +
+                        '<form class="v3-search" onsubmit="event.preventDefault();window.__v3SearchSubmit();">' +
+                            '<input type="text" id="v3SearchInput" value="' + esc(state.searchQuery) + '" placeholder="' + esc(tr('search_placeholder', 'Search products...')) + '" oninput="window.__v3LiveSearch(this.value)" autocomplete="off">' +
+                            '<button type="submit" class="v3-sx-go"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>' + esc(tr('search_btn', 'Search')) + '</span></button>' +
+                        '</form>' +
+                    '</div>' +
+                    '<nav class="v3-dnav">' +
+                        '<a class="on" href="/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>' + esc(tr('home', 'Home')) + '</span></a>' +
+                        '<a href="/shop"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>' + esc(tr('shop', 'Shop')) + '</span></a>' +
+                        (trackAllowed ? '<a href="/track"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span>' + esc(tr('track_order', 'Track')) + '</span></a>' : '') +
+                        '<a href="/cart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span>' + esc(tr('cart', 'Cart')) + '</span><span class="cart-badge-v3" style="display:none;">0</span></a>' +
+                        '<a href="' + authHref + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span>' + esc(tr('account', 'Account')) + '</span></a>' +
+                    '</nav>' +
+                    '<span class="v3-dlang">' + langSwitchHtml + '</span>' +
+                '</div>' +
+            '</header>';
+    }
+
+    function buildServiceStripHtml() {
+        return '<div class="v3-sv-strip">' +
+                '<div class="v3-sv-card"><span class="v3-sv-ic">🚚</span><div><b>' + esc(tr('fast_delivery', 'Fast Delivery')) + '</b><small>' + esc(tr('fast_delivery_sub', 'Nationwide parcel service')) + '</small></div></div>' +
+                '<div class="v3-sv-card"><span class="v3-sv-ic">🛡️</span><div><b>' + esc(tr('secure_payment', 'Secure Payment')) + '</b><small>' + esc(tr('secure_payment_sub', 'COD & verified checkout')) + '</small></div></div>' +
+                '<a class="v3-sv-card" href="/return-policy"><span class="v3-sv-ic">🔄</span><div><b>' + esc(tr('easy_return', 'Easy Return')) + '</b><small>' + esc(tr('easy_return_sub', 'Hassle-free return & exchange')) + '</small></div></a>' +
+                '<a class="v3-sv-card" href="/track"><span class="v3-sv-ic">🇧🇩</span><div><b>' + esc(tr('full_bd_delivery', 'Full Bangladesh Delivery')) + '</b><small>' + esc(tr('full_bd_delivery_sub', '64 districts doorstep parcel')) + '</small></div></a>' +
+            '</div>';
+    }
+
+    function buildTrackerCardHtml(trackAllowed) {
+        return '<div class="quick-track-card">' +
+                '<div class="quick-track-head"><span class="quick-track-title">📦 ' + esc(trackAllowed ? tr('quick_tracker', 'Quick Order Tracker') : tr('shop', 'Shop')) + '</span><span class="quick-track-sub">' + esc(tr('live_status', 'Live status')) + '</span></div>' +
+                (trackAllowed ?
+                    '<form class="quick-track-form" onsubmit="quickTrackOrder(event)">' +
+                        '<input type="text" class="quick-track-input" id="quickTrackId" placeholder="' + esc(tr('order_id_ph', 'Order ID')) + '" oninput="this.value=this.value.toUpperCase()">' +
+                        '<input type="tel" class="quick-track-input" id="quickTrackPhone" placeholder="' + esc(tr('phone_ph', 'Phone (01...)')) + '">' +
+                        '<button type="submit" class="quick-track-btn">' + esc(tr('track_btn', 'Track')) + ' <span class="qt-arrow">→</span></button>' +
+                    '</form>' :
+                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:12px;color:var(--v3-mute);">' + esc(tr('all_products', 'All Products')) + '</span><a href="/shop" class="quick-track-btn" style="text-decoration:none;">' + esc(tr('shop_now', 'Shop Now')) + ' →</a></div>') +
+                '<div class="quick-trust-strip">' +
+                    '<span class="quick-trust-item">🛡️ ' + esc(tr('cod', 'Cash on Delivery')) + '</span>' +
+                    '<span class="quick-trust-item">🚚 ' + esc(tr('fast_delivery', 'Fast Delivery')) + '</span>' +
+                    '<span class="quick-trust-item">🔄 ' + esc(tr('easy_return', 'Easy Return')) + '</span>' +
+                '</div>' +
+            '</div>';
+    }
+
+    function buildMobileNavHtml(flashEnabled, trackAllowed, isLoggedIn, authHref) {
+        return '<nav class="v3-mb-nav" aria-label="Mobile Navigation">' +
+                '<a class="on" href="/"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>' + esc(tr('home', 'Home')) + '</span></a>' +
+                '<a href="#v3CatSection"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>' + esc(tr('categories', 'Categories')) + '</span></a>' +
+                '<a href="#v3ProductsSection" class="v3-mb-center" onclick="window.__v3SelectTab(\'' + (flashEnabled ? 'flash' : 'best-price') + '\', true);return false;"><span class="v3-mb-orb">🔥</span><span>' + esc(tr('deals', 'Deals')) + '</span></a>' +
+                '<a href="/cart"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span>' + esc(tr('cart', 'Cart')) + '</span><span class="cart-badge-v3" style="display:none;">0</span></a>' +
+                '<a href="' + (trackAllowed && !isLoggedIn ? '/track' : authHref) + '"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span>' + esc(trackAllowed && !isLoggedIn ? tr('track_order', 'Track') : tr('account', 'Account')) + '</span></a>' +
+            '</nav>';
+    }
+
+    function hideLegacyV1Nodes() {
+        var oldV2 = document.getElementById('v2-theme-wrapper');
+        if (oldV2) oldV2.remove();
+        var nav = document.getElementById('mainNavbar');
+        if (nav) nav.style.display = 'none';
+        var main = document.querySelector('main');
+        if (main) main.style.display = 'none';
+        var mobileMenu = document.getElementById('mobileMenu');
+        if (mobileMenu) mobileMenu.style.display = 'none';
+        var oldMobileNav = document.querySelector('.mobile-bottom-nav');
+        if (oldMobileNav) oldMobileNav.style.display = 'none';
+    }
+
     function buildHeroAreaHtml() {
         var banners = state.banners || [];
         var promos = state.publicPromos || [];
@@ -273,22 +350,7 @@
                 '</div>';
         }
 
-        var trackerHtml =
-            '<div class="quick-track-card">' +
-                '<div class="quick-track-head"><span class="quick-track-title">📦 ' + esc(trackAllowed ? tr('quick_tracker', 'Quick Order Tracker') : tr('shop', 'Shop')) + '</span><span class="quick-track-sub">' + esc(tr('live_status', 'Live status')) + '</span></div>' +
-                (trackAllowed ?
-                    '<form class="quick-track-form" onsubmit="quickTrackOrder(event)">' +
-                        '<input type="text" class="quick-track-input" id="quickTrackId" placeholder="' + esc(tr('order_id_ph', 'Order ID')) + '" oninput="this.value=this.value.toUpperCase()">' +
-                        '<input type="tel" class="quick-track-input" id="quickTrackPhone" placeholder="' + esc(tr('phone_ph', 'Phone (01...)')) + '">' +
-                        '<button type="submit" class="quick-track-btn">' + esc(tr('track_btn', 'Track')) + ' <span class="qt-arrow">→</span></button>' +
-                    '</form>' :
-                    '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:12px;color:var(--v3-mute);">' + esc(tr('all_products', 'All Products')) + '</span><a href="/shop" class="quick-track-btn" style="text-decoration:none;">' + esc(tr('shop_now', 'Shop Now')) + ' →</a></div>') +
-                '<div class="quick-trust-strip">' +
-                    '<span class="quick-trust-item">🛡️ ' + esc(tr('cod', 'Cash on Delivery')) + '</span>' +
-                    '<span class="quick-trust-item">🚚 ' + esc(tr('fast_delivery', 'Fast Delivery')) + '</span>' +
-                    '<span class="quick-trust-item">🔄 ' + esc(tr('easy_return', 'Easy Return')) + '</span>' +
-                '</div>' +
-            '</div>';
+        var trackerHtml = buildTrackerCardHtml(trackAllowed);
 
         return '<div class="v3-hero-grid"><div>' + sliderHtml + '</div><aside class="v3-hero-side">' + vaultHtml + trackerHtml + '</aside></div>';
     }
@@ -398,7 +460,6 @@
             }
         }
 
-        // Category Filter Chips + Homepage Sections + Flash Sale + Category-Wise Product Rows
         var cats = state.cats || [];
         var allProds = Array.isArray(window.allProducts) ? window.allProducts : [];
         var activeSects = (state.homeSects || []).filter(function(s) { return s && s.is_active !== false; })
@@ -424,7 +485,6 @@
                 '</section>';
         }
 
-        var usedCatSectionIds = {};
         var homeSectsHtml = '';
         activeSects.forEach(function(sec) {
             var prods = [];
@@ -432,7 +492,6 @@
             if (sec.type === 'all_products') {
                 prods = allProds.slice(0, maxP);
             } else if (sec.type === 'category' && sec.category_id) {
-                usedCatSectionIds[String(sec.category_id)] = true;
                 prods = allProds.filter(function(p) {
                     var cids = p.category_ids || [];
                     return cids.some(function(id) { return String(id) === String(sec.category_id); }) || String(p.category_id) === String(sec.category_id);
@@ -460,74 +519,40 @@
                 '</section>';
         });
 
+        // Interactive Visual Category Cards directly above Product Grid (clicking filters below grid cleanly)
         var catsHtml = '';
-        var catWiseHtml = '';
         if (cats.length > 0) {
-            var chips = '<button type="button" class="v3-cat-chip' + (state.activeCat === '' ? ' active' : '') + '" onclick="window.__v3FilterCat(\'\')"><span class="v3-cat-chip-ic">🌟</span><span>' + esc(tr('all', 'All')) + '</span></button>' +
+            var totalAll = allProds.length;
+            var cards = '<button type="button" class="v3-cat-card' + (state.activeCat === '' ? ' active' : '') + '" data-cat="" onclick="window.__v3FilterCat(\'\')">' +
+                '<span class="v3-cat-ic">🌟</span>' +
+                '<span class="v3-cat-name">' + esc(tr('all', 'All')) + '</span>' +
+                (totalAll ? '<span class="v3-cat-cnt">' + totalAll + '</span>' : '') +
+                '</button>' +
                 cats.map(function(c) {
                     var icUrl = (c.icon_url || '').trim();
                     var icEl = icUrl.startsWith('<')
-                        ? '<span class="v3-cat-chip-ic">' + icUrl + '</span>'
-                        : (icUrl ? '<span class="v3-cat-chip-ic"><img src="' + esc(icUrl) + '" alt="" loading="lazy"></span>' : '<span class="v3-cat-chip-ic">📁</span>');
+                        ? '<span class="v3-cat-ic">' + icUrl + '</span>'
+                        : (icUrl ? '<span class="v3-cat-ic"><img src="' + esc(icUrl) + '" alt="" loading="lazy"></span>' : '<span class="v3-cat-ic">📁</span>');
+                    var cnt = allProds.filter(function(p) {
+                        var cids = p.category_ids || [];
+                        return cids.some(function(id) { return String(id) === String(c.id); }) || String(p.category_id) === String(c.id);
+                    }).length;
                     var act = String(state.activeCat) === String(c.id) ? ' active' : '';
-                    return '<button type="button" class="v3-cat-chip' + act + '" onclick="window.__v3FilterCat(\'' + esc(c.id) + '\')">' + icEl + '<span>' + esc(c.name) + '</span></button>';
+                    return '<button type="button" class="v3-cat-card' + act + '" data-cat="' + esc(c.id) + '" onclick="window.__v3FilterCat(\'' + esc(c.id) + '\')">' +
+                        icEl +
+                        '<span class="v3-cat-name">' + esc(c.name) + '</span>' +
+                        (cnt ? '<span class="v3-cat-cnt">' + cnt + '</span>' : '') +
+                        '</button>';
                 }).join('');
             catsHtml =
                 '<section class="v3-cat-panel" id="v3CatSection">' +
-                    '<div class="v3-sec-head"><h3>🧭 ' + esc(tr('categories', 'Categories')) + '</h3><a href="/shop">' + esc(tr('view_all', 'View All')) + ' ›</a></div>' +
-                    '<div class="v3-cat-scroll">' + chips + '</div>' +
+                    '<div class="v3-sec-head"><h3>🧭 ' + esc(tr('explore_categories', tr('categories', 'Categories'))) + '</h3><a href="/shop">' + esc(tr('view_all', 'View All')) + ' ›</a></div>' +
+                    '<div class="v3-cat-grid">' + cards + '</div>' +
                 '</section>';
-
-            var catRowsRendered = 0;
-            cats.forEach(function(c) {
-                if (catRowsRendered >= 6 || usedCatSectionIds[String(c.id)]) return;
-                var cProds = allProds.filter(function(p) {
-                    var cids = p.category_ids || [];
-                    return cids.some(function(id) { return String(id) === String(c.id); }) || String(p.category_id) === String(c.id);
-                });
-                if (!cProds.length) return;
-                catRowsRendered++;
-                var cIcUrl = (c.icon_url || '').trim();
-                var cIcEl = cIcUrl.startsWith('<')
-                    ? '<span class="v3-cat-block-ic">' + cIcUrl + '</span>'
-                    : (cIcUrl ? '<span class="v3-cat-block-ic"><img src="' + esc(cIcUrl) + '" alt="" loading="lazy"></span>' : '<span class="v3-cat-block-ic">🏷️</span>');
-                catWiseHtml +=
-                    '<section class="v3-cat-block">' +
-                        '<div class="v3-sec-head">' +
-                            '<h3>' + cIcEl + '<span>' + esc(c.name) + '</span></h3>' +
-                            '<a href="/shop?cat=' + esc(c.id) + '">' + esc(tr('view_all', 'View All')) + ' ›</a>' +
-                        '</div>' +
-                        '<div class="v3-grid">' + cProds.slice(0, 5).map(v3ProductCardHtml).join('') + '</div>' +
-                    '</section>';
-            });
         }
 
         wrap.innerHTML =
-            '<div class="v3-top">' +
-                '<a class="v3-logo notranslate" translate="no" href="/">' + logoMarkup + '</a>' +
-                (promosAllowed ? '<a class="v3-tcoin" href="#v3FlashZone">🔥 ' + esc(tr('offers', 'Offers')) + '</a>' : '<span style="margin-left:auto;"></span>') +
-                langSwitchHtml +
-            '</div>' +
-
-            '<header class="v3-head">' +
-                '<div class="v3-shell v3-head-in">' +
-                    '<a class="v3-logo v3-dlogo notranslate" translate="no" href="/">' + logoMarkup + '</a>' +
-                    '<div class="v3-sx-wrap">' +
-                        '<form class="v3-search" onsubmit="event.preventDefault();window.__v3SearchSubmit();">' +
-                            '<input type="text" id="v3SearchInput" value="' + esc(state.searchQuery) + '" placeholder="' + esc(tr('search_placeholder', 'Search products...')) + '" oninput="window.__v3LiveSearch(this.value)" autocomplete="off">' +
-                            '<button type="submit" class="v3-sx-go"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>' + esc(tr('search_btn', 'Search')) + '</span></button>' +
-                        '</form>' +
-                    '</div>' +
-                    '<nav class="v3-dnav">' +
-                        '<a class="on" href="/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>' + esc(tr('home', 'Home')) + '</span></a>' +
-                        '<a href="/shop"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>' + esc(tr('shop', 'Shop')) + '</span></a>' +
-                        (trackAllowed ? '<a href="/track"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span>' + esc(tr('track_order', 'Track')) + '</span></a>' : '') +
-                        '<a href="/cart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span>' + esc(tr('cart', 'Cart')) + '</span><span class="cart-badge-v3" style="display:none;">0</span></a>' +
-                        '<a href="' + authHref + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span>' + esc(tr('account', 'Account')) + '</span></a>' +
-                    '</nav>' +
-                    '<span class="v3-dlang">' + langSwitchHtml + '</span>' +
-                '</div>' +
-            '</header>' +
+            buildTopHeaderHtml(storeName, logoMarkup, promosAllowed, trackAllowed, authHref, langSwitchHtml) +
 
             '<div class="v3-shell">' +
                 '<div class="v3-hero-wrap">' + buildHeroAreaHtml() + '</div>' +
@@ -536,20 +561,13 @@
 
                 megaZoneHtml +
 
-                '<div class="v3-sv-strip">' +
-                    '<div class="v3-sv-card"><span class="v3-sv-ic">🚚</span><div><b>' + esc(tr('fast_delivery', 'Fast Delivery')) + '</b><small>' + esc(tr('fast_delivery_sub', 'Nationwide parcel service')) + '</small></div></div>' +
-                    '<div class="v3-sv-card"><span class="v3-sv-ic">🛡️</span><div><b>' + esc(tr('secure_payment', 'Secure Payment')) + '</b><small>' + esc(tr('secure_payment_sub', 'COD & verified checkout')) + '</small></div></div>' +
-                    '<a class="v3-sv-card" href="/return-policy"><span class="v3-sv-ic">🔄</span><div><b>' + esc(tr('easy_return', 'Easy Return')) + '</b><small>' + esc(tr('easy_return_sub', 'Hassle-free return & exchange')) + '</small></div></a>' +
-                    '<a class="v3-sv-card" href="/track"><span class="v3-sv-ic">🇧🇩</span><div><b>' + esc(tr('full_bd_delivery', 'Full Bangladesh Delivery')) + '</b><small>' + esc(tr('full_bd_delivery_sub', '64 districts doorstep parcel')) + '</small></div></a>' +
-                '</div>' +
+                buildServiceStripHtml() +
 
                 defaultFlashHtml +
 
                 homeSectsHtml +
 
                 catsHtml +
-
-                catWiseHtml +
 
                 '<div class="v3-tabs-bar" id="v3ProductsSection">' +
                     '<div class="v3-tabs">' +
@@ -564,13 +582,7 @@
                 '<section><div class="v3-grid" id="v3ProductsGrid"></div></section>' +
             '</div>' +
 
-            '<nav class="v3-mb-nav" aria-label="Mobile Navigation">' +
-                '<a class="on" href="/"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>' + esc(tr('home', 'Home')) + '</span></a>' +
-                '<a href="#v3CatSection"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>' + esc(tr('categories', 'Categories')) + '</span></a>' +
-                '<a href="#v3ProductsSection" class="v3-mb-center" onclick="window.__v3SelectTab(\'' + (flashEnabled ? 'flash' : 'best-price') + '\', true);return false;"><span class="v3-mb-orb">🔥</span><span>' + esc(tr('deals', 'Deals')) + '</span></a>' +
-                '<a href="/cart"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span>' + esc(tr('cart', 'Cart')) + '</span><span class="cart-badge-v3" style="display:none;">0</span></a>' +
-                '<a href="' + (trackAllowed && !isLoggedIn ? '/track' : authHref) + '"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><span>' + esc(trackAllowed && !isLoggedIn ? tr('track_order', 'Track') : tr('account', 'Account')) + '</span></a>' +
-            '</nav>';
+            buildMobileNavHtml(flashEnabled, trackAllowed, isLoggedIn, authHref);
 
         renderV3Grid();
         syncV3CartBadge();
@@ -640,9 +652,10 @@
     window.__v3FilterCat = function(catId) {
         state.activeCat = String(catId || '');
         state.visibleLimit = 12;
-        document.querySelectorAll('.v3-cat-chip').forEach(function(btn) {
-            var oc = btn.getAttribute('onclick') || '';
-            btn.classList.toggle('active', oc.indexOf("'" + state.activeCat + "'") !== -1);
+        document.querySelectorAll('.v3-cat-card, .v3-cat-chip').forEach(function(btn) {
+            var dcat = btn.getAttribute('data-cat');
+            var act = dcat !== null ? (dcat === state.activeCat) : ((btn.getAttribute('onclick') || '').indexOf("'" + state.activeCat + "'") !== -1);
+            btn.classList.toggle('active', act);
         });
         renderV3Grid();
         var sec = document.getElementById('v3ProductsSection');
@@ -689,10 +702,67 @@
         renderV3Shell();
     };
 
+    window.mountV3ShellInstant = function() {
+        ensureV3Css();
+        if (window.allProducts && window.allProducts.length > 0 && document.getElementById('v3-theme-wrapper')) return;
+        hideLegacyV1Nodes();
+
+        var wrap = document.getElementById('v3-theme-wrapper');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'v3-theme-wrapper';
+            document.body.appendChild(wrap);
+        }
+
+        var storeName = (typeof CONFIG !== 'undefined' && CONFIG.STORE_NAME) ? CONFIG.STORE_NAME : 'Store';
+        var logoMarkup = '<span style="font-size:20px;">🛍️</span><span>' + esc(storeName) + '</span>';
+        var trackAllowed = !(typeof window.hasFeature === 'function' && !window.hasFeature('trk'));
+        var promosAllowed = !(typeof window.hasFeature === 'function' && !window.hasFeature('prm'));
+        var flashEnabled = !(typeof window.hasFeature === 'function' && !window.hasFeature('fls'));
+        var isLoggedIn = Boolean(localStorage.getItem('user_token'));
+        var authHref = isLoggedIn ? '/profile' : '/login';
+        var langSwitchHtml = (window.RX_I18N && window.RX_I18N.renderToggleButtonHtml)
+            ? window.RX_I18N.renderToggleButtonHtml('')
+            : '';
+
+        var catSkels = new Array(8).fill('<div class="v3-skel v3-skel-cat"></div>').join('');
+        var prodSkels = new Array(8).fill('<div class="v3-skel v3-skel-card"></div>').join('');
+
+        wrap.innerHTML =
+            buildTopHeaderHtml(storeName, logoMarkup, promosAllowed, trackAllowed, authHref, langSwitchHtml) +
+            '<div class="v3-shell">' +
+                '<div class="v3-hero-wrap">' +
+                    '<div class="v3-hero-grid">' +
+                        '<div class="v3-skel v3-skel-hero"></div>' +
+                        '<aside class="v3-hero-side"><div class="v3-skel v3-skel-vault"></div>' + buildTrackerCardHtml(trackAllowed) + '</aside>' +
+                    '</div>' +
+                '</div>' +
+                buildServiceStripHtml() +
+                '<section class="v3-cat-panel" id="v3CatSection">' +
+                    '<div class="v3-sec-head"><h3>🧭 ' + esc(tr('explore_categories', tr('categories', 'Categories'))) + '</h3><a href="/shop">' + esc(tr('view_all', 'View All')) + ' ›</a></div>' +
+                    '<div style="display:flex;gap:10px;overflow:hidden;">' + catSkels + '</div>' +
+                '</section>' +
+                '<div class="v3-tabs-bar" id="v3ProductsSection">' +
+                    '<div class="v3-tabs">' +
+                        '<button type="button" class="v3-tab active">▶ ' + esc(tr('for_you', 'For You')) + '</button>' +
+                        '<button type="button" class="v3-tab">★ ' + esc(tr('best_price', 'Best Price')) + '</button>' +
+                        '<button type="button" class="v3-tab">✨ ' + esc(tr('new_arrivals', 'New Arrivals')) + '</button>' +
+                    '</div>' +
+                '</div>' +
+                '<section><div class="v3-grid" id="v3ProductsGrid">' + prodSkels + '</div></section>' +
+            '</div>' +
+            buildMobileNavHtml(flashEnabled, trackAllowed, isLoggedIn, authHref);
+
+        syncV3CartBadge();
+        var footer = document.getElementById('mainFooter');
+        if (footer) {
+            footer.style.display = '';
+            wrap.appendChild(footer);
+        }
+    };
+
     window.initV3Theme = function(banners, cats, homeSects, publicPromos) {
         ensureV3Css();
-        var preShell = document.getElementById('v3PreloadShell');
-        if (preShell) preShell.remove();
         state.banners = banners || [];
         state.cats = cats || [];
         state.homeSects = homeSects || [];
@@ -700,17 +770,7 @@
         state.visibleLimit = 12;
         if (Array.isArray(cats)) window.__heroCats = cats;
 
-        var oldV2 = document.getElementById('v2-theme-wrapper');
-        if (oldV2) oldV2.remove();
-
-        var nav = document.getElementById('mainNavbar');
-        if (nav) nav.style.display = 'none';
-        var main = document.querySelector('main');
-        if (main) main.style.display = 'none';
-        var mobileMenu = document.getElementById('mobileMenu');
-        if (mobileMenu) mobileMenu.style.display = 'none';
-        var oldMobileNav = document.querySelector('.mobile-bottom-nav');
-        if (oldMobileNav) oldMobileNav.style.display = 'none';
+        hideLegacyV1Nodes();
 
         var wrap = document.getElementById('v3-theme-wrapper');
         if (!wrap) {
@@ -730,4 +790,13 @@
             });
         }
     };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var qTpl = '';
+        try { qTpl = (new URLSearchParams(window.location.search).get('template') || '').trim().toLowerCase(); } catch(e) {}
+        var tv = qTpl || ((typeof CONFIG !== 'undefined' && CONFIG.TEMPLATE_VERSION) ? String(CONFIG.TEMPLATE_VERSION).trim().toLowerCase() : 'v1');
+        if (tv === 'v3' || tv === '3') {
+            window.mountV3ShellInstant();
+        }
+    });
 })();

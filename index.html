@@ -12,16 +12,18 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon-192x192.png">
     <link rel="preconnect" href="https://ranonex1.alwaysdata.net" crossorigin>
     <link rel="preconnect" href="https://pub-52af6f115609460e9697b539dcb3d8f7.r2.dev" crossorigin>
-    <link rel="stylesheet" href="/assets/css/style.css?v=1796678983977">
+    <link rel="stylesheet" href="/assets/css/style.css?v=1796679813632">
     <link rel="stylesheet" href="/assets/css/tailwind.css?v=1791100000005">
     <link rel="stylesheet" href="/assets/css/theme.css">
-    <script src="/assets/js/config.js?v=1796678983977"></script>
+    <script src="/assets/js/config.js?v=1796679813632"></script>
     <script>
         (function(){
-            var tv = (typeof CONFIG !== 'undefined' && CONFIG.TEMPLATE_VERSION) ? String(CONFIG.TEMPLATE_VERSION).trim().toLowerCase() : 'v1';
+            var qTpl = '';
+            try { qTpl = (new URLSearchParams(window.location.search).get('template') || '').trim().toLowerCase(); } catch(e) {}
+            var tv = qTpl || ((typeof CONFIG !== 'undefined' && CONFIG.TEMPLATE_VERSION) ? String(CONFIG.TEMPLATE_VERSION).trim().toLowerCase() : 'v1');
             if (tv === 'v3' || tv === '3') {
                 document.documentElement.classList.add('rx-v3-mode');
-                document.write('<link id="v3ExactCss" rel="stylesheet" href="/assets/css/template-v3.css?v=1796678983977">');
+                document.write('<link id="v3ExactCss" rel="stylesheet" href="/assets/css/template-v3.css?v=1796679813632">');
             }
         })();
     </script>
@@ -31,15 +33,13 @@
         html.rx-v3-mode #mobileMenu,
         html.rx-v3-mode .mobile-bottom-nav,
         html.rx-v3-mode > body > #mainFooter { display: none !important; }
-        #v3PreloadShell { display: none; padding: 16px; max-width: 1520px; margin: 0 auto; }
-        html.rx-v3-mode #v3PreloadShell { display: block; }
         #v3-theme-wrapper #mainFooter { display: block !important; }
     </style>
     <script src="/assets/js/brand-context.js"></script>
     <script src="/assets/js/layout-config.js"></script>
     <script src="/assets/js/template-v2.js"></script>
-    <script src="/assets/js/i18n.js?v=1796678983977"></script>
-    <script src="/assets/js/template-v3.js?v=1796678983977"></script>
+    <script src="/assets/js/i18n.js?v=1796679813632"></script>
+    <script src="/assets/js/template-v3.js?v=1796679813632"></script>
     <script src="/assets/js/seo-helper.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="/assets/js/supabase-init.js" defer></script>
@@ -55,18 +55,6 @@
 </head>
 
 <body>
-
-    <!-- V3 Instant Shimmer Preload Shell (prevents broken V1 flash before V3 mounts) -->
-    <div id="v3PreloadShell">
-        <div class="rx-skel-hero">
-            <div class="rx-skel-box rx-skel-banner"></div>
-            <div class="rx-skel-side">
-                <div class="rx-skel-box rx-skel-vault"></div>
-                <div class="rx-skel-box rx-skel-cats"></div>
-                <div class="rx-skel-box rx-skel-track"></div>
-            </div>
-        </div>
-    </div>
 
     <!-- Page Loader (non-blocking by default so shell & product data paint immediately) -->
     <div class="page-loader" id="pageLoader" style="display:none;">
@@ -468,11 +456,13 @@
                 if (isV3 && typeof initV3Theme === 'function') {
                     initV3Theme(banners, cats, homeSects, publicPromos);
                 } else if (isV2) {
+                    document.documentElement.classList.remove('rx-v3-mode');
                     var oldV3 = document.getElementById('v3-theme-wrapper');
                     if (oldV3) oldV3.remove();
                     initV2Theme(banners, cats, homeSects);
                 } else {
                     // Ensure V1 layout elements are clean and visible
+                    document.documentElement.classList.remove('rx-v3-mode');
                     var oldV3b = document.getElementById('v3-theme-wrapper');
                     if (oldV3b) oldV3b.remove();
                     var oldV2 = document.getElementById('v2-theme-wrapper');

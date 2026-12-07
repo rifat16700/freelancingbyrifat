@@ -2,7 +2,7 @@ export async function onRequestGet(context) {
     const { request, env } = context;
     let response;
     try {
-        const pageRequest = new Request(new URL('/return-policy.html', request.url), request);
+        const pageRequest = new Request(new URL('/return-policy', request.url), request);
         response = await env.ASSETS.fetch(pageRequest);
         if (!env.DB) return response;
 

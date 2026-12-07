@@ -54,14 +54,19 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
       "flex h-full flex-col transition-colors",
       isDark ? "bg-slate-950 text-slate-300 border-r border-slate-800" : "bg-white text-slate-700 border-r border-slate-200/80"
     )}>
-      <div className="flex items-center gap-3 px-5 py-5">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/30">
-          {settings.logo ? <img src={settings.logo} alt="" className="h-7 w-7 rounded-lg object-contain" /> : <LogoIcon size={20} />}
+      <div className="flex items-center justify-between gap-3 px-5 py-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/30">
+            {settings.logo ? <img src={settings.logo} alt="" className="h-7 w-7 rounded-lg object-contain" /> : <LogoIcon size={20} />}
+          </div>
+          <div className="min-w-0">
+            <div className={cn("truncate text-[15px] font-bold", isDark ? "text-white" : "text-slate-900")}>{settings.storeName || "Admin Panel"}</div>
+            <div className="text-[11px] text-slate-500">Control Center</div>
+          </div>
         </div>
-        <div className="min-w-0">
-          <div className={cn("truncate text-[15px] font-bold", isDark ? "text-white" : "text-slate-900")}>{settings.storeName || "Admin Panel"}</div>
-          <div className="text-[11px] text-slate-500">Control Center</div>
-        </div>
+        <button onClick={() => setMobile(false)} aria-label="Close navigation" className={cn("shrink-0 rounded-xl p-2 lg:hidden", isDark ? "text-slate-400 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900")}>
+          <X size={18} />
+        </button>
       </div>
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6 pt-1">
         {visibleNav.map((g) => (
@@ -95,7 +100,17 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
           </div>
         ))}
       </nav>
-      <div className={cn("border-t p-3", isDark ? "border-white/5" : "border-slate-200/70")}>
+      <div className={cn("space-y-2 border-t p-3", isDark ? "border-white/5" : "border-slate-200/70")}>
+        {hasFeature("lang") && (
+          <div className={cn("flex items-center justify-between rounded-xl px-2.5 py-2 sm:hidden", isDark ? "bg-white/5" : "bg-slate-50 border border-slate-200/60")}>
+            <span className="text-xs font-medium text-slate-500">{t("Language", "ভাষা")}</span>
+            <div className="flex rounded-lg bg-slate-200/70 p-0.5 text-xs font-semibold">
+              {(["en", "bn"] as const).map((l) => (
+                <button key={l} onClick={() => setLang(l)} className={cn("rounded-md px-2.5 py-1", lang === l ? "bg-white text-slate-900 shadow-sm" : "text-slate-600")}>{l === "en" ? "EN" : "বাং"}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className={cn("flex items-center gap-3 rounded-xl p-2.5", isDark ? "bg-white/5" : "bg-slate-50 border border-slate-200/60")}>
           <Avatar name={authUser?.email || "Master Admin"} size={34} />
           <div className="min-w-0 flex-1">
@@ -115,25 +130,24 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] lg:block">{sidebar}</aside>
       {mobile && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobile(false)} />
-          <div className="absolute inset-y-0 left-0 w-[280px] animate-[slideL_.2s_ease]">{sidebar}</div>
-          <button onClick={() => setMobile(false)} className="absolute left-[292px] top-4 rounded-full bg-white p-2 shadow"><X size={16} /></button>
+          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px]" onClick={() => setMobile(false)} />
+          <div className="absolute inset-y-0 left-0 w-[min(84vw,290px)] animate-[slideL_.2s_ease] shadow-2xl">{sidebar}</div>
         </div>
       )}
       <div className="lg:pl-[264px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 backdrop-blur-xl sm:px-6">
-          <button onClick={() => setMobile(true)} className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu size={20} /></button>
-          <div className="hidden min-w-0 sm:block">
+        <header className="sticky top-0 z-20 flex h-14 sm:h-16 items-center gap-2 sm:gap-3 border-b border-slate-200/70 bg-white/80 px-3 backdrop-blur-xl sm:px-6">
+          <button onClick={() => setMobile(true)} aria-label="Open menu" className="shrink-0 rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu size={20} /></button>
+          <div className="min-w-0 flex-1 sm:flex-none">
             <div className="truncate text-sm font-semibold text-slate-900">{current ? (lang === "bn" ? current.bn : current.en) : ""}</div>
           </div>
           {hasFeature("cmdk") && (
-          <button onClick={() => setCmd(true)} className="mx-auto flex h-10 w-full max-w-md items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-400 transition hover:border-slate-300 hover:bg-white sm:mx-4">
+          <button onClick={() => setCmd(true)} title={t("Search orders, phones, products…", "অর্ডার, ফোন, প্রোডাক্ট খুঁজুন…")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition hover:border-slate-300 hover:bg-white sm:mx-4 sm:h-10 sm:w-full sm:max-w-md sm:flex-1 sm:justify-start sm:gap-3 sm:px-3.5 sm:text-sm sm:text-slate-400">
             <Search size={16} />
-            <span className="flex-1 truncate text-left">{t("Search orders, phones, products…", "অর্ডার, ফোন, প্রোডাক্ট খুঁজুন…")}</span>
-            <kbd className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:block">Ctrl K</kbd>
+            <span className="hidden flex-1 truncate text-left sm:inline">{t("Search orders, phones, products…", "অর্ডার, ফোন, প্রোডাক্ট খুঁজুন…")}</span>
+            <kbd className="hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 md:block">Ctrl K</kbd>
           </button>
           )}
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             <button
               onClick={() => reloadAll()}
               title={t("Refresh data", "ডাটা রিফ্রেশ করুন")}
@@ -165,7 +179,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
               {bell && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setBell(false)} />
-                  <div className="absolute right-0 z-40 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                  <div className="absolute right-0 z-40 mt-2 w-[min(92vw,320px)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                     <div className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">{t("Needs your attention", "আপনার নজর দরকার")}</div>
                     {alerts.length === 0 && <div className="flex items-center gap-2 px-4 py-6 text-sm text-emerald-600"><CheckCircle2 size={16} /> Everything is under control</div>}
                     {alerts.map((a, i) => (
@@ -181,10 +195,10 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
             <a href={storeUrl} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 md:flex"><ExternalLink size={15} /> {t("View store", "স্টোর দেখুন")}</a>
           </div>
         </header>
-        <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:py-8">{children}</main>
+        <main className="mx-auto max-w-[1400px] overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:py-8">{children}</main>
       </div>
       <CommandPalette open={cmd} onClose={() => setCmd(false)} />
-      <div className="fixed bottom-5 right-5 z-[80] flex flex-col gap-2">
+      <div className="fixed inset-x-3 bottom-4 z-[80] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm">
         {toasts.map((x) => (
           <div key={x.id} className={cn("flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl animate-[pop_.2s_ease]", x.kind === "ok" ? "bg-slate-900" : x.kind === "err" ? "bg-rose-600" : "bg-indigo-600")}>
             {x.kind === "ok" ? <CheckCircle2 size={16} className="text-emerald-400" /> : <Info size={16} />}

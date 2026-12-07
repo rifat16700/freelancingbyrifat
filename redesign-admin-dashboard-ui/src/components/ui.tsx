@@ -14,12 +14,12 @@ export function Card({ className, children, onClick }: { className?: string; chi
 }
 export function CardHead({ title, sub, right, className }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3 px-5 pt-4 pb-3", className)}>
-      <div className="min-w-0">
+    <div className={cn("flex flex-wrap items-start justify-between gap-2.5 px-4 pt-4 pb-3 sm:gap-3 sm:px-5", className)}>
+      <div className="min-w-0 flex-1">
         <h3 className="text-[15px] font-semibold text-slate-900 leading-tight">{title}</h3>
         {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
       </div>
-      {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
+      {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
     </div>
   );
 }
@@ -150,15 +150,15 @@ export function Modal({ open, onClose, title, sub, children, footer, wide }: { o
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-[fade_.15s_ease]" onClick={onClose} />
       <div className={cn("relative flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl animate-[pop_.18s_ease]", wide ? "sm:max-w-3xl" : "sm:max-w-xl")}>
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-            {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+            <h2 className="text-base font-semibold text-slate-900 sm:text-lg">{title}</h2>
+            {sub && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{sub}</p>}
           </div>
-          <button onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
+          <button onClick={onClose} className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5 sm:rounded-b-3xl">{footer}</div>}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:rounded-b-3xl sm:px-6 sm:py-3.5">{footer}</div>}
       </div>
     </div>
   );
@@ -174,16 +174,16 @@ export function Drawer({ open, onClose, title, sub, children, footer }: { open: 
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-slate-900/40 animate-[fade_.15s_ease]" onClick={onClose} />
-      <div className="absolute right-0 top-0 flex h-full w-full max-w-[560px] flex-col bg-white shadow-2xl animate-[slide_.2s_ease]">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
+      <div className="absolute right-0 top-0 flex h-full w-full max-w-full flex-col bg-white shadow-2xl animate-[slide_.2s_ease] sm:max-w-[560px]">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-slate-900">{title}</h2>
-            {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+            <h2 className="truncate text-base font-semibold text-slate-900 sm:text-lg">{title}</h2>
+            {sub && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{sub}</p>}
           </div>
-          <button onClick={onClose} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          <button onClick={onClose} className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">{footer}</div>}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-6 sm:py-3.5">{footer}</div>}
       </div>
     </div>
   );
@@ -191,12 +191,12 @@ export function Drawer({ open, onClose, title, sub, children, footer }: { open: 
 
 export function PageHeader({ title, desc, actions, icon }: { title: ReactNode; desc?: ReactNode; actions?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex items-center gap-3">
-        {icon && <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">{icon}</div>}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-          {desc && <p className="mt-0.5 text-sm text-slate-500">{desc}</p>}
+    <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex min-w-0 items-center gap-3">
+        {icon && <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 sm:h-11 sm:w-11">{icon}</div>}
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+          {desc && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{desc}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

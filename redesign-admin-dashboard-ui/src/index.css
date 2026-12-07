@@ -35,8 +35,9 @@
   --chart-tooltip-text: #ffffff;
 }
 
-html { -webkit-font-smoothing: antialiased; }
-body { font-family: var(--font-sans); background: #f8fafc; color: #0f172a; transition: background-color 0.2s ease, color 0.2s ease; }
+html { -webkit-font-smoothing: antialiased; overflow-x: hidden; max-width: 100%; }
+body { font-family: var(--font-sans); background: #f8fafc; color: #0f172a; transition: background-color 0.2s ease, color 0.2s ease; overflow-x: hidden; max-width: 100%; }
+.overflow-x-auto { -webkit-overflow-scrolling: touch; }
 
 /* ── Complete Dark Mode Surface Adaptation (html[data-admin-theme="dark"]) ── */
 html[data-admin-theme="dark"] {
