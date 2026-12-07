@@ -94,6 +94,7 @@ const INITIAL_SETTINGS: Settings = {
   crypto: false,
   cryptoCoins: [],
   customPaymentMethods: [],
+  megaSale: { enabled: true, productIds: ["", "", ""], title: "", subtitle: "" },
   messagingApps: [],
   pickup: false,
   pickupAddress: "",
@@ -448,6 +449,14 @@ function useStoreValue() {
         binanceApiKey: sr.binance_api_key || "",
         binanceApiSecret: sr.binance_api_secret || "",
         web3WalletAddress: sr.web3_wallet_address || aiCfg.web3WalletAddress || "",
+        megaSale: {
+          enabled: aiCfg.megaSale?.enabled !== undefined ? Boolean(aiCfg.megaSale.enabled) : true,
+          productIds: Array.isArray(aiCfg.megaSale?.productIds)
+            ? [String(aiCfg.megaSale.productIds[0] || ""), String(aiCfg.megaSale.productIds[1] || ""), String(aiCfg.megaSale.productIds[2] || "")]
+            : ["", "", ""],
+          title: String(aiCfg.megaSale?.title || ""),
+          subtitle: String(aiCfg.megaSale?.subtitle || ""),
+        },
         usdRate: Number(sr.usd_to_bdt_rate || 120),
         crypto: Boolean(sr.binance_pay_uid || sr.binance_manual_uid || sr.binance_api_key || sr.web3_wallet_address || (safeJson<any[]>(sr.crypto_coins, []).length > 0)),
         cryptoCoins: (safeJson<any[]>(sr.crypto_coins, []) || []).map((c: any): CryptoCoin =>
@@ -1583,6 +1592,7 @@ function useStoreValue() {
         notifyLowStock: next.notifyLowStock,
         web3WalletAddress: (next.web3WalletAddress || "").trim(),
         customPaymentMethods: next.customPaymentMethods || [],
+        megaSale: next.megaSale || { enabled: true, productIds: ["", "", ""], title: "", subtitle: "" },
       }),
     };
 

@@ -190,13 +190,83 @@ input, select, textarea { font-family: inherit; }
 
 .slider-track { display: flex; transition: transform 0.55s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
 
+/* ── Mobile Hero Banner Ratio (Unified 1200x442) ─────────────── */
 .slide {
-    min-width: 100%; height: 380px; position: relative; flex-shrink: 0;
-    background: #f5f5f5;
+    min-width: 100%; height: auto; aspect-ratio: 1200 / 442; position: relative; flex-shrink: 0;
+    background: #0f172a;
     display: flex; align-items: center; justify-content: center;
 }
+.slide img { width: 100%; height: 100%; object-fit: cover; }
 
-.slide img { width: 100%; height: 100%; object-fit: contain; }
+/* ── Instant Social-Media Wave Shimmer Skeleton ────────────── */
+.rx-skel-hero {
+    display: block;
+    margin: 16px 0;
+}
+.rx-skel-banner {
+    width: 100%;
+    aspect-ratio: 1200 / 442;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(110deg, #ede9ea 25%, #faf7f7 45%, #ede9ea 65%);
+    background-size: 220% 100%;
+    animation: rxShimmerWave 1.35s ease-in-out infinite;
+    box-shadow: var(--shadow-sm);
+}
+.rx-skel-side { display: none; }
+@media (min-width: 1024px) {
+    .rx-skel-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 410px;
+        gap: 16px;
+        align-items: stretch;
+    }
+    .rx-skel-banner { aspect-ratio: auto; min-height: 390px; height: 390px; }
+    .rx-skel-side {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        height: 390px;
+    }
+    .rx-skel-card {
+        border-radius: var(--radius-lg);
+        background: linear-gradient(110deg, #ede9ea 25%, #faf7f7 45%, #ede9ea 65%);
+        background-size: 220% 100%;
+        animation: rxShimmerWave 1.35s ease-in-out infinite;
+    }
+}
+@keyframes rxShimmerWave {
+    0% { background-position: 100% 50%; }
+    100% { background-position: -100% 50%; }
+}
+
+/* ── Load More Button ──────────────────────────────────────── */
+.rx-load-more-wrap {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    padding: 18px 0 6px;
+}
+.rx-load-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 28px;
+    border-radius: 999px;
+    border: 1.5px solid var(--primary);
+    background: #fff;
+    color: var(--primary);
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: var(--shadow-xs);
+    transition: all 0.2s ease;
+}
+.rx-load-more-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 6px 18px var(--primary-glow);
+    transform: translateY(-1px);
+}
 
 .slide-content {
     position: absolute; inset: 0;
@@ -234,26 +304,29 @@ input, select, textarea { font-family: inherit; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.5); transition: var(--transition); cursor: pointer; }
 .dot.active { background: #fff; width: 24px; border-radius: 4px; }
 
-/* ── Desktop Split Hero (16:9 Banner + Coupon Vault & Tracker) ── */
+/* ── Desktop Split Hero (Fluid Wide Banner + Scrollable Categories / Coupon Vault) ── */
 .hero-side-panel { display: none; }
 
 @media (min-width: 1024px) {
     .hero-desktop-grid {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 410px;
         align-items: stretch;
         gap: 16px;
         margin: 16px 0;
     }
     .hero-desktop-grid .hero-slider {
         margin: 0;
-        height: 380px;
-        width: 676px;
-        max-width: 60%;
-        flex: 0 0 auto;
-        aspect-ratio: 16 / 9;
+        height: 390px;
+        width: 100%;
+        min-width: 0;
+    }
+    .hero-desktop-grid .slider-track {
+        height: 100%;
     }
     .hero-desktop-grid .slide {
-        height: 380px;
+        height: 390px;
+        aspect-ratio: auto;
         background: #0f172a;
     }
     .hero-desktop-grid .slide img {
@@ -264,10 +337,87 @@ input, select, textarea { font-family: inherit; }
     .hero-side-panel {
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        flex: 1;
+        gap: 10px;
         min-width: 0;
-        height: 380px;
+        height: 390px;
+    }
+    .hero-side-panel .coupon-vault-card {
+        flex: 0 0 auto;
+        padding: 11px 16px 10px;
+    }
+    .hero-side-panel .vault-headline { font-size: 20px; }
+    .hero-side-panel .vault-stage { padding: 2px 0; }
+    .hero-side-panel .vault-footer { padding-top: 7px; }
+    .v1-side-cats {
+        flex: 1;
+        min-height: 0;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+    }
+    .v1-side-cats-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12.5px;
+        font-weight: 800;
+        color: var(--text-dark);
+        margin-bottom: 7px;
+        flex-shrink: 0;
+    }
+    .v1-side-cats-head a { font-size: 11.5px; color: var(--primary); }
+    .v1-side-cats-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding-right: 4px;
+        scrollbar-width: thin;
+    }
+    .v1-side-cats-scroll::-webkit-scrollbar { width: 5px; }
+    .v1-side-cats-scroll::-webkit-scrollbar-thumb { background: rgba(139,26,26,0.22); border-radius: 99px; }
+    .v1-side-cat-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        background: var(--bg-light);
+        border: 1px solid var(--border-light);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-dark);
+        text-decoration: none;
+        min-width: 0;
+        transition: all 0.16s ease;
+    }
+    .v1-side-cat-item:hover {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+        color: var(--primary);
+    }
+    .v1-side-cat-ic {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: #fff;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        flex-shrink: 0;
+        font-size: 13px;
+    }
+    .v1-side-cat-ic img { width: 100%; height: 100%; object-fit: cover; }
+    .v1-side-cat-item span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     /* Live Coupon Vault Card */
@@ -1231,7 +1381,10 @@ input, textarea {
 /* ── Desktop large (>1280px) */
 @media (min-width: 1280px) {
     .products-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .container     { max-width: 1280px; }
+    .container     { max-width: 1480px; }
+}
+@media (min-width: 1640px) {
+    .container     { max-width: 1620px; }
 }
 
 /* ── Desktop (1024-1280px) -- 4 columns, default */
@@ -1244,7 +1397,7 @@ input, textarea {
     .products-grid     { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .footer-grid       { grid-template-columns: 1fr 1fr; gap: 28px; }
     .navbar-search     { max-width: 300px; }
-    .slide             { height: 300px; }
+    .slide             { aspect-ratio: 1200 / 442; height: auto; }
     .slide-headline    { font-size: 26px; }
 }
 
@@ -1254,7 +1407,7 @@ input, textarea {
     .navbar-search     { display: none; }  /* hidden on mobile — search in menu */
     .navbar            { padding: 8px 16px; gap: 12px; }
     .products-grid     { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .slide             { height: 240px; }
+    .slide             { aspect-ratio: 1200 / 442; height: auto; }
     .slide img         { object-fit: cover; }
     .slide-headline    { font-size: 22px; }
     .slide-content     { padding: 28px; }
@@ -1275,7 +1428,7 @@ input, textarea {
     .product-name      { font-size: 12.5px; }
     .product-price     { font-size: 14px; }
     .product-add-btn   { font-size: 12px; padding: 8px; }
-    .slide             { height: 200px; }
+    .slide             { aspect-ratio: 1200 / 442; height: auto; }
     .slide img         { object-fit: cover; }
     .slide-content     { padding: 18px; }
     .slide-headline    { font-size: 18px; }

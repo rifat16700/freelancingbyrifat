@@ -342,6 +342,13 @@ export interface OrderPaymentProof {
   screenshotUrl?: string;
 }
 
+export interface MegaSaleConfig {
+  enabled: boolean;
+  productIds: string[];
+  title?: string;
+  subtitle?: string;
+}
+
 export interface Settings {
   storeName: string;
   logo: string;
@@ -379,6 +386,7 @@ export interface Settings {
   crypto: boolean;
   cryptoCoins: CryptoCoin[];
   customPaymentMethods: CustomPaymentMethod[];
+  megaSale?: MegaSaleConfig;
   messagingApps: MessagingApp[];
   pickup: boolean;
   pickupAddress: string;

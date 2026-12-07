@@ -15,6 +15,10 @@ const flagStudioPin = (process.env.FLAG_STUDIO_PIN || '2026').toString().trim();
 const rawVersion = (process.env.template || process.env.TEMPLATE || process.env.TEMPLATE_VERSION || process.env.VERSION || process.env.SITE_VERSION || process.env.THEME_VERSION || 'v1').toString().trim().toLowerCase();
 const templateVersion = (rawVersion === 'v3' || rawVersion === '3') ? 'v3' : ((rawVersion === 'v2' || rawVersion === '2') ? 'v2' : 'v1');
 
+// ── Default Language from Cloudflare Env Var (LANGUAGE / DEFAULT_LANG: en বা bangla/bn) ──
+const rawLang = (process.env.LANGUAGE || process.env.language || process.env.DEFAULT_LANG || process.env.SITE_LANG || 'en').toString().trim().toLowerCase();
+const defaultLang = (rawLang === 'bn' || rawLang === 'bangla' || rawLang === 'bengali' || rawLang === 'বাংলা') ? 'bn' : 'en';
+
 // ── Brand Colors from Cloudflare Env Var (BRAND_COLORS বা THEME_COLORS) ──
 const rawBrandColors = (process.env.BRAND_COLORS || process.env.THEME_COLORS || process.env.THEME_CSS || '').toString().trim();
 
@@ -32,8 +36,11 @@ const configJs = `// ===========================================================
 // ============================================================
 
 var CONFIG = {
-    // ── Template / Site Version (Cloudflare Env Var: v1 বা v2) ──
+    // ── Template / Site Version (Cloudflare Env Var: v1, v2 বা v3) ──
     TEMPLATE_VERSION: '${templateVersion}',
+
+    // ── Default Storefront Language (Cloudflare Env Var: en বা bn) ──
+    DEFAULT_LANG: '${defaultLang}',
 
     // ── Store Brand Colors (Cloudflare Env Var: BRAND_COLORS) ──
     BRAND_COLORS: '${s(rawBrandColors)}',

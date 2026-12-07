@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Return &amp; Exchange Policy</title>
+    <meta name="description" content="Read our simple and transparent Return, Replacement, and Exchange Policy.">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon-192x192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon-192x192.png">
+    <link rel="stylesheet" href="/assets/css/style.css?v=1796676053813">
+    <link rel="stylesheet" href="/assets/css/theme.css">
+    <link rel="stylesheet" href="/assets/css/premium-icons.css">
+    <script src="/assets/js/config.js?v=1796676053813"></script>
+    <script src="/assets/js/brand-context.js"></script>
+    <script src="/assets/js/i18n.js?v=1796676053813"></script>
+    <style>
+        .ret-wrap {
+            max-width: 920px;
+            margin: 28px auto 48px;
+            padding: 32px 28px;
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 10px 36px rgba(0, 0, 0, 0.05);
+            border: 1px solid var(--border-light);
+        }
+        @media (max-width: 640px) {
+            .ret-wrap { margin: 16px 12px 32px; padding: 22px 16px; border-radius: 16px; }
+        }
+        .ret-hero {
+            text-align: center;
+            padding-bottom: 22px;
+            margin-bottom: 26px;
+            border-bottom: 2px dashed var(--border-light);
+        }
+        .ret-hero h1 { font-size: 28px; font-weight: 900; color: var(--text-dark); margin-bottom: 6px; }
+        .ret-hero p { color: var(--text-muted); font-size: 14px; }
+        .ret-card {
+            background: var(--bg-light);
+            border: 1px solid var(--border-light);
+            border-radius: 14px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+        }
+        .ret-card h2 { font-size: 17px; font-weight: 800; color: var(--primary); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .ret-card p, .ret-card li { font-size: 14px; color: var(--text-body); line-height: 1.75; }
+        .ret-card ul { padding-left: 20px; list-style: disc; margin-top: 6px; }
+        .ret-card li { margin-bottom: 5px; }
+        .ret-alert {
+            background: var(--primary-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+        .ret-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 26px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="nav-icon-btn" title="Back">←</a>
+    <a href="/" class="navbar-brand">
+        <div id="navLogo" style="font-size:20px;">🛍️</div>
+        <span id="navBrand">Store</span>
+    </a>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+        <button type="button" class="lsw notranslate en" translate="no" onclick="window.RX_I18N && window.RX_I18N.toggleLang()" aria-label="Switch Language"><span class="l" style="opacity:1">বাং</span><span class="r" style="opacity:0">EN</span><i>EN</i></button>
+        <a href="/track" class="btn btn-outline btn-sm" id="navTrackLink">Track Order</a>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="ret-wrap" id="retContent"></div>
+</main>
+
+<script>
+(function() {
+    var STORE_NAME = (typeof CONFIG !== 'undefined' && CONFIG.STORE_NAME) ? CONFIG.STORE_NAME : 'Store';
+    var WA_NUM = '';
+
+    function renderPolicy() {
+        var lang = (window.RX_I18N && window.RX_I18N.getLang) ? window.RX_I18N.getLang() : 'en';
+        var el = document.getElementById('retContent');
+        var trackBtn = document.getElementById('navTrackLink');
+        if (trackBtn) trackBtn.textContent = lang === 'bn' ? 'অর্ডার ট্র্যাক' : 'Track Order';
+
+        var waBtnHtml = WA_NUM
+            ? '<a href="https://wa.me/' + encodeURIComponent(WA_NUM) + '" target="_blank" class="btn btn-primary">💬 ' + (lang === 'bn' ? 'WhatsApp-এ মেসেজ দিন' : 'Chat on WhatsApp') + '</a>'
+            : '';
+
+        if (lang === 'bn') {
+            document.title = STORE_NAME + ' — রিটার্ন ও এক্সচেঞ্জ পলিসি';
+            el.innerHTML =
+                '<div class="ret-hero">' +
+                    '<h1>🔄 রিটার্ন ও এক্সচেঞ্জ পলিসি</h1>' +
+                    '<p>' + STORE_NAME + '-এ আমরা শতভাগ সঠিক ও ভালো মানের পণ্য পৌঁছে দিতে প্রতিশ্রুতিবদ্ধ।</p>' +
+                '</div>' +
+                '<div class="ret-alert">🎥 <strong>গুরুত্বপূর্ণ:</strong> পার্সেল রিসিভ করার পর আনবক্সিং (প্যাকেট খোলার) সময় শুরু থেকে শেষ পর্যন্ত একটি ক্লিয়ার আনবক্সিং ভিডিও ধারণ করুন। কোনো ত্রুটি, ভাঙা পণ্য বা ভুল আইটেম প্রমাণ করতে আনবক্সিং ভিডিও থাকা আবশ্যক।</div>' +
+                '<div class="ret-card"><h2>১. কখন রিটার্ন বা এক্সচেঞ্জ করা যাবে?</h2><ul>' +
+                    '<li>ভুল সাইজ, ভুল কালার বা অর্ডারের সাথে অমিল পণ্য ডেলিভারি হলে।</li>' +
+                    '<li>পণ্য ক্ষতিগ্রস্ত (Damaged), ভাঙা বা টেকনিক্যাল কোনো সমস্যা থাকলে।</li>' +
+                    '<li>পণ্য ডেলিভারি পাওয়ার <strong>৩ দিনের মধ্যে</strong> কাস্টমার সাপোর্টে জানাতে হবে।</li>' +
+                '</ul></div>' +
+                '<div class="ret-card"><h2>২. পণ্য ফেরত দেওয়ার শর্তাবলী</h2><ul>' +
+                    '<li>পণ্যটি অবশ্যই অব্যবহৃত, অক্ষত এবং আসল প্যাকেজিং, ট্যাগ ও ইনভয়েসসহ হতে হবে।</li>' +
+                    '<li>আনবক্সিং ভিডিও ও পণ্যের ছবি WhatsApp বা ইনবক্সে পাঠিয়ে অর্ডার আইডি শেয়ার করতে হবে।</li>' +
+                    '<li>আমাদের ভুল বা ত্রুটিপূর্ণ পণ্যের ক্ষেত্রে রিটার্ন/এক্সচেঞ্জ ডেলিভারি চার্জ সম্পূর্ণ ফ্রি।</li>' +
+                '</ul></div>' +
+                '<div class="ret-card"><h2>৩. এক্সচেঞ্জ ও রিফান্ড সময়সীমা</h2><ul>' +
+                    '<li>রিটার্ন অনুমোদিত হওয়ার <strong>২৪ থেকে ৭২ ঘণ্টার</strong> মধ্যে এক্সচেঞ্জ পণ্য পাঠানো বা রিফান্ড প্রসেস করা হয়।</li>' +
+                    '<li>bKash, Nagad বা অনলাইন পেমেন্টের ক্ষেত্রে একই মাধ্যমে রিফান্ড সম্পন্ন করা হবে।</li>' +
+                '</ul></div>' +
+                '<div class="ret-actions">' + waBtnHtml +
+                    '<a href="/track" class="btn btn-outline">📦 অর্ডার ট্র্যাক করুন</a>' +
+                    '<a href="/" class="btn btn-outline">🏠 হোমপেজে ফিরুন</a>' +
+                '</div>';
+        } else {
+            document.title = STORE_NAME + ' — Return & Exchange Policy';
+            el.innerHTML =
+                '<div class="ret-hero">' +
+                    '<h1>🔄 Return &amp; Exchange Policy</h1>' +
+                    '<p>At ' + STORE_NAME + ', your satisfaction and product quality come first.</p>' +
+                '</div>' +
+                '<div class="ret-alert">🎥 <strong>Mandatory Unboxing Video:</strong> Please record a continuous unboxing video when opening your parcel. An uncut unboxing video is required to claim replacements for damaged, defective, or wrong items.</div>' +
+                '<div class="ret-card"><h2>1. Eligible Return &amp; Exchange Cases</h2><ul>' +
+                    '<li>Wrong size, color, or mismatched item delivered compared to your order.</li>' +
+                    '<li>Product arrived physically damaged, defective, or missing accessories.</li>' +
+                    '<li>Claims must be submitted within <strong>3 days</strong> of parcel delivery.</li>' +
+                '</ul></div>' +
+                '<div class="ret-card"><h2>2. Return Conditions</h2><ul>' +
+                    '<li>Item must be unused, unwashed, and include original packaging, tags, and invoice.</li>' +
+                    '<li>Share your Order ID along with the unboxing video and photos via WhatsApp or Support.</li>' +
+                    '<li>For defective or incorrect items sent by us, return shipping is <strong>100% free</strong>.</li>' +
+                '</ul></div>' +
+                '<div class="ret-card"><h2>3. Exchange &amp; Refund Timeline</h2><ul>' +
+                    '<li>Approved exchanges or refunds are processed within <strong>24 to 72 hours</strong> after verification.</li>' +
+                    '<li>Prepaid orders (bKash, Nagad, Online Gateway) are refunded via the original payment method.</li>' +
+                '</ul></div>' +
+                '<div class="ret-actions">' + waBtnHtml +
+                    '<a href="/track" class="btn btn-outline">📦 Track Order</a>' +
+                    '<a href="/" class="btn btn-outline">🏠 Back to Home</a>' +
+                '</div>';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var pubUrl = window.BRAND ? window.BRAND.api('/public-data') : '/public-data';
+        fetch(pubUrl).then(function(r) { return r.json(); }).then(function(res) {
+            var s = (res && res.data && res.data.settings) ? res.data.settings : null;
+            if (s) {
+                STORE_NAME = s.store_name || STORE_NAME;
+                WA_NUM = s.whatsapp_number || '';
+                document.getElementById('navBrand').textContent = STORE_NAME;
+                if (s.logo_url) {
+                    document.getElementById('navLogo').innerHTML = '<img src="' + s.logo_url + '" style="height:36px;max-width:120px;object-fit:contain;border-radius:6px;">';
+                }
+            }
+            renderPolicy();
+        }).catch(renderPolicy);
+        renderPolicy();
+    });
+
+    window.addEventListener('rx:langchange', renderPolicy);
+})();
+</script>
+</body>
+</html>

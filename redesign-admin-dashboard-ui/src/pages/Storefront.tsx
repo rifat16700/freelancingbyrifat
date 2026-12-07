@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { ArrowDown, ArrowUp, Image as ImageIcon, LayoutGrid, MousePointerClick, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Flame, Image as ImageIcon, LayoutGrid, MousePointerClick, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useStore } from "../store";
-import { Badge, Button, Card, Check2, ConfirmButton, Empty, Field, HelpBox, Input, MediaPicker, Modal, PageHeader, SearchBox, Select, Thumb, Toggle } from "../components/ui";
+import { Badge, Button, Card, CardHead, Check2, ConfirmButton, Empty, Field, HelpBox, Input, MediaPicker, Modal, PageHeader, SearchBox, Select, Thumb, Toggle } from "../components/ui";
 import { num, pct } from "../lib/format";
 import { cn } from "../utils/cn";
-import type { Banner, Section } from "../types";
+import type { Banner, MegaSaleConfig, Section } from "../types";
 
 export function Banners() {
   const { banners, brands, t, toast, brandName, log, hasPerm } = useStore();
@@ -83,9 +83,9 @@ export function Banners() {
           ) : undefined
         }
       />
-      <HelpBox id="banners" title="Banner tips">
-        <p>Use wide images, <b>2:1 ratio</b> (1200×600 px desktop, 800×400 mobile). Keep text short — people only glance for 2 seconds.</p>
-        <p className="text-amber-900/70">ছোট লেখা ও পরিষ্কার ছবি ব্যবহার করুন। সরাসরি ছবি আপলোড বা ইমেজ লিংক দিতে পারবেন।</p>
+      <HelpBox id="banners" title="Banner size & tips">
+        <p>Use wide images at <b>1200 × 442 px</b> (unified ratio for both Desktop &amp; Mobile). Avoid excessive text overlays — keep visuals crisp and centered.</p>
+        <p className="text-amber-900/70">ব্যানারের রেকমেন্ডেড সাইজ: <b>১২০০ × ৪৪২ px</b> (মোবাইল এবং পিসি দুটোতেই সমানভাবে ফিট হবে)। সরাসরি ছবি আপলোড বা ইমেজ লিংক দিতে পারবেন।</p>
       </HelpBox>
       {sorted.length === 0 ? <Card><Empty title="No banners yet" /></Card> : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -170,9 +170,9 @@ export function Banners() {
               <Toggle checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label="Show on homepage" />
             </div>
             <div>
-              <div className="mb-2 text-sm font-medium text-slate-700">Live preview</div>
-              <Preview b={edit} className="h-52 rounded-2xl border border-slate-200" />
-              <p className="mt-2 text-xs text-slate-500">Recommended size: 1200×600 px (2:1 wide aspect ratio).</p>
+              <div className="mb-2 text-sm font-medium text-slate-700">Live preview (1200 × 442)</div>
+              <Preview b={edit} className="aspect-[1200/442] w-full rounded-2xl border border-slate-200" />
+              <p className="mt-2 text-xs text-slate-500">Recommended size: 1200 × 442 px (unified wide aspect ratio for Mobile &amp; Desktop).</p>
             </div>
           </div>
         )}
@@ -182,9 +182,40 @@ export function Banners() {
 }
 
 export function Sections() {
-  const { sections, brands, categories, products, t, toast, brandName, log, hasPerm } = useStore();
+  const { sections, brands, categories, products, settings, setSettings, t, toast, brandName, log, hasPerm } = useStore();
   const [edit, setEdit] = useState<Section | null>(null);
   const [ps, setPs] = useState("");
+  const [mega, setMega] = useState<MegaSaleConfig>(() => ({
+    enabled: settings.megaSale?.enabled !== false,
+    productIds: settings.megaSale?.productIds?.length ? [...settings.megaSale.productIds, "", "", ""].slice(0, 3) : ["", "", ""],
+    title: settings.megaSale?.title || "",
+    subtitle: settings.megaSale?.subtitle || "",
+  }));
+  const [savingMega, setSavingMega] = useState(false);
+
+  useEffect(() => {
+    setMega({
+      enabled: settings.megaSale?.enabled !== false,
+      productIds: settings.megaSale?.productIds?.length ? [...settings.megaSale.productIds, "", "", ""].slice(0, 3) : ["", "", ""],
+      title: settings.megaSale?.title || "",
+      subtitle: settings.megaSale?.subtitle || "",
+    });
+  }, [settings.megaSale]);
+
+  const saveMegaSale = async () => {
+    setSavingMega(true);
+    try {
+      const res = await setSettings({ megaSale: mega });
+      if (res?.ok) {
+        log("Mega Sale Spotlight updated", mega.enabled ? "Enabled" : "Disabled");
+        toast("Mega Sale Spotlight saved ✔");
+      } else {
+        toast(res?.error || "Could not save Mega Sale settings", "err");
+      }
+    } finally {
+      setSavingMega(false);
+    }
+  };
 
   const canCreate = hasPerm("sections", "create");
   const canEdit = hasPerm("sections", "edit");
@@ -238,6 +269,82 @@ export function Sections() {
           ) : undefined
         }
       />
+
+      <Card className="mb-6 border-rose-200/70">
+        <CardHead
+          title="🔥 Mega Sale 3-Product Spotlight (V3 Homepage)"
+          sub="Choose 3 featured deal products (center slot displays larger with highlighted discount). Leave Auto to pick top discounted items automatically."
+          right={
+            <Button size="sm" variant="primary" icon={<Save size={14} />} onClick={saveMegaSale} disabled={savingMega}>
+              {savingMega ? "Saving…" : "Save Mega Sale"}
+            </Button>
+          }
+          className="rounded-t-2xl border-b border-slate-100 bg-rose-50/40"
+        />
+        <div className="space-y-4 p-5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-1.5">
+            <Toggle
+              checked={mega.enabled}
+              onChange={(v) => setMega((m) => ({ ...m, enabled: v }))}
+              label="Enable Mega Sale Spotlight Section"
+              hint="When turned OFF, this section will not load or render at all on Template V3."
+            />
+          </div>
+          {mega.enabled && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Custom Title (optional)">
+                  <Input
+                    value={mega.title || ""}
+                    onChange={(e) => setMega((m) => ({ ...m, title: e.target.value }))}
+                    placeholder="Mega Sale Live / মেগা সেল চলছে"
+                  />
+                </Field>
+                <Field label="Custom Subtitle (optional)">
+                  <Input
+                    value={mega.subtitle || ""}
+                    onChange={(e) => setMega((m) => ({ ...m, subtitle: e.target.value }))}
+                    placeholder="Limited-time savings on top picks"
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                {[
+                  { idx: 0, label: "Slot 1 — Left (Compact)" },
+                  { idx: 1, label: "Slot 2 — Center ★ Larger Featured" },
+                  { idx: 2, label: "Slot 3 — Right (Compact)" },
+                ].map((slot) => (
+                  <Field key={slot.idx} label={slot.label}>
+                    <Select
+                      value={mega.productIds[slot.idx] || ""}
+                      onChange={(e) => {
+                        const nextIds = [...mega.productIds];
+                        nextIds[slot.idx] = e.target.value;
+                        setMega((m) => ({ ...m, productIds: nextIds }));
+                      }}
+                    >
+                      <option value="">✨ Auto (Top Discounted)</option>
+                      {products.items.filter((pr) => pr.active).map((pr) => (
+                        <option key={pr.id} value={pr.id}>
+                          {pr.name} (৳{pr.flash > 0 ? pr.price - pr.flash : pr.price}{pr.flash > 0 ? ` · -৳${pr.flash}` : ""})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </Card>
+
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5"><Flame size={15} className="text-indigo-600" /> Custom Product Sections (V1 / V2)</h3>
+          <p className="text-xs text-slate-500">V1 &amp; V2 render these sections; Template V3 uses the Mega Sale Spotlight above + tabbed Load More catalog.</p>
+        </div>
+      </div>
+
       <div className="space-y-3">
         {sorted.length === 0 && <Card><Empty title="No homepage sections yet" /></Card>}
         {sorted.map((s) => {

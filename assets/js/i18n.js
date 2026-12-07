@@ -68,7 +68,12 @@
         hero_fallback_title: { en: 'Best Quality Products at Best Prices!', bn: 'সেরা মানের পণ্য, সবচেয়ে সাশ্রয়ী দামে!' },
         hero_fallback_sub: { en: 'Order directly with trusted nationwide Cash on Delivery.', bn: 'সারা দেশে বিশ্বস্ত ক্যাশ অন ডেলিভারিতে সরাসরি অর্ডার করুন।' },
         items_showing: { en: 'items', bn: 'টি পণ্য' },
-        clear_filter: { en: 'Show All', bn: 'সব দেখান' }
+        clear_filter: { en: 'Show All', bn: 'সব দেখান' },
+        load_more: { en: 'Load More Products', bn: 'আরো প্রোডাক্ট দেখুন' },
+        remaining: { en: 'remaining', bn: 'টি বাকি' },
+        return_policy: { en: 'Return Policy', bn: 'রিটার্ন পলিসি' },
+        mega_sale_badge: { en: 'MEGA SALE', bn: 'মেগা সেল' },
+        save_badge: { en: 'OFF', bn: 'ছাড়' }
     };
 
     function normalizeLang(raw) {
@@ -77,7 +82,10 @@
 
     function getLang() {
         try {
-            return normalizeLang(localStorage.getItem(STORAGE_KEY) || 'en');
+            var stored = localStorage.getItem(STORAGE_KEY);
+            if (stored === 'bn' || stored === 'en') return stored;
+            var cfgDefault = (typeof CONFIG !== 'undefined' && CONFIG.DEFAULT_LANG) ? CONFIG.DEFAULT_LANG : 'en';
+            return normalizeLang(cfgDefault);
         } catch(e) {
             return 'en';
         }
@@ -213,6 +221,12 @@
         if (fTrack) fTrack.textContent = t('track_order');
         var fPol = document.querySelector('#mainFooter a[href="/policies"]');
         if (fPol) fPol.textContent = t('policies');
+        var fRet = document.querySelector('#mainFooter a[href="/return-policy"]');
+        if (fRet) fRet.textContent = t('return_policy');
+        var sideCatSpan = document.querySelector('.v1-side-cats-head span');
+        if (sideCatSpan) sideCatSpan.textContent = '🧭 ' + t('categories');
+        var sideCatLink = document.querySelector('.v1-side-cats-head a');
+        if (sideCatLink) sideCatLink.textContent = t('view_all') + ' →';
         var fHome = document.querySelector('#mainFooter a[href="/"]');
         if (fHome) fHome.textContent = t('home');
         var fShop = document.querySelector('#mainFooter a[href="/shop"]');
