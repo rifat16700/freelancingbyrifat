@@ -67,7 +67,7 @@ export function Dashboard() {
     { n: d.promoEnding.length, icon: Tag, tone: "indigo", title: t("Coupons expiring in 7 days", "কুপন শেষ হচ্ছে"), sub: d.promoEnding.map((p) => p.code).join(", ") || "", to: "/promos" },
     { n: d.atRisk, icon: TrendingUp, tone: "sky", title: t("Loyal customers going quiet", "পুরনো কাস্টমার হারিয়ে যাচ্ছে"), sub: t("Send a win-back offer", "ওয়িন-ব্যাক অফার পাঠান"), to: "/customers?segment=At risk" },
   ].filter((a) => a.n > 0);
-  const tone: Record<string, string> = { rose: "bg-rose-50 text-rose-600", amber: "bg-amber-50 text-amber-600", indigo: "bg-indigo-50 text-indigo-600", sky: "bg-sky-50 text-sky-600" };
+  const tone: Record<string, string> = { rose: "bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/70", amber: "bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200/70", indigo: "bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70", sky: "bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200/70" };
 
   const genReport = () => {
     setBusy(true);
@@ -104,6 +104,8 @@ export function Dashboard() {
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 p-6 text-white shadow-xl shadow-indigo-600/20 sm:p-8">
         <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+        <div className="absolute -bottom-16 -left-10 h-48 w-48 rounded-full bg-violet-400/25 blur-3xl" />
+        <div className="absolute right-28 top-10 hidden h-24 w-24 rounded-full border border-white/15 sm:block" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm text-indigo-200">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
@@ -133,10 +135,10 @@ export function Dashboard() {
           <div className="grid gap-2.5 p-5 pt-1 sm:grid-cols-2">
             {actions.length === 0 && <div className="col-span-2"><Empty title="You're all caught up 🎉" sub="No urgent tasks right now." /></div>}
             {actions.map((a) => (
-              <button key={a.title} onClick={() => go(a.to)} className="group flex items-center gap-3 rounded-2xl border border-slate-200 p-3.5 text-left transition hover:border-indigo-300 hover:shadow-md">
+              <button key={a.title} onClick={() => go(a.to)} className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-white hover:shadow-md">
                 <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl", tone[a.tone])}><a.icon size={20} /></div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2"><span className="text-xl font-bold text-slate-900">{a.n}</span><span className="truncate text-sm font-medium text-slate-700">{a.title}</span></div>
+                  <div className="flex items-center gap-2"><span className="text-2xl font-extrabold tabular-nums tracking-tight text-slate-900">{a.n}</span><span className="truncate text-sm font-medium text-slate-700">{a.title}</span></div>
                   <div className="truncate text-xs text-slate-500">{a.sub}</div>
                 </div>
                 <ArrowRight size={16} className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-500" />
@@ -171,10 +173,10 @@ export function Dashboard() {
             {d.best.map((b, i) => {
               const p = products.items.find((x) => x.id === b.id);
               return (
-                <button key={b.id} onClick={() => go(`/products?id=${b.id}`)} className="flex w-full items-center gap-3 text-left">
-                  <span className="w-4 text-xs font-bold text-slate-400">{i + 1}</span>
+                <button key={b.id} onClick={() => go(`/products?id=${b.id}`)} className="-mx-2 flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-slate-50">
+                  <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-black tabular-nums shadow-sm", i === 0 ? "bg-amber-400 text-white shadow-amber-400/40" : i === 1 ? "bg-slate-300 text-slate-700" : i === 2 ? "bg-orange-300 text-orange-900" : "bg-slate-100 text-slate-500")}>{i + 1}</span>
                   {p && <Thumb p={p} size={38} />}
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800">{b.name}</span><span className="text-xs text-slate-500">{b.qty} sold</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800">{b.name}</span><span className="text-xs font-medium tabular-nums text-slate-500">{b.qty} sold</span></span>
                 </button>
               );
             })}
@@ -189,7 +191,7 @@ export function Dashboard() {
             {statuses.map((s) => (
               <button key={s} onClick={() => go(`/orders?status=${s}`)} className="block w-full rounded-xl p-2 text-left hover:bg-slate-50">
                 <div className="mb-1 flex justify-between text-sm"><span className="font-medium text-slate-700">{s}</span><span className="tabular-nums text-slate-500">{d.statusCount[s] || 0} <span className="text-slate-400">· {pct(((d.statusCount[s] || 0) / total30) * 100, 0)}</span></span></div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${((d.statusCount[s] || 0) / total30) * 100}%`, background: STATUS_HEX[s] }} /></div>
+                <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner"><div className="h-full rounded-full transition-all duration-700" style={{ width: `${((d.statusCount[s] || 0) / total30) * 100}%`, background: `linear-gradient(90deg, ${STATUS_HEX[s]}, ${STATUS_HEX[s]}b3)`, boxShadow: "inset 0 -2px 0 rgba(0,0,0,.10)" }} /></div>
               </button>
             ))}
           </div>
@@ -222,7 +224,7 @@ export function Dashboard() {
           <BarList fmt={num} rows={Object.entries(d.last30.reduce<Record<string, number>>((m, o) => ((m[o.source] = (m[o.source] || 0) + 1), m), {})).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value)} />
           <div className="grid grid-cols-2 gap-3">
             {[["Average order", money(d.last30.reduce((s, o) => s + o.grand, 0) / (d.last30.length || 1))], ["Repeat buyers", pct((d.last30.filter((o) => o.isRepeat).length / (d.last30.length || 1)) * 100, 0)], ["COD share", pct((d.last30.filter((o) => o.method === "COD").length / (d.last30.length || 1)) * 100, 0)], ["Customers", num(customers.length)]].map(([a, b]) => (
-              <div key={a} className="rounded-2xl bg-slate-50 p-4"><div className="text-xs text-slate-500">{a}</div><div className="mt-1 text-xl font-bold text-slate-900">{b}</div></div>
+              <div key={a} className="rounded-2xl border border-slate-200/70 bg-slate-50 p-4 shadow-sm"><div className="text-xs font-semibold text-slate-500">{a}</div><div className="mt-1 text-xl font-extrabold tabular-nums tracking-tight text-slate-900">{b}</div></div>
             ))}
           </div>
         </div>

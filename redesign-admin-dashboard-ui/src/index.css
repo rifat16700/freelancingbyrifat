@@ -152,3 +152,12 @@ input[type="range"] { accent-color: var(--primary, #8b1a1a); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ── Data-table polish: subtle zebra rows make long tables easy to scan.
+   Row hover classes (hover:bg-*) still win over this on hover. ── */
+tbody > tr { transition: background-color 0.12s ease; }
+tbody > tr:nth-child(even) { background-color: rgba(148, 163, 184, 0.05); }
+html[data-admin-theme="dark"] tbody > tr:nth-child(even) { background-color: rgba(148, 163, 184, 0.07); }
+
+/* Brand-tinted text selection */
+::selection { background: color-mix(in srgb, var(--primary, #8b1a1a) 28%, transparent); }

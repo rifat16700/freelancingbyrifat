@@ -289,20 +289,22 @@ export function Orders() {
             {open.status !== "Cancelled" && !open.failed && (
               <div className="flex items-center">
                 {FLOW.map((s, i) => {
-                  const done = FLOW.indexOf(open.status) >= i;
+                  const cur = FLOW.indexOf(open.status);
+                  const done = cur >= i;
+                  const isCurrent = cur === i;
                   return (
                     <div key={s} className="flex flex-1 items-center last:flex-none">
                       <button disabled={!canEdit} onClick={() => setStatus(open, s)} title={`Set ${s}`} className="flex flex-col items-center gap-1 disabled:opacity-60">
-                        <span className={cn("grid h-8 w-8 place-items-center rounded-full text-xs font-bold", done ? "bg-indigo-600 text-white" : "bg-slate-200 text-slate-500")}>{done ? "✓" : i + 1}</span>
-                        <span className="text-[10px] text-slate-500">{s}</span>
+                        <span className={cn("grid h-9 w-9 place-items-center rounded-full text-xs font-bold transition", done ? "bg-gradient-to-br from-indigo-500 to-indigo-600 text-white shadow-md shadow-indigo-600/30" : "bg-slate-200 text-slate-500", isCurrent && "scale-110 ring-4 ring-indigo-200")}>{done ? "✓" : i + 1}</span>
+                        <span className={cn("text-[10px]", done ? "font-semibold text-slate-700" : "text-slate-400")}>{s}</span>
                       </button>
-                      {i < FLOW.length - 1 && <div className={cn("mx-1 mb-4 h-0.5 flex-1", FLOW.indexOf(open.status) > i ? "bg-indigo-600" : "bg-slate-200")} />}
+                      {i < FLOW.length - 1 && <div className={cn("mx-1 mb-4 h-1 flex-1 rounded-full", cur > i ? "bg-gradient-to-r from-indigo-500 to-indigo-600" : "bg-slate-200")} />}
                     </div>
                   );
                 })}
               </div>
             )}
-            {open.status === "Cancelled" && <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700"><b>Cancelled</b> — {open.cancelReason || "no reason recorded"}</div>}
+            {open.status === "Cancelled" && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 shadow-sm"><b>Cancelled</b> — {open.cancelReason || "no reason recorded"}</div>}
             <section>
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">Customer</h3>
@@ -310,12 +312,12 @@ export function Orders() {
                   <Copy size={12} /> Copy Courier Info
                 </button>
               </div>
-              <div className="rounded-2xl border border-slate-200 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 shadow-sm">
                 <div className="flex items-center gap-3">
                   <Avatar name={open.customerName} size={42} />
-                  <div className="flex-1"><div className="font-semibold">{open.customerName}</div><div className="text-sm text-slate-500">{open.customerPhone}</div></div>
-                  <a href={`tel:${open.customerPhone}`}><Button size="sm" icon={<Phone size={14} />}>Call</Button></a>
-                  <a href={`https://wa.me/88${open.customerPhone}`} target="_blank" rel="noreferrer"><Button size="sm" icon={<MessageCircle size={14} />}>WhatsApp</Button></a>
+                  <div className="flex-1"><div className="font-bold text-slate-900">{open.customerName}</div><div className="text-sm font-semibold tabular-nums text-slate-600">{open.customerPhone}</div></div>
+                  <a href={`tel:${open.customerPhone}`}><Button size="sm" variant="soft" icon={<Phone size={14} />}>Call</Button></a>
+                  <a href={`https://wa.me/88${open.customerPhone}`} target="_blank" rel="noreferrer"><Button size="sm" className="border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:bg-emerald-100" icon={<MessageCircle size={14} />}>WhatsApp</Button></a>
                 </div>
                 <div className="mt-3 flex items-start gap-2 text-sm text-slate-600">
                   <MapPin size={16} className="mt-0.5 shrink-0 text-slate-400" />
@@ -329,12 +331,12 @@ export function Orders() {
               <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
                 {open.items.map((i, k) => (
                   <div key={k} className="flex items-center gap-3 p-3.5">
-                    {i.image ? <img src={i.image} alt="" className="h-10 w-10 rounded-xl object-cover border border-slate-200" /> : <div className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-500"><Package size={18} /></div>}
+                    {i.image ? <img src={i.image} alt="" className="h-10 w-10 rounded-xl object-cover border border-slate-200 shadow-sm ring-1 ring-slate-200/60" /> : <div className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-500 ring-1 ring-slate-200/60"><Package size={18} /></div>}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{i.name}</div>
-                      <div className="text-xs text-slate-400">{i.color} / {i.size} · qty {i.qty}{i.sku ? ` · ${i.sku}` : ""}</div>
+                      <div className="flex items-center gap-2"><span className="truncate text-sm font-semibold text-slate-800">{i.name}</span><span className="shrink-0 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-indigo-700 ring-1 ring-inset ring-indigo-200/60">×{i.qty}</span></div>
+                      <div className="text-xs text-slate-400">{i.color} / {i.size}{i.sku ? ` · ${i.sku}` : ""}</div>
                     </div>
-                    <div className="text-sm font-semibold">{money(i.price * i.qty)}</div>
+                    <div className="text-sm font-bold tabular-nums text-slate-900">{money(i.price * i.qty)}</div>
                   </div>
                 ))}
               </div>
@@ -342,12 +344,12 @@ export function Orders() {
 
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Payment</h3>
-              <div className="space-y-2 rounded-2xl bg-slate-50 p-4 text-sm">
-                {([["Subtotal", money(open.subtotal)], open.promoDiscount ? [`Coupon ${open.promoCode}`, "−" + money(open.promoDiscount)] : null, ["Delivery", open.deliveryDiscount ? `Free (saved ${money(open.deliveryDiscount)})` : money(open.deliveryCharge)], open.addonTotal ? [`Add-ons (${open.addons.join(", ")})`, money(open.addonTotal)] : null] as ([string, string] | null)[]).filter(Boolean).map((r, i) => <div key={i} className="flex justify-between text-slate-600"><span>{r![0]}</span><span>{r![1]}</span></div>)}
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900"><span>Total</span><span>{money(open.grand)}</span></div>
+              <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm shadow-sm">
+                {([["Subtotal", money(open.subtotal)], open.promoDiscount ? [`Coupon ${open.promoCode}`, "−" + money(open.promoDiscount)] : null, ["Delivery", open.deliveryDiscount ? `Free (saved ${money(open.deliveryDiscount)})` : money(open.deliveryCharge)], open.addonTotal ? [`Add-ons (${open.addons.join(", ")})`, money(open.addonTotal)] : null] as ([string, string] | null)[]).filter(Boolean).map((r, i) => <div key={i} className="flex justify-between text-slate-600"><span>{r![0]}</span><span className="font-semibold tabular-nums text-slate-800">{r![1]}</span></div>)}
+                <div className="flex justify-between border-t-2 border-slate-200 pt-2.5 text-base font-extrabold text-slate-900"><span>Total</span><span className="tabular-nums">{money(open.grand)}</span></div>
                 <div className="flex justify-between text-slate-600"><span>Method</span><span>{open.method}{open.trxId ? ` · TrxID: ${open.trxId}` : ""}{open.sender ? ` · Sender: ${open.sender}` : ""}</span></div>
                 <div className="flex justify-between text-slate-600"><span>Advance paid</span><span>{money(open.advance)}</span></div>
-                <div className="flex justify-between font-semibold text-indigo-700"><span>Collect on delivery</span><span>{money(open.payStatus === "Paid" ? 0 : Math.max(0, open.grand - open.advance))}</span></div>
+                <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 px-3.5 py-2.5 font-bold text-white shadow-md shadow-indigo-600/25"><span>Collect on delivery</span><span className="tabular-nums">{money(open.payStatus === "Paid" ? 0 : Math.max(0, open.grand - open.advance))}</span></div>
               </div>
               {open.paymentProof && ((open.paymentProof.fields && open.paymentProof.fields.length > 0) || open.paymentProof.screenshotUrl) && (
                 <div className="mt-3 space-y-2 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-3.5 text-xs">
