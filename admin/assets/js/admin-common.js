@@ -840,6 +840,11 @@ function closeSidebar() {
     document.body.style.overflow = '';
 }
 
+// Close mobile sidebar with Escape key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeSidebar();
+});
+
 // ── DB Error Helper HTML & Logic ─────────────────────────────
 var DB_ERROR_HTML = `
 <style>

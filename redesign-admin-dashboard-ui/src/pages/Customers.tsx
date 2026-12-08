@@ -48,7 +48,7 @@ export function Customers() {
       <PageHeader icon={<Users size={22} />} title={t("Customers", "কাস্টমার")} desc={t("Everyone who ever ordered, built automatically from phone numbers.", "ফোন নম্বর থেকে স্বয়ংক্রিয়ভাবে তৈরি কাস্টমার তালিকা।")}
         actions={<Button icon={<Download size={15} />} onClick={() => downloadCSV("customers.csv", ["Name", "Phone", "District", "Orders", "Spent", "Segment", "Last order"], list.map((c) => [c.name, c.phone, c.district, c.valid.length, c.spent, c.segment, c.last.slice(0, 10)]))}>Export CSV</Button>} />
 
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Total customers" value={customers.length} icon={<Users size={20} />} />
         <Stat label="Repeat buyers" value={repeatBuyers} sub={pct((repeatBuyers / customers.length) * 100, 0) + " of all"} icon={<Heart size={20} />} tone="rose" />
         <Stat label="Lifetime value (avg)" value={money(totalSpent / customers.length)} icon={<Crown size={20} />} tone="amber" />
@@ -63,7 +63,7 @@ export function Customers() {
       </Card>
       <Card className="overflow-hidden">
         {list.length === 0 ? <Empty title="No customers found" /> : <>
-          <div className="overflow-x-auto"><table className="w-full">
+          <div className="overflow-x-auto"><table className="w-full min-w-[680px]">
             <thead><tr><Th>Customer</Th><Th>Location</Th><Th>Orders</Th><Th>Total spent</Th><Th>Last order</Th><Th>Segment</Th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {pg.rows.map((c) => (

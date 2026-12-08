@@ -15,6 +15,14 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
   const [bell, setBell] = useState(false);
   useEffect(() => { setMobile(false); }, [path]);
   useEffect(() => {
+    if (!mobile) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMobile(false); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+  }, [mobile]);
+  useEffect(() => {
     if (!hasFeature("cmdk")) return;
     const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmd((v) => !v); } };
     window.addEventListener("keydown", h);
@@ -48,6 +56,9 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
   }, [isStaff, hasPerm]);
 
   const storeUrl = settings.canonical || (typeof window !== "undefined" && window.CONFIG?.SITE_URL) || "/";
+  const bottomItems = ["/dashboard", "/orders", "/products", "/customers"]
+    .map((pth) => visibleNav.flatMap((g) => g.items).find((n) => n.path === pth && !n.externalHref))
+    .filter(Boolean) as typeof ALL_NAV;
 
   const sidebar = (
     <div className={cn(
@@ -83,7 +94,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
                     else go(n.path);
                   }}
                   className={cn(
-                    "group mb-0.5 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition",
+                    "group mb-0.5 flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition touch-manipulation sm:min-h-0",
                     active
                       ? (isDark ? "bg-white/10 font-semibold text-white" : "bg-indigo-50 font-semibold text-indigo-700")
                       : (isDark ? "hover:bg-white/5 hover:text-white" : "hover:bg-slate-100 hover:text-slate-900")
@@ -136,7 +147,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
       )}
       <div className="lg:pl-[264px]">
         <header className="sticky top-0 z-20 flex h-14 sm:h-16 items-center gap-2 sm:gap-3 border-b border-slate-200/70 bg-white/80 px-3 backdrop-blur-xl sm:px-6">
-          <button onClick={() => setMobile(true)} aria-label="Open menu" className="shrink-0 rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden"><Menu size={20} /></button>
+          <button onClick={() => setMobile(true)} aria-label="Open menu" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 lg:hidden"><Menu size={20} /></button>
           <div className="min-w-0 flex-1 sm:flex-none">
             <div className="truncate text-sm font-semibold text-slate-900">{current ? (lang === "bn" ? current.bn : current.en) : ""}</div>
           </div>
@@ -195,10 +206,31 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
             <a href={storeUrl} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 md:flex"><ExternalLink size={15} /> {t("View store", "স্টোর দেখুন")}</a>
           </div>
         </header>
-        <main className="mx-auto max-w-[1400px] overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6 lg:py-8">{children}</main>
+        <main className="mx-auto max-w-[1400px] overflow-x-hidden px-3 pb-24 pt-4 sm:px-6 sm:pt-6 lg:pb-8 lg:pt-8">{children}</main>
       </div>
+      {/* Mobile bottom navigation — thumb-friendly shortcuts (hidden on desktop) */}
+      <nav aria-label="Mobile navigation" className={cn("pb-safe fixed inset-x-0 bottom-0 z-40 border-t shadow-[0_-4px_20px_rgba(15,23,42,.08)] lg:hidden", isDark ? "border-slate-800 bg-slate-950/95 text-slate-300 backdrop-blur-xl" : "border-slate-200/80 bg-white/95 text-slate-600 backdrop-blur-xl")}>
+        <div className="flex">
+          {bottomItems.map((n) => {
+            const active = path.startsWith(n.path);
+            const b = badge(n.badge);
+            return (
+              <button key={n.path} onClick={() => go(n.path)} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium touch-manipulation", active ? (isDark ? "text-white" : "text-indigo-600") : "text-slate-500")}>
+                <n.icon size={20} />
+                <span className="max-w-full truncate">{lang === "bn" ? n.bn : n.en}</span>
+                {b > 0 && <span className="absolute right-[calc(50%-22px)] top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">{b}</span>}
+                {active && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-indigo-600" />}
+              </button>
+            );
+          })}
+          <button onClick={() => setMobile(true)} className="relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium text-slate-500 touch-manipulation">
+            <Menu size={20} />
+            <span>{t("Menu", "মেনু")}</span>
+          </button>
+        </div>
+      </nav>
       <CommandPalette open={cmd} onClose={() => setCmd(false)} />
-      <div className="fixed inset-x-3 bottom-4 z-[80] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm">
+      <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-[80] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm">
         {toasts.map((x) => (
           <div key={x.id} className={cn("flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl animate-[pop_.2s_ease]", x.kind === "ok" ? "bg-slate-900" : x.kind === "err" ? "bg-rose-600" : "bg-indigo-600")}>
             {x.kind === "ok" ? <CheckCircle2 size={16} className="text-emerald-400" /> : <Info size={16} />}

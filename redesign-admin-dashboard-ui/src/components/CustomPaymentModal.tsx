@@ -171,9 +171,9 @@ export function CustomPaymentModal({ open, initial, imgbbKey, onClose, onSave }:
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-slate-900/55 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex max-h-[93vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-w-5xl sm:rounded-3xl">
+      <div className="relative flex max-h-[94dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-h-[93dvh] sm:max-w-5xl sm:rounded-3xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-slate-900">
               {initial?.name ? `Edit: ${initial.name}` : "Add Custom Payment Method"}

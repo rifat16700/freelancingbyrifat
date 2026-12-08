@@ -840,7 +840,7 @@ function ResearchLab({
           }
         />
         <div className="px-5 pb-5">
-          <div className="mb-5 grid grid-cols-3 gap-3">
+          <div className="mb-5 grid grid-cols-1 gap-3 min-[560px]:grid-cols-3">
             <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4">
               <div className="text-xs font-semibold text-indigo-700">Total Measured</div>
               <div className="text-xl font-black text-slate-900">{fmt(res.total)}</div>

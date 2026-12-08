@@ -201,7 +201,7 @@ export function Orders() {
           <SearchBox value={q} onChange={setQ} placeholder="Search order ID, name, phone, product, district…" className="flex-1" />
           <Chips options={[{ id: "all", label: "All time" }, { id: "today", label: "Today" }, { id: "7", label: "7 days" }, { id: "30", label: "30 days" }]} value={when} onChange={setWhen} />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-5">
+        <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-5">
           <Select value={pay} onChange={(e) => setPay(e.target.value)}><option value="">Any payment status</option><option>Unpaid</option><option>Advance Paid</option><option>Paid</option></Select>
           <Select value={method} onChange={(e) => setMethod(e.target.value)}><option value="">Any method</option>{["COD", "bKash", "Nagad", "Online Gateway", "Binance Pay"].map((m) => <option key={m}>{m}</option>)}</Select>
           <Select value={type} onChange={(e) => setType(e.target.value)}><option value="">Delivery & pickup</option><option value="delivery">🚚 Delivery</option><option value="pickup">🚶 Pickup</option></Select>
@@ -225,7 +225,7 @@ export function Orders() {
         {list.length === 0 ? <Empty title="No orders match" sub="Try clearing a filter or search term." action={<Button onClick={() => { setQ(""); setPay(""); setMethod(""); setType(""); setBrand(""); setWhen("all"); setTab("All"); }}>Reset filters</Button>} /> : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[760px]">
                 <thead><tr>
                   <Th className="w-10"><button onClick={() => setSel(sel.length === pg.rows.length ? [] : pg.rows.map((o) => o.id))}><Check2 on={sel.length > 0 && sel.length === pg.rows.length} /></button></Th>
                   <Th>Order</Th><Th>Customer</Th><Th>Items</Th><Th>Total</Th><Th>Payment</Th><Th>Status</Th><Th className="text-right">Next step</Th>

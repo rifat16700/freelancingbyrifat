@@ -123,3 +123,32 @@ html[data-admin-theme="dark"] ::-webkit-scrollbar-thumb { background: #334155; }
 ::-webkit-scrollbar-track { background: transparent; }
 input[type="color"] { padding: 0; border: 0; background: none; cursor: pointer; }
 input[type="range"] { accent-color: var(--primary, #8b1a1a); }
+
+/* ════════════════════════════════════════════════════════════
+   MOBILE RESPONSIVE LAYER (max-width: 639px = phones)
+   Applied globally so every admin page benefits — tables,
+   modals, drawers, forms and the bottom navigation.
+   ════════════════════════════════════════════════════════════ */
+
+/* iPhone notch / home-indicator safe areas */
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* Prevent iOS Safari auto-zoom on input focus (needs >= 16px).
+   Covers every Input/Select/Textarea — even ones styled text-xs. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+  /* Comfortable touch targets (Apple HIG / Material = 44px) */
+  button, a, select, input[type="checkbox"], input[type="radio"] { touch-action: manipulation; }
+  /* Tables: keep columns readable, scroll sideways inside their card.
+     The min-width is set per-table; here we only soften cell padding
+     side-effects and make the scroll area feel native. */
+  .overflow-x-auto { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
+  /* Sheets (Modal/Drawer) should not rubber-band the page behind */
+  .overflow-y-auto { overscroll-behavior: contain; }
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
