@@ -126,7 +126,7 @@ export function Products() {
         }
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Total products" value={products.items.length} icon={<Package size={20} />} />
         <Stat label="Live on store" value={products.items.filter((p) => p.active).length} sub={`${products.items.filter((p) => !p.active).length} hidden`} icon={<Eye size={20} />} tone="green" />
         <Stat label="Need restock" value={lowCount} sub={`≤ ${settings.lowStockLimit} units left`} icon={<AlertTriangle size={20} />} tone="rose" goodUp={false} />
@@ -206,7 +206,7 @@ export function Products() {
           })}
         </div>
       ) : (
-        <Card className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full">
+        <Card className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[720px]">
           <thead><tr><Th>Product</Th><Th>Brand</Th><Th>Price</Th><Th>Stock</Th><Th>Sold 30d</Th><Th>Live</Th><Th /></tr></thead>
           <tbody className="divide-y divide-slate-100">{list.map((p) => (
             <tr key={p.id} className="hover:bg-slate-50/70">
@@ -1360,8 +1360,8 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
 
                   <div className="space-y-2">
                     {Object.keys(v.sizes).map((sz) => (
-                      <div key={sz} className="grid grid-cols-[100px_1fr_1fr_auto] items-center gap-2">
-                        <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-center text-xs font-bold text-slate-800">
+                      <div key={sz} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[100px_1fr_1fr_auto]">
+                        <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-center text-xs font-bold text-slate-800 sm:col-span-1">
                           {sz}
                         </div>
                         <div className="relative">

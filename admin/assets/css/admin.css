@@ -1544,3 +1544,23 @@ html[data-admin-theme="dark"] .info-modal-content { background: var(--bg-card) !
     .size-row { flex-direction: column; align-items: stretch; }
     .settings-grid { columns: 1; }
 }
+
+/* ── Mobile polish (phones ≤640px) ───────────────────────────
+   Touch targets ≥40px, 16px inputs (stops iOS focus zoom),
+   and safe-area padding for notched phones. */
+@media (max-width: 640px) {
+    input, select, textarea { font-size: 16px !important; }
+    .btn, .btn-primary, .btn-secondary, .btn-danger, .btn-ghost,
+    .page-btn, .hamburger-btn, .sidebar-close-btn, .logout-btn {
+        min-height: 40px;
+    }
+    .btn-sm { min-height: 36px; }
+    .nav-item { min-height: 44px; }
+    .toast-container {
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        left: 12px; right: 12px;
+    }
+    .toast { min-width: 0; width: 100%; }
+    .modal-box, .modal-box-lg { width: calc(100vw - 20px); max-height: 94dvh; overflow-y: auto; }
+    .admin-sidebar { width: min(84vw, 300px); }
+}

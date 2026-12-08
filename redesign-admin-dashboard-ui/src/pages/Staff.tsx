@@ -435,7 +435,7 @@ export function Staff() {
             <Empty title="No active sessions" sub="Everyone is signed out." />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[680px]">
                 <thead><tr><Th>Admin / Staff</Th><Th>Device / Browser</Th><Th>IP address</Th><Th>Expires</Th><Th /></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {sessions.items.map((s) => (
@@ -481,7 +481,7 @@ export function Staff() {
             <Empty title="No activity logs" />
           ) : (
             <div className="max-h-[560px] overflow-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[680px]">
                 <thead className="sticky top-0 z-10"><tr><Th>Time</Th><Th>Actor</Th><Th>Action</Th><Th>Target / Details</Th><Th>IP</Th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredLogs.map((l) => (
@@ -530,8 +530,8 @@ export function Staff() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <table className="w-full text-sm">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full min-w-[680px] text-sm">
                 <thead>
                   <tr>
                     <Th>Module</Th>

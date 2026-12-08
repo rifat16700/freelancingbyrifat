@@ -33,9 +33,9 @@ export function Button({ variant = "secondary", size = "md", icon, children, cla
     danger: "bg-rose-600 text-white hover:bg-rose-700",
     soft: "bg-indigo-50 text-indigo-700 hover:bg-indigo-100",
   }[variant];
-  const s = { sm: "h-8 px-2.5 text-xs gap-1.5", md: "h-9 px-3.5 text-sm gap-2", lg: "h-11 px-5 text-sm gap-2" }[size];
+  const s = { sm: "h-10 px-3 text-xs gap-1.5 sm:h-8 sm:px-2.5", md: "h-11 px-4 text-sm gap-2 sm:h-9 sm:px-3.5", lg: "h-12 px-5 text-sm gap-2 sm:h-11" }[size];
   return (
-    <button type="button" {...rest} className={cn("inline-flex items-center justify-center rounded-xl font-medium transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap", v, s, className)}>
+    <button type="button" {...rest} className={cn("inline-flex items-center justify-center rounded-xl font-medium transition active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap touch-manipulation", v, s, className)}>
       {icon}
       {children}
     </button>
@@ -51,7 +51,7 @@ export function ConfirmButton({ onConfirm, children, className, label = "Sure?" 
   return ask ? (
     <button onClick={(e) => { e.stopPropagation(); onConfirm(); setAsk(false); }} className="h-8 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white animate-pulse">{label}</button>
   ) : (
-    <button onClick={(e) => { e.stopPropagation(); setAsk(true); }} className={cn("grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600", className)} title="Delete">{children}</button>
+    <button onClick={(e) => { e.stopPropagation(); setAsk(true); }} className={cn("grid h-10 w-10 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 touch-manipulation sm:h-8 sm:w-8", className)} title="Delete">{children}</button>
   );
 }
 
@@ -84,9 +84,9 @@ export function Toggle({ checked, onChange, label, hint, disabled }: { checked: 
         e.stopPropagation();
         if (!disabled) onChange(!checked);
       }}
-      className={cn("relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50", checked ? "bg-emerald-500" : "bg-slate-300")}
+      className={cn("relative h-7 w-12 shrink-0 touch-manipulation rounded-full transition disabled:opacity-50 sm:h-6 sm:w-11", checked ? "bg-emerald-500" : "bg-slate-300")}
     >
-      <span className={cn("absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition", checked && "translate-x-5")} />
+      <span className={cn("absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition sm:h-5 sm:w-5", checked && "translate-x-[22px] sm:translate-x-5")} />
     </button>
   );
   if (!label) return sw;
@@ -115,7 +115,7 @@ export function Toggle({ checked, onChange, label, hint, disabled }: { checked: 
   );
 }
 
-const inputCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100";
+const inputCls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 sm:py-2 sm:text-sm";
 export function Field({ label, hint, children, required, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; required?: boolean; className?: string }) {
   return (
     <label className={cn("block", className)}>
@@ -133,9 +133,18 @@ export function SearchBox({ value, onChange, placeholder, className }: { value: 
     <div className={cn("relative", className)}>
       <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder || "Search…"} className={cn(inputCls, "pl-9 pr-8")} />
-      {value && <button onClick={() => onChange("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100"><X size={14} /></button>}
+      {value && <button onClick={() => onChange("")} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-slate-400 hover:bg-slate-100 sm:p-1" aria-label="Clear search"><X size={14} /></button>}
     </div>
   );
+}
+
+function useScrollLock(locked: boolean) {
+  useEffect(() => {
+    if (!locked) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [locked]);
 }
 
 export function Modal({ open, onClose, title, sub, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; sub?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
@@ -145,20 +154,22 @@ export function Modal({ open, onClose, title, sub, children, footer, wide }: { o
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
+  useScrollLock(open);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-[fade_.15s_ease]" onClick={onClose} />
-      <div className={cn("relative flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl animate-[pop_.18s_ease]", wide ? "sm:max-w-3xl" : "sm:max-w-xl")}>
+      <div className={cn("relative flex max-h-[94dvh] w-full flex-col rounded-t-3xl bg-white shadow-2xl sm:max-h-[92dvh] sm:rounded-3xl animate-[pop_.18s_ease]", wide ? "sm:max-w-3xl" : "sm:max-w-xl")}>
+        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-200 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900 sm:text-lg">{title}</h2>
             {sub && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{sub}</p>}
           </div>
-          <button onClick={onClose} className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="shrink-0 rounded-xl p-2.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 sm:p-2"><X size={18} /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
-        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:rounded-b-3xl sm:px-6 sm:py-3.5">{footer}</div>}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && <div className="pb-safe flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 max-sm:[&>*]:flex-1 sm:rounded-b-3xl sm:px-6 sm:py-3.5">{footer}</div>}
       </div>
     </div>
   );
@@ -170,20 +181,21 @@ export function Drawer({ open, onClose, title, sub, children, footer }: { open: 
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
+  useScrollLock(open);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-slate-900/40 animate-[fade_.15s_ease]" onClick={onClose} />
-      <div className="absolute right-0 top-0 flex h-full w-full max-w-full flex-col bg-white shadow-2xl animate-[slide_.2s_ease] sm:max-w-[560px]">
+      <div className="absolute right-0 top-0 flex h-[100dvh] w-full max-w-full flex-col bg-white shadow-2xl animate-[slide_.2s_ease] sm:max-w-[560px]">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold text-slate-900 sm:text-lg">{title}</h2>
             {sub && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{sub}</p>}
           </div>
-          <button onClick={onClose} className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="shrink-0 rounded-xl p-2.5 text-slate-400 hover:bg-slate-100 sm:p-2"><X size={18} /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
-        {footer && <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:px-6 sm:py-3.5">{footer}</div>}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && <div className="pb-safe flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 max-sm:[&>*]:flex-1 sm:px-6 sm:py-3.5">{footer}</div>}
       </div>
     </div>
   );
@@ -199,7 +211,7 @@ export function PageHeader({ title, desc, actions, icon }: { title: ReactNode; d
           {desc && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{desc}</p>}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1">{actions}</div>}
     </div>
   );
 }
@@ -220,13 +232,13 @@ export function Stat({ label, value, sub, icon, delta, tone = "indigo", goodUp =
   const tones: Record<string, string> = { indigo: "bg-indigo-50 text-indigo-600", green: "bg-emerald-50 text-emerald-600", amber: "bg-amber-50 text-amber-600", rose: "bg-rose-50 text-rose-600", sky: "bg-sky-50 text-sky-600", violet: "bg-violet-50 text-violet-600" };
   const good = delta === undefined ? true : goodUp ? delta >= 0 : delta <= 0;
   return (
-    <Card className="p-4">
+    <Card className="p-3.5 sm:p-4">
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <div className="text-xs font-medium text-slate-500">{label}</div>
-          <div className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900">{value}</div>
+          <div className="mt-1.5 break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{value}</div>
         </div>
-        {icon && <div className={cn("grid h-10 w-10 place-items-center rounded-xl", tones[tone])}>{icon}</div>}
+        {icon && <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10", tones[tone])}>{icon}</div>}
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs">
         {delta !== undefined && isFinite(delta) && (
@@ -242,9 +254,9 @@ export function Stat({ label, value, sub, icon, delta, tone = "indigo", goodUp =
 
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { id: T; label: ReactNode; count?: number }[]; value: T; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className={cn("flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1", className)}>
+    <div className={cn("flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
       {tabs.map((t) => (
-        <button key={t.id} onClick={() => onChange(t.id)} className={cn("flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-medium transition", value === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+        <button key={t.id} onClick={() => onChange(t.id)} className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition touch-manipulation sm:min-h-0 sm:py-1.5", value === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
           {t.label}
           {t.count !== undefined && <span className={cn("rounded-full px-1.5 text-[11px]", value === t.id ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-600")}>{t.count}</span>}
         </button>
@@ -256,7 +268,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
-        <button key={o.id} onClick={() => onChange(o.id)} className={cn("rounded-full border px-3 py-1 text-xs font-medium transition", value === o.id ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+        <button key={o.id} onClick={() => onChange(o.id)} className={cn("inline-flex min-h-9 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition touch-manipulation sm:min-h-0 sm:py-1", value === o.id ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
           {o.label}
         </button>
       ))}
@@ -287,9 +299,9 @@ export function Pager({ page, pages, setPage, total, size }: { page: number; pag
     <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
       <span>Showing {page * size + 1}–{Math.min(total, page * size + size)} of {total}</span>
       <div className="flex items-center gap-1">
-        <button disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={14} /></button>
+        <button disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50 disabled:opacity-40 sm:p-1.5" aria-label="Previous page"><ChevronLeft size={14} /></button>
         <span className="px-2 font-medium text-slate-700">{page + 1} / {pages}</span>
-        <button disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="rounded-lg border border-slate-200 p-1.5 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={14} /></button>
+        <button disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="rounded-lg border border-slate-200 p-2.5 hover:bg-slate-50 disabled:opacity-40 sm:p-1.5" aria-label="Next page"><ChevronRight size={14} /></button>
       </div>
     </div>
   );
@@ -374,7 +386,7 @@ export function MediaPicker({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-lg">
           <IconView icon={value} size={26} />
         </div>
@@ -438,10 +450,10 @@ export function Check2({ on }: { on: boolean }) {
 }
 
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cn("whitespace-nowrap bg-slate-50/80 px-5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500", className)}>{children}</th>;
+  return <th className={cn("whitespace-nowrap bg-slate-50/80 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:px-5", className)}>{children}</th>;
 }
 export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={cn("px-5 py-3 align-middle text-sm text-slate-700", className)}>{children}</td>;
+  return <td className={cn("px-3 py-3 align-middle text-[13px] text-slate-700 sm:px-5 sm:text-sm", className)}>{children}</td>;
 }
 
 export function DistrictMultiSelect({

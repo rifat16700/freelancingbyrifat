@@ -135,7 +135,7 @@ export function Login({ onDone }: { onDone: (user: AuthUser) => void }) {
         <div className="relative text-xs text-slate-500">Secured with AlwaysData Private Storage & Mandatory Telegram Bot 2FA</div>
       </div>
 
-      <div className="relative flex items-center justify-center bg-slate-50 p-6">
+      <div className="relative flex items-center justify-center bg-slate-50 p-4 sm:p-6">
         <button
           type="button"
           onClick={toggleTheme}
@@ -157,7 +157,7 @@ export function Login({ onDone }: { onDone: (user: AuthUser) => void }) {
             ))}
           </div>
 
-          <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60">
+          <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/60 sm:p-8">
             <div className="mb-6 flex items-center gap-3">
               <div className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><ShieldCheck /></div>
               <div>

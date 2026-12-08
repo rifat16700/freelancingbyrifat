@@ -120,7 +120,7 @@ export function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         <Stat label={t("Today's orders", "আজকের অর্ডার")} value={d.tOrders.length} delta={delta(d.tOrders.length, d.yOrders.length)} sub="vs yesterday" icon={<ShoppingBag size={20} />} />
         <Stat label={t("Today's revenue", "আজকের বিক্রি")} value={money(d.tRev)} delta={delta(d.tRev, d.yRev)} sub="vs yesterday" icon={<DollarSign size={20} />} tone="green" />
         <Stat label={t("Pending orders", "পেন্ডিং অর্ডার")} value={d.pending.length} sub={d.stale.length ? `${d.stale.length} waiting 24h+` : "all fresh"} icon={<Timer size={20} />} tone="amber" goodUp={false} />
@@ -197,7 +197,7 @@ export function Dashboard() {
         <Card className="xl:col-span-2">
           <CardHead title={t("Recent orders", "সাম্প্রতিক অর্ডার")} right={<Button size="sm" variant="ghost" onClick={() => go("/orders")}>View all <ArrowRight size={14} /></Button>} />
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[640px]">
               <thead><tr><Th>Order</Th><Th>Customer</Th><Th>Total</Th><Th>Payment</Th><Th>Status</Th><Th className="text-right">Action</Th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {recent.map((o) => (

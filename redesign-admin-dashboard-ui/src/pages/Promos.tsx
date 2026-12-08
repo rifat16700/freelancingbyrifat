@@ -200,7 +200,7 @@ export function Promos() {
       <Card className="overflow-hidden">
         {promos.items.length === 0 ? <Empty title="No coupons yet" /> : (
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full min-w-[640px]">
               <thead><tr><Th>Coupon</Th><Th>What customer gets</Th><Th>For</Th><Th>Usage</Th><Th>Expires</Th><Th>Status</Th><Th /></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {promos.items.map((p) => {

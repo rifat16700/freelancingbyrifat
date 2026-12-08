@@ -28,7 +28,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   if (!open) return null;
   const choose = (i: Item) => { go(i.to); onClose(); };
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh]">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center px-3 pt-[5dvh] sm:px-4 sm:pt-[12vh]">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl animate-[pop_.15s_ease]">
         <div className="flex items-center gap-3 border-b border-slate-100 px-4">
@@ -40,10 +40,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               if (e.key === "Enter" && items[idx]) choose(items[idx]);
               if (e.key === "Escape") onClose();
             }}
-            placeholder="Search orders, phone numbers, products, customers or pages…" className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-slate-400" />
+            placeholder="Search orders, phone numbers, products, customers or pages…" className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400 sm:text-[15px]" />
           <kbd className="rounded-md border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-400">ESC</kbd>
         </div>
-        <div className="max-h-[50vh] overflow-y-auto p-2">
+        <div className="max-h-[70dvh] overflow-y-auto overscroll-contain p-2 sm:max-h-[50dvh]">
           {items.length === 0 && <div className="py-10 text-center text-sm text-slate-400">No results for “{q}”</div>}
           {items.map((it, i) => (
             <div key={it.group + it.key}>
