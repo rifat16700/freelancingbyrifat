@@ -1511,6 +1511,27 @@ function getCorsSafe3dUrl(rawUrl) {
     return u;
 }
 
+function launchUniversalAR(modelUrl, title, mv) {
+    var nativeCb = (mv && mv.canActivateAR && typeof mv.activateAR === 'function')
+        ? function() { try { mv.activateAR(); } catch (e) {} }
+        : null;
+    if (typeof window.openRanonexAR === 'function') {
+        window.openRanonexAR({ modelUrl: modelUrl, title: title, nativeArCallback: nativeCb });
+        return;
+    }
+    import('/assets/js/ranonex-ar.js')
+        .then(function(mod) {
+            var fn = (mod && mod.openRanonexAR) || window.openRanonexAR;
+            if (typeof fn === 'function') {
+                fn({ modelUrl: modelUrl, title: title, nativeArCallback: nativeCb });
+            }
+        })
+        .catch(function(err) {
+            console.error('AR module load error:', err);
+            alert('Could not load AR module. Please check your internet connection.');
+        });
+}
+
 function toggle3DMedia() {
     var m3dIdx = typeof window.model3dMediaIndex === 'number' ? window.model3dMediaIndex : -1;
     if (m3dIdx < 0) return;
@@ -1546,14 +1567,22 @@ function setMedia(index) {
                     '<div class="rx-3d-hint">Drag 360° &middot; Pinch to zoom</div>' +
                     '<div class="rx-3d-loader" id="rx3dLoader"><div class="rx-3d-spinner"></div><span>Loading 3D Model...</span></div>' +
                     '<model-viewer id="rxModelViewer" class="rx-model-viewer" src="' + escHtmlP(safeSrc) + '"' + iosAttr + ' alt="' + altTxt + '" loading="eager" reveal="auto" ar ar-modes="webxr scene-viewer quick-look" camera-controls auto-rotate shadow-intensity="1" exposure="1" environment-image="neutral" touch-action="pan-y">' +
-                        '<button slot="ar-button" class="rx-ar-cta-btn">' +
-                            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M12 8l4 2.2v4.6L12 17l-4-2.2v-4.6L12 8z"></path></svg>' +
-                            '<span>View in Your Room (AR)</span>' +
-                        '</button>' +
                     '</model-viewer>' +
+                    '<button type="button" id="rxUniversalArBtn" class="rx-ar-cta-btn">' +
+                        '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M12 8l4 2.2v4.6L12 17l-4-2.2v-4.6L12 8z"></path></svg>' +
+                        '<span>View in Your Room (AR)</span>' +
+                    '</button>' +
                 '</div>';
             var mv = document.getElementById('rxModelViewer');
             var ldr = document.getElementById('rx3dLoader');
+            var uArBtn = document.getElementById('rxUniversalArBtn');
+            if (uArBtn) {
+                uArBtn.addEventListener('click', function(ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    launchUniversalAR(safeSrc, product ? product.name : '3D Product', mv);
+                });
+            }
             if (mv && ldr) {
                 mv.addEventListener('load', function() { if (ldr) ldr.style.display = 'none'; });
                 mv.addEventListener('error', function() {
