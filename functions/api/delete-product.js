@@ -1,4 +1,5 @@
 import { purgeAndWarmup } from './cache-helper.js';
+import { notifyIndexNow } from '../_lib/indexnow.js';
 import { ensureBrandSchema, resolveBrand } from '../_lib/brand.js';
 import { verifyAdminRequest } from './_auth-helper.js';
 
@@ -33,11 +34,13 @@ export async function onRequestPost(context) {
 
         await env.DB.prepare("DELETE FROM product_categories WHERE product_id = ?").bind(id).run().catch(() => {});
 
+        const origin = new URL(request.url).origin;
+
         if (env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN) {
-            const origin = new URL(request.url).origin;
             const filesToPurge = [
                 origin + "/",
                 origin + "/shop",
+                origin + "/sitemap.xml",
                 origin + "/api/public-data",
                 origin + "/api/get-products-list",
                 origin + "/api/checkout-data"
@@ -64,6 +67,18 @@ export async function onRequestPost(context) {
 
             context.waitUntil(purgeAndWarmup(env, origin, filesToPurge));
         }
+
+        // Notify search engines (IndexNow) so the deleted product URL is dropped fast
+        try {
+            const notifyUrls = [origin + "/product?id=" + encodeURIComponent(id)];
+            if (oldRow?.brand_id) {
+                const { brand } = await resolveBrand(env, oldRow.brand_id, true);
+                if (brand && brand.slug) {
+                    notifyUrls.push(`${origin}/${brand.slug}/product?id=${encodeURIComponent(id)}`);
+                }
+            }
+            notifyIndexNow(context, notifyUrls);
+        } catch (e) {}
 
         return new Response(JSON.stringify({ success: true, result: [{ results }] }), {
             status: 200,
