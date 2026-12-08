@@ -1,4 +1,5 @@
 import { purgeAndWarmup } from './cache-helper.js';
+import { notifyIndexNow } from '../_lib/indexnow.js';
 import { ensureBrandSchema, resolveBrand, autoShareCategoriesForProduct } from '../_lib/brand.js';
 import { verifyAdminRequest } from './_auth-helper.js';
 
@@ -97,9 +98,10 @@ export async function onRequestPost(context) {
             await autoShareCategoriesForProduct(env, p.category_ids, brandId, showOnMain);
         }
 
+        const origin = new URL(request.url).origin;
+
         // Auto-purge selective Cloudflare Cache
         if (env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN) {
-            const origin = new URL(request.url).origin;
             const filesToPurge = [
                 origin + "/",
                 origin + "/shop",
@@ -125,6 +127,19 @@ export async function onRequestPost(context) {
 
             context.waitUntil(purgeAndWarmup(env, origin, filesToPurge));
         }
+
+        // Notify search engines immediately (IndexNow) so the updated product is re-crawled fast
+        try {
+            const notifyUrls = [origin + "/product?id=" + encodeURIComponent(p.id)];
+            const bids = new Set([brandId, oldRow?.brand_id].filter(Boolean));
+            for (const bid of bids) {
+                const { brand } = await resolveBrand(env, bid, true);
+                if (brand && brand.slug) {
+                    notifyUrls.push(`${origin}/${brand.slug}/product?id=${encodeURIComponent(p.id)}`);
+                }
+            }
+            notifyIndexNow(context, notifyUrls);
+        } catch (e) {}
 
         return new Response(JSON.stringify({ success: true, result: [{ results: [] }] }), {
             status: 200,
