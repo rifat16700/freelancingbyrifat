@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const cn2 = (...cls: (string | false | undefined)[]) => cls.filter(Boolean).join(" ");
 
@@ -54,8 +54,19 @@ export function Sparkline({ data, color, h = 36 }: { data: number[]; color?: str
 export function LineChart({ points, fmt, color, height = 200, area = true }: { points: { x: string; y: number }[]; fmt: Fmt; color?: string; height?: number; area?: boolean }) {
   const c = color || primaryHex();
   const [hover, setHover] = useState<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(600);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => { const nw = el.clientWidth; if (nw > 60) setW(nw); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   if (!points.length) return <div className="py-10 text-center text-sm text-slate-400">No data</div>;
-  const W = 600, H = height, pl = 10, pr = 10, pt = 14, pb = 22;
+  const H = height, pl = 10, pr = 10, pt = 14, pb = 22;
   const max = Math.max(...points.map((p) => p.y), 1);
   const xs = (i: number) => pl + (points.length === 1 ? (W - pl - pr) / 2 : (i / (points.length - 1)) * (W - pl - pr));
   const ys = (v: number) => pt + (1 - v / max) * (H - pt - pb);
@@ -69,18 +80,22 @@ export function LineChart({ points, fmt, color, height = 200, area = true }: { p
 
   const tooltipLeftPct = hover !== null ? Math.max(14, Math.min(86, (xs(hover) / W) * 100)) : 50;
 
+  const pickAt = (clientX: number, rect: DOMRect) => {
+    const x = ((clientX - rect.left) / rect.width) * W;
+    setHover(Math.max(0, Math.min(points.length - 1, Math.round(((x - pl) / (W - pl - pr)) * (points.length - 1)))));
+  };
+
   return (
-    <div className="relative">
+    <div className="relative" ref={wrapRef}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full"
+        className="block w-full cursor-crosshair touch-pan-y"
         style={{ height }}
         onMouseLeave={() => setHover(null)}
-        onMouseMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          const x = ((e.clientX - r.left) / r.width) * W;
-          setHover(Math.max(0, Math.min(points.length - 1, Math.round(((x - pl) / (W - pl - pr)) * (points.length - 1)))));
-        }}
+        onMouseMove={(e) => pickAt(e.clientX, e.currentTarget.getBoundingClientRect())}
+        onTouchStart={(e) => pickAt(e.touches[0].clientX, e.currentTarget.getBoundingClientRect())}
+        onTouchMove={(e) => pickAt(e.touches[0].clientX, e.currentTarget.getBoundingClientRect())}
+        onTouchEnd={() => setHover(null)}
       >
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
@@ -135,11 +150,16 @@ export function Columns({ rows, fmt, color, height = 180, highlight }: { rows: {
   const max = Math.max(...rows.map((r) => r.value), 1);
   const top = highlight ? rows.reduce((b, r, i) => (r.value > rows[b].value ? i : b), 0) : -1;
   return (
-    <div className="flex items-end gap-1.5" style={{ height }}>
+    <div className="flex items-end gap-1.5 pt-8" style={{ height: height + 32 }}>
       {rows.map((r, i) => (
-        <div key={i} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-          <div className="pointer-events-none absolute -top-1 z-10 hidden -translate-y-full whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] text-white group-hover:block">{r.label}: {fmt(r.value)}</div>
-          <div className={cn2(i === top ? "opacity-100" : "opacity-70 hover:opacity-100", "w-full rounded-t-lg shadow-sm transition-all duration-300")} style={{ height: `${Math.max(2, (r.value / max) * 82)}%`, background: i === top ? "linear-gradient(180deg,#fbbf24,#f59e0b)" : `linear-gradient(180deg, ${c}, ${c}b3)`, boxShadow: "inset 0 -3px 0 rgba(0,0,0,.12)" }} />
+        <div key={i} className="group/bar relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+          <div className="relative w-full" style={{ height: `${Math.max(2, (r.value / max) * 82)}%` }}>
+            <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white shadow-xl group-hover/bar:block">
+              {r.label}: {fmt(r.value)}
+              <span className="absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-slate-900" />
+            </div>
+            <div className={cn2(i === top ? "opacity-100" : "opacity-70 group-hover/bar:opacity-100", "h-full w-full rounded-t-lg shadow-sm transition-all duration-300")} style={{ background: i === top ? "linear-gradient(180deg,#fbbf24,#f59e0b)" : `linear-gradient(180deg, ${c}, ${c}b3)`, boxShadow: "inset 0 -3px 0 rgba(0,0,0,.12)" }} />
+          </div>
           <div className="mt-1.5 w-full truncate text-center text-[10px] text-slate-500">{r.label}</div>
         </div>
       ))}

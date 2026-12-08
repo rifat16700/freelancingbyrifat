@@ -623,7 +623,7 @@ function InsightCard({ i, r, pinned, onPin, onZoom }: { i: Insight; r: Result; p
   const span = kpi ? "" : i.wide || r.type === "heat" ? "sm:col-span-2 xl:col-span-4" : "sm:col-span-2";
   const csv = resultToCSV(r);
   return (
-    <Card className={cn("group flex flex-col transition hover:shadow-md border-slate-200/80", span)}>
+    <Card className={cn("group/insight flex flex-col transition hover:shadow-md border-slate-200/80", span)}>
       <div className="flex items-start justify-between gap-2 px-4 pt-3.5">
         <div className="min-w-0">
           <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider", GROUP_STYLE[i.group])}>
@@ -634,7 +634,7 @@ function InsightCard({ i, r, pinned, onPin, onZoom }: { i: Insight; r: Result; p
             <Tip text={i.why} />
           </h3>
         </div>
-        <div className="flex shrink-0 gap-0.5 opacity-60 transition group-hover:opacity-100">
+        <div className="flex shrink-0 gap-0.5 opacity-60 transition group-hover/insight:opacity-100">
           {csv && (
             <button
               title="Download CSV"
