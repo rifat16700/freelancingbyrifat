@@ -83,8 +83,28 @@
     }
   }
 
-  // Show menu
+  var BLOCKED_SELECTOR = [
+    'a', 'button', 'input', 'textarea', 'select', 'label',
+    'img', 'video', 'audio', 'canvas', 'svg', 'iframe', 'model-viewer',
+    '.product-card', '.v3-card', '.v3-pc', '.v3-flash-card', '.v3-sv-card', '.shop-card', '.card',
+    '[data-product-id]', '[onclick]',
+    '.product-gallery-col', '.product-info-col', '.product-info', '.gallery-main', '#galleryMain', '#mediaContainer',
+    '#imageZoomModal', '.rx-ar-overlay', '.modal', '.drawer', '.cart-drawer',
+    '.navbar', 'header', 'nav', '.v3-bnav', '.v3-cat-rail', '#customContextMenu'
+  ].join(',');
+
+  function isEmptySpaceTarget(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.closest && el.closest(BLOCKED_SELECTOR)) return false;
+    return true;
+  }
+
+  // Show menu ONLY on empty background whitespace
   document.addEventListener('contextmenu', function (e) {
+    if (!isEmptySpaceTarget(e.target)) {
+      menu.style.display = 'none';
+      return;
+    }
     e.preventDefault();
     updateWaLink();
 
@@ -108,13 +128,15 @@
     menu.style.display = 'none';
   }, { passive: true });
 
-  // Mobile long-press → show context menu at touch position
+  // Mobile long-press → show context menu ONLY on empty background whitespace
   var _touchTimer = null;
   var _touchX = 0, _touchY = 0;
-  var INTERACTIVE = ['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT', 'LABEL'];
 
   document.addEventListener('touchstart', function (e) {
-    if (INTERACTIVE.includes(e.target.tagName)) return;
+    if (e.touches.length !== 1 || !isEmptySpaceTarget(e.target)) {
+      clearTimeout(_touchTimer);
+      return;
+    }
     _touchX = e.touches[0].clientX;
     _touchY = e.touches[0].clientY;
 
@@ -127,7 +149,7 @@
       menu.style.left    = x + 'px';
       menu.style.top     = y + 'px';
       menu.style.display = 'block';
-    }, 500);
+    }, 520);
   }, { passive: true });
 
   document.addEventListener('touchend',   function () { clearTimeout(_touchTimer); }, { passive: true });
