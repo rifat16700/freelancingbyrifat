@@ -147,7 +147,7 @@ export async function renderShopPage(context, brand = null) {
             }).join('');
         }
 
-        const canonicalUrl = `${origin}${prefix}/shop${catId ? `?cat=${encodeURIComponent(catId)}` : ''}`;
+        const canonicalUrl = `${origin}${prefix}/shop`;
 
         const shopJsonLd = {
             "@context": "https://schema.org",

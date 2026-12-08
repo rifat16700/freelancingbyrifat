@@ -17,26 +17,8 @@ export async function onRequestGet(context) {
         siteUrl = 'https://' + siteUrl;
     }
 
-    const txt = `User-agent: Googlebot
+    const txt = `User-agent: *
 Allow: /
-Allow: /api/
-Allow: /*.json
-
-User-agent: *
-Allow: /
-Allow: /shop
-Allow: /product
-Allow: /policies
-Allow: /team
-Allow: /track
-
-Allow: /api/
-Allow: /api/public-data
-Allow: /api/public-reviews
-Allow: /api/get-products-list
-Allow: /public_data.json
-Allow: /*.json
-
 Disallow: /admin/
 Disallow: /cart
 Disallow: /checkout
@@ -47,6 +29,8 @@ Disallow: /register
 Disallow: /forgot-password
 Disallow: /fraud-chack
 Disallow: /profile
+Disallow: /worker.html
+Disallow: /stup-site
 
 Sitemap: ${siteUrl}/sitemap.xml
 `;
