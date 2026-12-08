@@ -7,7 +7,7 @@ import type { Product, Status, PayStatus } from "../types";
 
 export function Card({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={cn("rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)}>
+    <div onClick={onClick} className={cn("rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,.05),0_10px_28px_-14px_rgba(15,23,42,.12)]", onClick && "cursor-pointer transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-14px_rgba(15,23,42,.22)]", className)}>
       {children}
     </div>
   );
@@ -16,7 +16,7 @@ export function CardHead({ title, sub, right, className }: { title: ReactNode; s
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-2.5 px-4 pt-4 pb-3 sm:gap-3 sm:px-5", className)}>
       <div className="min-w-0 flex-1">
-        <h3 className="text-[15px] font-semibold text-slate-900 leading-tight">{title}</h3>
+        <h3 className="text-[15px] font-bold tracking-tight text-slate-900 leading-tight">{title}</h3>
         {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
       </div>
       {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
@@ -27,8 +27,8 @@ export function CardHead({ title, sub, right, className }: { title: ReactNode; s
 type BtnProps = { variant?: "primary" | "secondary" | "ghost" | "danger" | "soft"; size?: "sm" | "md" | "lg"; icon?: ReactNode; children?: ReactNode; className?: string; onClick?: (e: React.MouseEvent) => void; disabled?: boolean; type?: "button" | "submit"; title?: string };
 export function Button({ variant = "secondary", size = "md", icon, children, className, ...rest }: BtnProps) {
   const v = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-600/20",
-    secondary: "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50",
+    primary: "bg-gradient-to-b from-indigo-500 to-indigo-600 text-white hover:from-indigo-600 hover:to-indigo-700 shadow-md shadow-indigo-600/25",
+    secondary: "bg-white text-slate-700 border border-slate-200 shadow-sm hover:border-slate-300 hover:bg-slate-50",
     ghost: "text-slate-600 hover:bg-slate-100",
     danger: "bg-rose-600 text-white hover:bg-rose-700",
     soft: "bg-indigo-50 text-indigo-700 hover:bg-indigo-100",
@@ -56,13 +56,13 @@ export function ConfirmButton({ onConfirm, children, className, label = "Sure?" 
 }
 
 const TONES: Record<string, string> = {
-  slate: "bg-slate-100 text-slate-700", green: "bg-emerald-50 text-emerald-700 ring-emerald-200", red: "bg-rose-50 text-rose-700 ring-rose-200",
+  slate: "bg-slate-100 text-slate-700 ring-slate-200", green: "bg-emerald-50 text-emerald-700 ring-emerald-200", red: "bg-rose-50 text-rose-700 ring-rose-200",
   amber: "bg-amber-50 text-amber-700 ring-amber-200", blue: "bg-sky-50 text-sky-700 ring-sky-200", indigo: "bg-indigo-50 text-indigo-700 ring-indigo-200",
   violet: "bg-violet-50 text-violet-700 ring-violet-200", pink: "bg-pink-50 text-pink-700 ring-pink-200",
 };
 export function Badge({ tone = "slate", children, dot, className }: { tone?: keyof typeof TONES; children: ReactNode; dot?: boolean; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ring-transparent", TONES[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-transparent shadow-sm", TONES[tone], className)}>
       {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
@@ -229,16 +229,16 @@ export function HelpBox({ title = "How this works", children, id }: { title?: st
 }
 
 export function Stat({ label, value, sub, icon, delta, tone = "indigo", goodUp = true }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; delta?: number; tone?: string; goodUp?: boolean }) {
-  const tones: Record<string, string> = { indigo: "bg-indigo-50 text-indigo-600", green: "bg-emerald-50 text-emerald-600", amber: "bg-amber-50 text-amber-600", rose: "bg-rose-50 text-rose-600", sky: "bg-sky-50 text-sky-600", violet: "bg-violet-50 text-violet-600" };
+  const tones: Record<string, string> = { indigo: "bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-lg shadow-indigo-600/30", green: "bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-600/30", amber: "bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30", rose: "bg-gradient-to-br from-rose-500 to-rose-600 text-white shadow-lg shadow-rose-600/30", sky: "bg-gradient-to-br from-sky-500 to-sky-600 text-white shadow-lg shadow-sky-600/30", violet: "bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-lg shadow-purple-600/30" };
   const good = delta === undefined ? true : goodUp ? delta >= 0 : delta <= 0;
   return (
     <Card className="p-3.5 sm:p-4">
       <div className="flex items-start justify-between">
         <div className="min-w-0">
-          <div className="text-xs font-medium text-slate-500">{label}</div>
-          <div className="mt-1.5 break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{value}</div>
+          <div className="text-xs font-semibold text-slate-500">{label}</div>
+          <div className="mt-1.5 break-words text-xl font-extrabold tabular-nums tracking-tight text-slate-900 sm:text-2xl">{value}</div>
         </div>
-        {icon && <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10", tones[tone])}>{icon}</div>}
+        {icon && <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl sm:h-11 sm:w-11", tones[tone])}>{icon}</div>}
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs">
         {delta !== undefined && isFinite(delta) && (
@@ -254,9 +254,9 @@ export function Stat({ label, value, sub, icon, delta, tone = "indigo", goodUp =
 
 export function Tabs<T extends string>({ tabs, value, onChange, className }: { tabs: { id: T; label: ReactNode; count?: number }[]; value: T; onChange: (v: T) => void; className?: string }) {
   return (
-    <div className={cn("flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
+    <div className={cn("flex gap-1 overflow-x-auto rounded-2xl border border-slate-200/70 bg-slate-100 p-1 shadow-inner [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
       {tabs.map((t) => (
-        <button key={t.id} onClick={() => onChange(t.id)} className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition touch-manipulation sm:min-h-0 sm:py-1.5", value === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+        <button key={t.id} onClick={() => onChange(t.id)} className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition touch-manipulation sm:min-h-0 sm:py-1.5", value === t.id ? "bg-white font-semibold text-indigo-700 shadow" : "text-slate-500 hover:text-slate-800")}>
           {t.label}
           {t.count !== undefined && <span className={cn("rounded-full px-1.5 text-[11px]", value === t.id ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-600")}>{t.count}</span>}
         </button>
@@ -278,11 +278,13 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
 
 export function Empty({ title = "Nothing here yet", sub, action }: { title?: string; sub?: string; action?: ReactNode }) {
   return (
-    <div className="grid place-items-center px-6 py-14 text-center">
-      <div className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400"><Inbox size={26} /></div>
-      <div className="font-semibold text-slate-800">{title}</div>
+    <div className="px-4 py-5 sm:px-6 sm:py-7">
+      <div className="grid place-items-center rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-6 py-10 text-center sm:py-12">
+      <div className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-lg shadow-indigo-600/25"><Inbox size={26} /></div>
+      <div className="font-bold text-slate-800">{title}</div>
       {sub && <div className="mt-1 max-w-sm text-sm text-slate-500">{sub}</div>}
       {action && <div className="mt-4">{action}</div>}
+      </div>
     </div>
   );
 }
@@ -315,7 +317,7 @@ export function Thumb({ p, size = 44 }: { p: Pick<Product, "hue" | "emoji"> & { 
       <img
         src={img}
         alt=""
-        className="shrink-0 rounded-xl border border-slate-200/70 object-cover"
+        className="shrink-0 rounded-xl border border-slate-200/70 object-cover shadow-sm"
         style={{ width: size, height: size }}
       />
     );
@@ -428,14 +430,14 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   const safe = name || "Admin";
   const h = [...safe].reduce((s, c) => s + c.charCodeAt(0), 0) % 360;
   return (
-    <div className="grid shrink-0 place-items-center rounded-full font-semibold text-white" style={{ width: size, height: size, fontSize: size * 0.38, background: `hsl(${h} 55% 48%)` }}>
+    <div className="grid shrink-0 place-items-center rounded-full font-semibold text-white shadow-sm ring-2 ring-slate-100" style={{ width: size, height: size, fontSize: size * 0.38, background: `hsl(${h} 55% 48%)` }}>
       {safe.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
     </div>
   );
 }
 export function Progress({ value, tone = "indigo" }: { value: number; tone?: string }) {
-  const c: Record<string, string> = { indigo: "bg-indigo-500", green: "bg-emerald-500", amber: "bg-amber-500", rose: "bg-rose-500" };
-  return <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100"><div className={cn("h-full rounded-full transition-all", c[tone])} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></div>;
+  const c: Record<string, string> = { indigo: "from-indigo-400 to-indigo-600", green: "from-emerald-400 to-emerald-600", amber: "from-amber-400 to-orange-500", rose: "from-rose-400 to-rose-600" };
+  return <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 shadow-inner"><div className={cn("h-full rounded-full bg-gradient-to-r transition-all duration-500", c[tone] || c.indigo)} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} /></div>;
 }
 export function Tip({ text }: { text: string }) {
   return (
@@ -450,10 +452,10 @@ export function Check2({ on }: { on: boolean }) {
 }
 
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cn("whitespace-nowrap bg-slate-50/80 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:px-5", className)}>{children}</th>;
+  return <th className={cn("whitespace-nowrap border-b border-slate-200 bg-slate-100/80 px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-slate-600 sm:px-5", className)}>{children}</th>;
 }
 export function Td({ children, className }: { children?: ReactNode; className?: string }) {
-  return <td className={cn("px-3 py-3 align-middle text-[13px] text-slate-700 sm:px-5 sm:text-sm", className)}>{children}</td>;
+  return <td className={cn("px-3 py-3 align-middle text-[13px] tabular-nums text-slate-700 sm:px-5 sm:text-sm", className)}>{children}</td>;
 }
 
 export function DistrictMultiSelect({

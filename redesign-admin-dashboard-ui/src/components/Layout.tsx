@@ -96,7 +96,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
                   className={cn(
                     "group mb-0.5 flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition touch-manipulation sm:min-h-0",
                     active
-                      ? (isDark ? "bg-white/10 font-semibold text-white" : "bg-indigo-50 font-semibold text-indigo-700")
+                      ? (isDark ? "bg-white/10 font-semibold text-white shadow-sm" : "bg-indigo-50 font-semibold text-indigo-700 shadow-sm ring-1 ring-inset ring-indigo-200/60")
                       : (isDark ? "hover:bg-white/5 hover:text-white" : "hover:bg-slate-100 hover:text-slate-900")
                   )}
                 >

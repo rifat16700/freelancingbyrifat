@@ -158,7 +158,7 @@ export function Products() {
             const rawHero = p.galleryImages?.[0] || p.variants?.find((v) => v.image)?.image || "";
             const heroImg = rawHero ? getImgThumb(rawHero) : "";
             return (
-              <Card key={p.id} className={cn("group overflow-hidden transition hover:shadow-lg", !p.active && "opacity-70")}>
+              <Card key={p.id} className={cn("group overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:ring-1 hover:ring-indigo-200", !p.active && "opacity-70")}>
                 <div
                   className="relative grid h-40 place-items-center overflow-hidden text-6xl text-white"
                   style={heroImg ? undefined : { background: `linear-gradient(135deg, hsl(${p.hue} 80% 62%), hsl(${(p.hue + 40) % 360} 75% 42%))` }}
@@ -182,7 +182,7 @@ export function Products() {
                     </div>
                   </div>
                   <div className="mt-2 flex items-baseline gap-2">
-                    <span className="text-lg font-bold">{money(p.price - p.flash)}</span>
+                    <span className="text-lg font-extrabold tabular-nums tracking-tight">{money(p.price - p.flash)}</span>
                     {p.flash > 0 && <span className="text-sm text-slate-400 line-through">{money(p.price)}</span>}
                     {p.cost > 0 && <span className="ml-auto text-xs text-emerald-600">{pct(((p.price - p.flash - p.cost) / Math.max(1, p.price - p.flash)) * 100, 0)} margin</span>}
                   </div>

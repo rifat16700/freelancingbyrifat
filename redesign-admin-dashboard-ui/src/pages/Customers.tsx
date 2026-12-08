@@ -90,7 +90,7 @@ export function Customers() {
           <div className="space-y-5">
             <div className="flex items-center gap-4"><Avatar name={open.name} size={56} /><div><Badge tone={SEG_TONE[open.segment]}>{open.segment}</Badge><div className="mt-1 text-sm text-slate-500">{open.district}, {open.division}{open.email ? ` · ${open.email}` : ""}</div><div className="text-xs text-slate-400">Customer since {dateFull(open.first)}</div></div></div>
             <div className="grid grid-cols-3 gap-3">
-              {[["Orders", open.valid.length], ["Spent", money(open.spent)], ["Avg order", money(open.spent / (open.valid.length || 1))]].map(([a, b]) => <div key={a as string} className="rounded-2xl bg-slate-50 p-3.5"><div className="text-xs text-slate-500">{a}</div><div className="mt-0.5 text-lg font-bold">{b}</div></div>)}
+              {[["Orders", open.valid.length], ["Spent", money(open.spent)], ["Avg order", money(open.spent / (open.valid.length || 1))]].map(([a, b]) => <div key={a as string} className="rounded-2xl border border-slate-200/70 bg-slate-50 p-3.5 shadow-sm"><div className="text-xs font-semibold text-slate-500">{a}</div><div className="mt-0.5 text-lg font-extrabold tabular-nums tracking-tight">{b}</div></div>)}
             </div>
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-indigo-900"><b>Suggested message:</b><p className="mt-1 text-indigo-800/80">{msg(open)}</p></div>
             <div>

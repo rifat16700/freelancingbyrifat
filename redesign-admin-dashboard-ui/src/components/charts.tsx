@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+const cn2 = (...cls: (string | false | undefined)[]) => cls.filter(Boolean).join(" ");
+
 export function primaryHex(): string {
   if (typeof document !== "undefined") {
     const v = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
@@ -42,7 +44,9 @@ export function Sparkline({ data, color, h = 36 }: { data: number[]; color?: str
   const path = smoothLinePath(pts);
   return (
     <svg viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" className="w-full" style={{ height: h }}>
+      <path d={`${path} L100,${h} L0,${h} Z`} fill={c} opacity="0.12" stroke="none" />
       <path d={path} fill="none" stroke={c} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+      <circle cx="100" cy={pts[pts.length - 1].y} r="2.4" fill={c} stroke="#fff" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -96,7 +100,8 @@ export function LineChart({ points, fmt, color, height = 200, area = true }: { p
         ))}
 
         {area && <path d={areaPath} fill={`url(#${gid})`} />}
-        <path d={line} fill="none" stroke={c} strokeWidth="2.4" strokeLinecap="round" />
+        <path d={line} fill="none" stroke={c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx={xs(points.length - 1)} cy={ys(points[points.length - 1].y)} r="4.5" fill={c} stroke="#ffffff" strokeWidth="2" />
 
         {labelIdx.map((i, k) => (
           <text key={k} x={xs(i)} y={H - 6} fontSize="10" fill="#94a3b8" textAnchor={k === 0 ? "start" : k === 2 ? "end" : "middle"} className="select-none">
@@ -134,7 +139,7 @@ export function Columns({ rows, fmt, color, height = 180, highlight }: { rows: {
       {rows.map((r, i) => (
         <div key={i} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
           <div className="pointer-events-none absolute -top-1 z-10 hidden -translate-y-full whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] text-white group-hover:block">{r.label}: {fmt(r.value)}</div>
-          <div className="w-full rounded-t-md transition-all" style={{ height: `${Math.max(2, (r.value / max) * 82)}%`, background: i === top ? "#f59e0b" : c, opacity: i === top ? 1 : 0.85 }} />
+          <div className={cn2(i === top ? "opacity-100" : "opacity-70 hover:opacity-100", "w-full rounded-t-lg shadow-sm transition-all duration-300")} style={{ height: `${Math.max(2, (r.value / max) * 82)}%`, background: i === top ? "linear-gradient(180deg,#fbbf24,#f59e0b)" : `linear-gradient(180deg, ${c}, ${c}b3)`, boxShadow: "inset 0 -3px 0 rgba(0,0,0,.12)" }} />
           <div className="mt-1.5 w-full truncate text-center text-[10px] text-slate-500">{r.label}</div>
         </div>
       ))}
@@ -152,11 +157,11 @@ export function BarList({ rows, fmt, color, max: m, limit = 8 }: { rows: { label
       {list.map((r, i) => (
         <div key={i}>
           <div className="mb-1 flex items-baseline justify-between gap-3 text-xs">
-            <span className="truncate font-medium text-slate-700">{r.label}</span>
-            <span className="shrink-0 tabular-nums text-slate-500">{fmt(r.value)}{r.hint && <span className="ml-1.5 text-slate-400">{r.hint}</span>}</span>
+            <span className="truncate text-[13px] font-semibold text-slate-800">{r.label}</span>
+            <span className="shrink-0 font-bold tabular-nums text-slate-900">{fmt(r.value)}{r.hint && <span className="ml-1.5 font-medium text-slate-400">{r.hint}</span>}</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full" style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: c }} />
+          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner">
+            <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: `linear-gradient(90deg, ${c}, ${c}b3)`, boxShadow: "inset 0 -2px 0 rgba(0,0,0,.10)" }} />
           </div>
         </div>
       ))}
@@ -196,7 +201,7 @@ export function Donut({ rows, fmt, colors, size = 140 }: { rows: { label: string
         {rows.slice(0, 7).map((r, i) => (
           <li key={i} className="flex items-center justify-between gap-2 text-xs cursor-pointer rounded-lg px-1.5 py-0.5 hover:bg-slate-50 transition" onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)}>
             <span className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: col(i, r.label) }} /><span className="truncate font-medium text-slate-700">{r.label}</span></span>
-            <span className="shrink-0 tabular-nums text-slate-500">{fmt(r.value)} <span className="text-slate-400 font-semibold">· {((r.value / total) * 100).toFixed(0)}%</span></span>
+            <span className="shrink-0 font-semibold tabular-nums text-slate-700">{fmt(r.value)} <span className="text-slate-400">· {((r.value / total) * 100).toFixed(0)}%</span></span>
           </li>
         ))}
       </ul>
