@@ -139,7 +139,7 @@ window.SEO = (function() {
         var cleanPath = window.location.pathname
             .replace(/\/index\.html$/, '/')
             .replace(/\.html$/, '');
-        var pageUrl = opts.url || (siteUrl + cleanPath + (window.location.search || ''));
+        var pageUrl = opts.url || (siteUrl + cleanPath + (/\/product$/.test(cleanPath) ? (window.location.search || '') : ''));
         pageUrl = pageUrl.replace(/\/index\.html(\?|$)/, '/$1').replace(/\.html(\?|$)/, '$1');
         setCanonical(pageUrl);
 
@@ -411,7 +411,7 @@ window.SEO = (function() {
             title += ' | ' + settings._main_store_name;
         }
         var desc = 'Browse our complete catalog of quality items on ' + storeName + '. Enjoy fast shipping and secure cash on delivery.';
-        var pageUrl = siteUrl + brandPrefix + '/shop' + (window.location.search || '');
+        var pageUrl = siteUrl + brandPrefix + '/shop';
 
         var jsonLd = {
             "@context": "https://schema.org",

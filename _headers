@@ -4,3 +4,49 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=()
   Cache-Control: no-cache, no-store, must-revalidate
+
+# Junk/demo/tool pages — keep out of Google index (duplicate/thin content)
+/appwrite-schema-builder.html
+  X-Robots-Tag: noindex, nofollow
+/checkout_good.html
+  X-Robots-Tag: noindex, nofollow
+/current_broken.html
+  X-Robots-Tag: noindex, nofollow
+/exampleckout.html
+  X-Robots-Tag: noindex, nofollow
+/full-page-demo.html
+  X-Robots-Tag: noindex, nofollow
+/hero-v2-demo.html
+  X-Robots-Tag: noindex, nofollow
+/live_checkout.html
+  X-Robots-Tag: noindex, nofollow
+/live_index.html
+  X-Robots-Tag: noindex, nofollow
+/old_checkout.html
+  X-Robots-Tag: noindex, nofollow
+/original_checkout.html
+  X-Robots-Tag: noindex, nofollow
+/original_checkout_utf8.html
+  X-Robots-Tag: noindex, nofollow
+/premium_e_commerce_pricing.html
+  X-Robots-Tag: noindex, nofollow
+/pricing-section.html
+  X-Robots-Tag: noindex, nofollow
+/rx-flag-studio.html
+  X-Robots-Tag: noindex, nofollow
+/stup-site.html
+  X-Robots-Tag: noindex, nofollow
+/temp.html
+  X-Robots-Tag: noindex, nofollow
+/temp_87.html
+  X-Robots-Tag: noindex, nofollow
+/temp_checkout.html
+  X-Robots-Tag: noindex, nofollow
+/temp_settings.html
+  X-Robots-Tag: noindex, nofollow
+/test_transcode.html
+  X-Robots-Tag: noindex, nofollow
+/worker.html
+  X-Robots-Tag: noindex, nofollow
+/fraud-chack.html
+  X-Robots-Tag: noindex, nofollow
