@@ -155,6 +155,48 @@
         .price-tag { font-size: 32px; font-weight: 900; color: var(--primary); }
         .price-old  { font-size: 16px; color: var(--text-muted); text-decoration: line-through; margin-left: 8px; }
         .product-mobile-search { display: none; }
+        .rx-3d-pill-btn {
+            position: absolute; bottom: 12px; right: 12px; z-index: 25;
+            display: none; align-items: center; gap: 6px;
+            padding: 7px 13px; border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88); color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            font-size: 12px; font-weight: 800; cursor: pointer;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+            transition: transform 0.16s ease, background 0.16s ease;
+        }
+        .rx-3d-pill-btn:hover { background: var(--primary, #8B1A1A); transform: translateY(-1px); }
+        .rx-3d-pill-btn.active { background: var(--primary, #8B1A1A); }
+        model-viewer.rx-model-viewer {
+            width: 100%; height: 100%; display: block;
+            background: radial-gradient(circle at 50% 45%, #ffffff 0%, #eef2f7 100%);
+            --poster-color: transparent;
+        }
+        .rx-ar-cta-btn {
+            position: absolute; bottom: 12px; left: 12px; z-index: 26;
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 14px; border-radius: 999px; border: 0;
+            background: var(--primary, #8B1A1A); color: #fff;
+            font-size: 12px; font-weight: 800; cursor: pointer;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+            transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        .rx-ar-cta-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        .rx-3d-hint {
+            position: absolute; top: 12px; left: 12px; z-index: 24;
+            padding: 4px 10px; border-radius: 999px;
+            background: rgba(15, 23, 42, 0.72); color: #fff;
+            font-size: 11px; font-weight: 700; pointer-events: none;
+            backdrop-filter: blur(6px);
+        }
+        .rx-3d-thumb-box {
+            width: 100%; height: 100%; border-radius: 8px;
+            background: linear-gradient(135deg, #0f172a, #1e293b); color: #fff;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 2px; font-size: 10px; font-weight: 900; letter-spacing: 0.4px;
+            pointer-events: none;
+        }
         @media (max-width: 768px) {
             .product-page { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 14px 0; width: 100%; max-width: 100%; }
             .product-gallery-col { width: 100%; max-width: 100%; min-width: 0; }
@@ -215,6 +257,10 @@
             <div class="gallery-main" id="galleryMain">
                 <button class="gallery-btn prev-btn" id="galleryPrev" style="display:none;" onclick="changeMedia(-1)"><i data-lucide="chevron-left" class="lucide-icon"></i></button>
                 <button class="gallery-btn next-btn" id="galleryNext" style="display:none;" onclick="changeMedia(1)"><i data-lucide="chevron-right" class="lucide-icon"></i></button>
+                <button type="button" class="rx-3d-pill-btn" id="toggle3DBtn" onclick="toggle3DMedia()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"></path></svg>
+                    <span id="toggle3DBtnLabel">3D / AR View</span>
+                </button>
                 <div id="mediaContainer" style="width:100%;height:100%;">
                     <img id="mainImg" src="" alt="">
                 </div>
@@ -1149,6 +1195,19 @@ function renderProduct(p) {
         allMedia.push(videoData);
     }
 
+    var model3dUrl = (p.model_3d_url || '').trim();
+    var model3dIosUrl = (p.model_3d_ios_url || '').trim();
+    window.model3dMediaIndex = -1;
+    if (model3dUrl) {
+        window.model3dMediaIndex = allMedia.length;
+        allMedia.push({ type: '3d', src: model3dUrl, iosSrc: model3dIosUrl });
+    }
+    var t3dBtn = document.getElementById('toggle3DBtn');
+    if (t3dBtn) {
+        t3dBtn.style.display = model3dUrl ? 'inline-flex' : 'none';
+        t3dBtn.classList.remove('active');
+    }
+
     window.productMedia = allMedia;
     
     // Always default to FIRST image, NOT video - unless there are no images
@@ -1163,6 +1222,15 @@ function renderProduct(p) {
     window.currentMediaIndex = defaultIndex;
 
     var thumbsHtml = allMedia.map(function(m, i) {
+        var activeClass = (i === defaultIndex) ? ' active' : '';
+        if (m.type === '3d') {
+            return '<div class="gallery-thumb-wrap' + activeClass + '" onclick="setMedia(' + i + ')" style="position:relative;cursor:pointer;" title="Interactive 3D & AR View" data-media-idx="' + i + '">' +
+                '<div class="gallery-thumb rx-3d-thumb-box' + activeClass + '">' +
+                    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"></path></svg>' +
+                    '<span>3D</span>' +
+                '</div>' +
+            '</div>';
+        }
         var thumbSrc = _rxThumbUrl(m.src);
         if (m.type === 'video') {
             if (m.thumb) {
@@ -1177,7 +1245,6 @@ function renderProduct(p) {
             ? '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(139,26,26,0.92);border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);pointer-events:none;z-index:2;"><i data-lucide="play" style="width:15px;height:15px;margin-left:2px;pointer-events:none;"></i></div>' 
             : '';
         var thumbAlt = (product ? product.name : 'Product') + ' - ' + (m.type === 'video' ? 'Video' : ('Photo ' + (i + 1)));
-        var activeClass = (i === defaultIndex) ? ' active' : '';
 
         return '<div class="gallery-thumb-wrap' + activeClass + '" onclick="setMedia(' + i + ')" style="position:relative;cursor:pointer;" title="' + escHtmlP(thumbAlt) + '" data-media-idx="' + i + '">' +
             '<img src="' + thumbSrc + '" class="gallery-thumb' + activeClass + '" alt="' + escHtmlP(thumbAlt) + '" style="pointer-events:none;" onerror="this.onerror=null;this.src=\'https://placehold.co/70x70/1a1a2e/fff?text=Media\'">' +
@@ -1404,6 +1471,27 @@ function updatePrice(size) {
     if(stickyPrice) stickyPrice.textContent = '৳' + finalPrice;
 }
 
+var modelViewerLoaded = false;
+function ensureModelViewerScript() {
+    if (modelViewerLoaded || document.getElementById('rxModelViewerScript')) return;
+    modelViewerLoaded = true;
+    var s = document.createElement('script');
+    s.id = 'rxModelViewerScript';
+    s.type = 'module';
+    s.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js';
+    document.head.appendChild(s);
+}
+
+function toggle3DMedia() {
+    var m3dIdx = typeof window.model3dMediaIndex === 'number' ? window.model3dMediaIndex : -1;
+    if (m3dIdx < 0) return;
+    if (window.currentMediaIndex === m3dIdx) {
+        setMedia(0);
+    } else {
+        setMedia(m3dIdx);
+    }
+}
+
 function setMedia(index) {
     if (!window.productMedia || !window.productMedia.length) return;
     window.currentMediaIndex = index;
@@ -1417,7 +1505,25 @@ function setMedia(index) {
 
     var codeBadge = m.code ? '<div style="position:absolute;top:12px;left:12px;background:rgba(0,0,0,0.7);color:#fff;padding:4px 12px;border-radius:8px;font-weight:800;font-size:14px;letter-spacing:1px;z-index:20;backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.2);">' + m.code + '</div>' : '';
 
-    if (m.type === 'image') {
+    if (m.type === '3d') {
+        if (/\.(glb|gltf)(\?|$)/i.test(m.src)) {
+            ensureModelViewerScript();
+            var iosAttr = m.iosSrc ? (' ios-src="' + escHtmlP(m.iosSrc) + '"') : '';
+            var altTxt = product ? escHtmlP(product.name) + ' 3D Model' : '3D Product Model';
+            container.innerHTML =
+                '<div style="position:relative;width:100%;height:100%;">' +
+                    '<div class="rx-3d-hint">Drag 360° &middot; Pinch to zoom</div>' +
+                    '<model-viewer class="rx-model-viewer" src="' + escHtmlP(m.src) + '"' + iosAttr + ' alt="' + altTxt + '" ar ar-modes="webxr scene-viewer quick-look" camera-controls auto-rotate shadow-intensity="1" exposure="1" environment-image="neutral" touch-action="pan-y">' +
+                        '<button slot="ar-button" class="rx-ar-cta-btn">' +
+                            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"></path><path d="M17 3h2a2 2 0 0 1 2 2v2"></path><path d="M21 17v2a2 2 0 0 1-2 2h-2"></path><path d="M7 21H5a2 2 0 0 1-2-2v-2"></path><path d="M12 8l4 2.2v4.6L12 17l-4-2.2v-4.6L12 8z"></path></svg>' +
+                            '<span>View in Your Room (AR)</span>' +
+                        '</button>' +
+                    '</model-viewer>' +
+                '</div>';
+        } else {
+            container.innerHTML = '<iframe src="' + escHtmlP(m.src) + '" allowfullscreen allow="xr-spatial-tracking; camera; gyroscope; accelerometer" style="width:100%;height:100%;border:none;background:#0f172a;"></iframe>';
+        }
+    } else if (m.type === 'image') {
         var storeName = (settings && settings.store_name) || (typeof CONFIG !== 'undefined' ? CONFIG.STORE_NAME : '') || 'Store';
         var colorLabel = selectedColor && selectedColor.colorName ? ' - ' + selectedColor.colorName : '';
         var codeLabel = m.code ? ' (' + m.code + ')' : '';
@@ -1430,6 +1536,14 @@ function setMedia(index) {
         container.innerHTML = '<video src="' + m.src + '" controls playsinline style="width:100%;height:100%;background:#000;object-fit:contain;"></video>';
     } else {
         container.innerHTML = '<iframe src="' + m.src + '" allowfullscreen style="width:100%;height:100%;border:none;background:#000;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>';
+    }
+
+    var t3dBtn = document.getElementById('toggle3DBtn');
+    var t3dLbl = document.getElementById('toggle3DBtnLabel');
+    if (t3dBtn && t3dLbl) {
+        var on3d = m.type === '3d';
+        t3dBtn.classList.toggle('active', on3d);
+        t3dLbl.textContent = on3d ? 'Back to Photos' : '3D / AR View';
     }
 
     document.querySelectorAll('.gallery-thumb-wrap').forEach(function(wrap, i) {
@@ -1498,7 +1612,9 @@ function initGalleryGestures() {
     galleryMain.style.touchAction = 'pan-y';
 
     function onStart(e) {
-        if (e.target.closest && e.target.closest('.gallery-btn')) return;
+        if (e.target.closest && e.target.closest('.gallery-btn, #toggle3DBtn, model-viewer, .rx-ar-cta-btn')) return;
+        var curM = window.productMedia && window.productMedia[window.currentMediaIndex || 0];
+        if (curM && curM.type === '3d') return;
         if (e.button && e.button !== 0) return;
         var img = document.getElementById('mainImg');
         if (img) {

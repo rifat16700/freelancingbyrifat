@@ -38,7 +38,9 @@ export async function onRequestPost(context) {
             'slug TEXT DEFAULT ""',
             'brand_id TEXT DEFAULT NULL',
             'show_on_main INTEGER DEFAULT 0',
-            'size_guide TEXT DEFAULT NULL'
+            'size_guide TEXT DEFAULT NULL',
+            'model_3d_url TEXT DEFAULT ""',
+            'model_3d_ios_url TEXT DEFAULT ""'
         ];
         for (const col of prodCols) {
             try { await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${col}`).run(); } catch (e) {}
@@ -53,7 +55,7 @@ export async function onRequestPost(context) {
         const sql = `
             UPDATE products SET
                 name=?, description=?, base_price=?, flash_sale_price=?, flash_sale_end=?,
-                gallery_images=?, video_url=?, video_type=?, sku=?, variants=?, size_guide=?,
+                gallery_images=?, video_url=?, video_type=?, model_3d_url=?, model_3d_ios_url=?, sku=?, variants=?, size_guide=?,
                 is_active=?, is_featured=?, is_add_once=?,
                 tags=?, seo_keywords=?, seo_title=?, seo_description=?, slug=?,
                 brand_id=?, show_on_main=?
@@ -68,6 +70,8 @@ export async function onRequestPost(context) {
             typeof p.gallery_images === 'string' ? p.gallery_images : JSON.stringify(p.gallery_images || []),
             p.video_url || '',
             p.video_type || 'auto',
+            p.model_3d_url || '',
+            p.model_3d_ios_url || '',
             p.sku || null,
             typeof p.variants === 'string' ? p.variants : JSON.stringify(p.variants || []),
             sizeGuideStr,

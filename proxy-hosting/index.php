@@ -2031,7 +2031,7 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
     if ($isUpdate) {
         $sql = "UPDATE products SET
             name=?, description=?, base_price=?, flash_sale_price=?, flash_sale_end=?,
-            gallery_images=?, video_url=?, video_type=?, sku=?, variants=?, size_guide=?,
+            gallery_images=?, video_url=?, video_type=?, model_3d_url=?, model_3d_ios_url=?, sku=?, variants=?, size_guide=?,
             is_active=?, is_featured=?, is_add_once=?,
             tags=?, seo_keywords=?, seo_title=?, seo_description=?, slug=?,
             brand_id=?, show_on_main=?
@@ -2045,6 +2045,8 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
             $galleryStr,
             $p['video_url'] ?? '',
             $p['video_type'] ?? 'auto',
+            $p['model_3d_url'] ?? '',
+            $p['model_3d_ios_url'] ?? '',
             !empty($p['sku']) ? $p['sku'] : null,
             $variantStr,
             $sizeGuideStr,
@@ -2063,11 +2065,11 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
     } else {
         $sql = "INSERT INTO products (
             id, name, description, base_price, flash_sale_price, flash_sale_end,
-            gallery_images, video_url, video_type, sku, variants, size_guide,
+            gallery_images, video_url, video_type, model_3d_url, model_3d_ios_url, sku, variants, size_guide,
             is_active, is_featured, is_add_once,
             tags, seo_keywords, seo_title, seo_description, slug,
             brand_id, show_on_main, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)";
         $params = [
             $productId,
             $p['name'] ?? '',
@@ -2078,6 +2080,8 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
             $galleryStr,
             $p['video_url'] ?? '',
             $p['video_type'] ?? 'auto',
+            $p['model_3d_url'] ?? '',
+            $p['model_3d_ios_url'] ?? '',
             !empty($p['sku']) ? $p['sku'] : null,
             $variantStr,
             $sizeGuideStr,
@@ -2097,6 +2101,8 @@ if ((strpos($endpoint, 'add-product') !== false || strpos($endpoint, 'update-pro
     $res = d1Exec($sql, $params);
     if (!$res['success']) {
         d1Exec("ALTER TABLE products ADD COLUMN size_guide TEXT DEFAULT NULL");
+        d1Exec("ALTER TABLE products ADD COLUMN model_3d_url TEXT DEFAULT ''");
+        d1Exec("ALTER TABLE products ADD COLUMN model_3d_ios_url TEXT DEFAULT ''");
         $res = d1Exec($sql, $params);
     }
     if (!$res['success']) {

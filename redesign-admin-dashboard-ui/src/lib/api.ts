@@ -205,6 +205,23 @@ export async function uploadImageFile(file: File, opts?: { provider?: string; im
   return await compressImageToDataUrl(file, 960, 0.84);
 }
 
+// ── 3D Model (.glb / .gltf / .usdz / .html) Upload via Cloudflare R2 ──
+export async function upload3DModelFile(file: File): Promise<string> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const tok = getAdminToken();
+  const r = await fetch("/api/r2-upload", {
+    method: "POST",
+    headers: tok ? { Authorization: "Bearer " + tok } : {},
+    body: fd,
+  });
+  const j: any = await r.json().catch(() => ({ success: false, error: `HTTP ${r.status}` }));
+  if (!r.ok || !j?.success || !j?.url) {
+    throw new Error(j?.error || `3D upload failed (HTTP ${r.status}). Make sure Cloudflare R2 'storage' binding & R2_PUBLIC_URL are configured.`);
+  }
+  return String(j.url);
+}
+
 export function getImgMain(url: string): string {
   const s = String(url || "").trim();
   const idx = s.indexOf("#rx_thumb=");

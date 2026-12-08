@@ -75,6 +75,8 @@ export interface Product {
   galleryImages?: string[];
   videoUrl?: string;
   videoType?: string;
+  model3dUrl?: string;
+  model3dIosUrl?: string;
   desc: string;
   variants: Variant[];
   sizeGuide?: SizeGuide;

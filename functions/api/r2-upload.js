@@ -52,33 +52,44 @@ export async function onRequestPost(context) {
             });
         }
 
-        // File type validation
-        const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif'];
-        if (!allowedTypes.includes(file.type)) {
-            return new Response(JSON.stringify({ success: false, error: `শুধু ছবি আপলোড করা যাবে। পাঠানো type: ${file.type}` }), {
+        // File type validation (images up to 5MB, 3D models up to 25MB)
+        const allowedImageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml', 'image/avif'];
+        const ext = (file.name || '').split('.').pop().toLowerCase() || '';
+        const modelMimeMap = {
+            glb: 'model/gltf-binary',
+            gltf: 'model/gltf+json',
+            usdz: 'model/vnd.usdz+zip',
+            html: 'text/html; charset=utf-8'
+        };
+        const is3DModel = Boolean(modelMimeMap[ext]);
+        const isImage = allowedImageTypes.includes(file.type);
+
+        if (!isImage && !is3DModel) {
+            return new Response(JSON.stringify({ success: false, error: `শুধু ছবি অথবা 3D ফাইল (.glb, .gltf, .usdz, .html) আপলোড করা যাবে। পাঠানো type: ${file.type || ext}` }), {
                 status: 400, headers: { ...CORS, 'Content-Type': 'application/json' }
             });
         }
 
-        // File size: max 5MB
-        if (file.size > 5 * 1024 * 1024) {
-            return new Response(JSON.stringify({ success: false, error: `Max size 5MB। আপনার ছবি: ${(file.size/1024/1024).toFixed(1)}MB` }), {
+        const maxBytes = is3DModel ? (25 * 1024 * 1024) : (5 * 1024 * 1024);
+        if (file.size > maxBytes) {
+            return new Response(JSON.stringify({ success: false, error: `Max size ${is3DModel ? '25MB' : '5MB'}। আপনার ফাইল: ${(file.size / 1024 / 1024).toFixed(1)}MB` }), {
                 status: 400, headers: { ...CORS, 'Content-Type': 'application/json' }
             });
         }
 
-        // Unique SEO key তৈরি করো (e.g., product-slug-color-timestamp.jpg)
-        const ext = (file.name || 'image').split('.').pop().toLowerCase() || 'jpg';
-        const rawBase = (file.name || 'product-image').replace(/\.[^.]+$/, '');
-        const cleanSlug = rawBase.toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 70);
+        const resolvedExt = is3DModel ? ext : (ext || 'jpg');
+        const resolvedContentType = is3DModel ? modelMimeMap[ext] : file.type;
+        const rawBase = (file.name || (is3DModel ? 'product-3d' : 'product-image')).replace(/\.[^.]+$/, '');
+        const cleanSlug = rawBase.toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/-+/g, '-').slice(0, 70) || 'item';
         const uniqueSuffix = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-        const key = `products/${cleanSlug}-${uniqueSuffix}.${ext}`;
+        const folder = is3DModel ? 'models-3d' : 'products';
+        const key = `${folder}/${cleanSlug}-${uniqueSuffix}.${resolvedExt}`;
 
         const arrayBuffer = await file.arrayBuffer();
 
         // Native Binding দিয়ে R2 তে আপলোড
         await env.storage.put(key, arrayBuffer, {
-            httpMetadata: { contentType: file.type }
+            httpMetadata: { contentType: resolvedContentType }
         });
 
         // পাবলিক URL তৈরি
@@ -99,8 +110,9 @@ export async function onRequestPost(context) {
             thumb: imageUrl,
             key,
             size: file.size,
-            type: file.type,
+            type: resolvedContentType,
             via: 'r2',
+            kind: is3DModel ? '3d' : 'image'
         }), { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
     } catch (err) {

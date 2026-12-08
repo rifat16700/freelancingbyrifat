@@ -9,7 +9,7 @@ import { go, useRoute } from "../router";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, IconView, Input, MediaPicker, Modal, PageHeader, SearchBox, Select, Stat, Tabs, Textarea, Th, Td, Thumb, Toggle, Progress } from "../components/ui";
 import { downloadCSV, money, num, pct } from "../lib/format";
 import { hasFeature } from "../lib/features";
-import { generatePermanentSku, getImgThumb, uploadDualProductImage, uploadSingleOptimizedImage } from "../lib/api";
+import { generatePermanentSku, getImgThumb, upload3DModelFile, uploadDualProductImage, uploadSingleOptimizedImage } from "../lib/api";
 import { BUILTIN_SIZE_GUIDE_PRESETS, deleteCustomSizePreset, loadCustomSizePresets, saveCustomSizePreset, type SizeGuidePreset } from "../data/sizeGuides";
 import { cn } from "../utils/cn";
 import type { Product, SizeGuide, Variant } from "../types";
@@ -19,7 +19,7 @@ const blank = (brandId: string): Product => ({
   id: "", name: "", sku: "", brandId: brandId || "main", showOnMain: false, catIds: [],
   price: 0, cost: 0, flash: 0, active: true, featured: false, addOnce: false,
   emoji: "🛍️", hue: Math.floor(Math.random() * 360), galleryImages: [],
-  videoUrl: "", videoType: "auto", desc: "",
+  videoUrl: "", videoType: "auto", model3dUrl: "", model3dIosUrl: "", desc: "",
   variants: [{ color: "Black", hex: "#111827", sizes: { Std: 10 } }],
   tags: "", seoTitle: "", seoSlug: "", seoDesc: "", seoKeywords: "",
   views: 0, created: new Date().toISOString(),
@@ -470,6 +470,10 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
   const [newSizeName, setNewSizeName] = useState("");
   const [imgUrlInput, setImgUrlInput] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploading3d, setUploading3d] = useState(false);
+  const [uploading3dIos, setUploading3dIos] = useState(false);
+  const model3dRef = useRef<HTMLInputElement>(null);
+  const model3dIosRef = useRef<HTMLInputElement>(null);
   const [htmlMode, setHtmlMode] = useState(false);
   const [aiLang, setAiLang] = useState<"hybrid" | "bn" | "en">("hybrid");
   const [generatingSeo, setGeneratingSeo] = useState(false);
@@ -613,6 +617,8 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             galleryImages: local.galleryImages || [],
             videoUrl: local.videoUrl || "",
             videoType: local.videoType || "auto",
+            model3dUrl: local.model3dUrl || "",
+            model3dIosUrl: local.model3dIosUrl || "",
             variants: structuredClone(local.variants),
             tags: local.tags || "",
             seoTitle: local.seoTitle || "",
@@ -657,6 +663,8 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
           galleryImages: gall.length ? gall : prev.galleryImages,
           videoUrl: fetchedProduct.video_url || prev.videoUrl,
           videoType: fetchedProduct.video_type || prev.videoType,
+          model3dUrl: fetchedProduct.model_3d_url || prev.model3dUrl,
+          model3dIosUrl: fetchedProduct.model_3d_ios_url || prev.model3dIosUrl,
           variants: vars.length ? vars.map((v: any) => ({
             color: v.color || v.colorName || "Default",
             hex: v.hex || v.colorHex || "#111827",
@@ -1758,6 +1766,99 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             </p>
           </div>
           )}
+
+          {/* 3D & AR Room Viewer (.glb / .usdz / .html via Cloudflare R2) */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <Package size={15} className="text-indigo-600" />
+                <span>3D View &amp; AR Room Placement (.glb / .usdz / .html)</span>
+              </div>
+              {p.model3dUrl && (
+                <button type="button" onClick={() => { set("model3dUrl", ""); set("model3dIosUrl", ""); }} className="text-[11px] font-semibold text-rose-600 hover:underline">
+                  Remove 3D
+                </button>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <Field label="3D Model URL (.glb for 360° 3D + AR, or .html interactive embed)">
+                <Input
+                  value={p.model3dUrl || ""}
+                  onChange={(e) => set("model3dUrl", e.target.value)}
+                  placeholder="https://pub-....r2.dev/models-3d/product.glb"
+                  className="text-xs"
+                />
+              </Field>
+              <div>
+                <input
+                  ref={model3dRef}
+                  type="file"
+                  accept=".glb,.gltf,.html"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setUploading3d(true);
+                    try {
+                      const url = await upload3DModelFile(file);
+                      set("model3dUrl", url);
+                      toast("3D model uploaded to R2!");
+                    } catch (err: any) {
+                      toast(err?.message || "3D upload failed", "err");
+                    } finally {
+                      setUploading3d(false);
+                    }
+                  }}
+                />
+                <Button variant="secondary" size="sm" disabled={uploading3d} onClick={() => model3dRef.current?.click()} icon={<Upload size={14} />}>
+                  {uploading3d ? "Uploading…" : "Upload .glb / .html"}
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <Field label="Optional iPhone AR Model (.usdz) — auto-converted fallback used if blank">
+                <Input
+                  value={p.model3dIosUrl || ""}
+                  onChange={(e) => set("model3dIosUrl", e.target.value)}
+                  placeholder="https://pub-....r2.dev/models-3d/product.usdz"
+                  className="text-xs"
+                />
+              </Field>
+              <div>
+                <input
+                  ref={model3dIosRef}
+                  type="file"
+                  accept=".usdz"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setUploading3dIos(true);
+                    try {
+                      const url = await upload3DModelFile(file);
+                      set("model3dIosUrl", url);
+                      toast("iOS USDZ model uploaded!");
+                    } catch (err: any) {
+                      toast(err?.message || "USDZ upload failed", "err");
+                    } finally {
+                      setUploading3dIos(false);
+                    }
+                  }}
+                />
+                <Button variant="secondary" size="sm" disabled={uploading3dIos} onClick={() => model3dIosRef.current?.click()} icon={<Upload size={14} />}>
+                  {uploading3dIos ? "Uploading…" : "Upload .usdz"}
+                </Button>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500">
+              Note: ImgBB only accepts image files (JPG/PNG/WEBP), so 3D files upload directly to Cloudflare R2 (max 25MB). Upload a <code>.glb</code> file to enable both 360° 3D rotation and &ldquo;View in Your Room (AR)&rdquo; on mobile phones.
+            </p>
+          </div>
         </div>
       )}
 
