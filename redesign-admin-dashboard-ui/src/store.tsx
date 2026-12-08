@@ -625,6 +625,7 @@ function useStoreValue() {
           const gallery = safeJson<string[]>(p.gallery_images, []);
           const variants = parseVariantsFromD1(p.variants);
           const id = String(p.id);
+          const parsedSg = safeJson<any>(p.size_guide, undefined);
           return {
             id,
             name: String(p.name || ""),
@@ -644,11 +645,11 @@ function useStoreValue() {
             galleryImages: Array.isArray(gallery) ? gallery : [],
             videoUrl: p.video_url ? String(p.video_url) : "",
             videoType: p.video_type ? String(p.video_type) : "auto",
-            model3dUrl: p.model_3d_url ? String(p.model_3d_url) : "",
-            model3dIosUrl: p.model_3d_ios_url ? String(p.model_3d_ios_url) : "",
+            model3dUrl: String(p.model_3d_url || parsedSg?._model3dUrl || ""),
+            model3dIosUrl: String(p.model_3d_ios_url || parsedSg?._model3dIosUrl || ""),
             desc: String(p.description || ""),
             variants,
-            sizeGuide: safeJson<SizeGuide | undefined>(p.size_guide, undefined),
+            sizeGuide: parsedSg && (parsedSg.enabled || (Array.isArray(parsedSg.columns) && parsedSg.columns.length)) ? parsedSg : undefined,
             tags: String(p.tags || ""),
             seoTitle: String(p.seo_title || ""),
             seoSlug: String(p.slug || ""),
@@ -1075,34 +1076,43 @@ function useStoreValue() {
     },
   }), [categoriesList, toast]);
 
-  const serializeProductPayload = (p: Product) => ({
-    id: p.id,
-    name: p.name,
-    description: p.desc || "",
-    base_price: Number(p.price || 0),
-    cost_price: Number(p.cost || 0),
-    flash_sale_price: Number(p.flash || 0),
-    flash_sale_end: p.flash > 0 && p.flashEnd ? p.flashEnd : null,
-    gallery_images: p.galleryImages || [],
-    video_url: p.videoUrl || "",
-    video_type: p.videoType || "auto",
-    model_3d_url: p.model3dUrl || "",
-    model_3d_ios_url: p.model3dIosUrl || "",
-    sku: p.sku || "",
-    variants: serializeVariantsForD1(p.variants),
-    size_guide: p.sizeGuide ? JSON.stringify(p.sizeGuide) : "",
-    is_active: p.active ? 1 : 0,
-    is_featured: p.featured ? 1 : 0,
-    is_add_once: p.addOnce ? 1 : 0,
-    tags: p.tags || "",
-    seo_keywords: p.seoKeywords || p.tags || "",
-    seo_title: p.seoTitle || "",
-    seo_description: p.seoDesc || "",
-    slug: p.seoSlug || "",
-    brand_id: p.brandId && p.brandId !== "main" ? p.brandId : null,
-    show_on_main: p.brandId && p.brandId !== "main" && p.showOnMain ? 1 : 0,
-    category_ids: p.catIds || [],
-  });
+  const serializeProductPayload = (p: Product) => {
+    const sgPayload = (p.sizeGuide || p.model3dUrl || p.model3dIosUrl)
+      ? JSON.stringify({
+          ...(p.sizeGuide || { enabled: false, title: "", columns: [], rows: [] }),
+          _model3dUrl: p.model3dUrl || "",
+          _model3dIosUrl: p.model3dIosUrl || "",
+        })
+      : "";
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.desc || "",
+      base_price: Number(p.price || 0),
+      cost_price: Number(p.cost || 0),
+      flash_sale_price: Number(p.flash || 0),
+      flash_sale_end: p.flash > 0 && p.flashEnd ? p.flashEnd : null,
+      gallery_images: p.galleryImages || [],
+      video_url: p.videoUrl || "",
+      video_type: p.videoType || "auto",
+      model_3d_url: p.model3dUrl || "",
+      model_3d_ios_url: p.model3dIosUrl || "",
+      sku: p.sku || "",
+      variants: serializeVariantsForD1(p.variants),
+      size_guide: sgPayload,
+      is_active: p.active ? 1 : 0,
+      is_featured: p.featured ? 1 : 0,
+      is_add_once: p.addOnce ? 1 : 0,
+      tags: p.tags || "",
+      seo_keywords: p.seoKeywords || p.tags || "",
+      seo_title: p.seoTitle || "",
+      seo_description: p.seoDesc || "",
+      slug: p.seoSlug || "",
+      brand_id: p.brandId && p.brandId !== "main" ? p.brandId : null,
+      show_on_main: p.brandId && p.brandId !== "main" && p.showOnMain ? 1 : 0,
+      category_ids: p.catIds || [],
+    };
+  };
 
   const products: Coll<Product> = useMemo(() => ({
     items: productsList,

@@ -1195,8 +1195,10 @@ function renderProduct(p) {
         allMedia.push(videoData);
     }
 
-    var model3dUrl = (p.model_3d_url || '').trim();
-    var model3dIosUrl = (p.model_3d_ios_url || '').trim();
+    var parsedSg3d = p.size_guide;
+    if (typeof parsedSg3d === 'string') { try { parsedSg3d = JSON.parse(parsedSg3d); } catch(e) { parsedSg3d = null; } }
+    var model3dUrl = String(p.model_3d_url || (parsedSg3d && parsedSg3d._model3dUrl) || '').trim();
+    var model3dIosUrl = String(p.model_3d_ios_url || (parsedSg3d && parsedSg3d._model3dIosUrl) || '').trim();
     window.model3dMediaIndex = -1;
     if (model3dUrl) {
         window.model3dMediaIndex = allMedia.length;

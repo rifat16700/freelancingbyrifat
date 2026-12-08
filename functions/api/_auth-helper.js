@@ -94,7 +94,29 @@ export async function verifyAdminRequest(request, env, body = null) {
     }
     if (!token) return null;
     const secret = (env && (env.ADMIN_SECRET_TOKEN || env.JWT_SECRET)) || 'fbr-secure-ecommerce-secret-key-2026';
-    return await verifyToken(token, secret);
+    const localUser = await verifyToken(token, secret);
+    if (localUser) return localUser;
+
+    // Fallback: verify proxy-signed admin tokens (e.g. AlwaysData secret.key sessions)
+    try {
+        const proxyBase = ((env && env.PROXY_API_URL) || 'https://ranonex1.alwaysdata.net').trim().replace(/\/+$/, '');
+        if (proxyBase) {
+            const vRes = await fetch(`${proxyBase}/verify-token`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`,
+                    'User-Agent': request.headers.get('User-Agent') || ''
+                },
+                body: '{}'
+            });
+            if (vRes.ok) {
+                const vData = await vRes.json().catch(() => null);
+                if (vData && vData.valid && vData.user) return vData.user;
+            }
+        }
+    } catch {}
+    return null;
 }
 
 // ── Password Hash (PBKDF2 — no bcrypt needed, Web Crypto built-in) ──
