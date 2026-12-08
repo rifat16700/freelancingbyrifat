@@ -751,9 +751,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (!product) {
-            // Product not found or error — go to 404
+            // Product not found — proper not-found state + noindex (prevents soft-404 indexing)
             document.getElementById('pageLoader').style.display = 'none';
-            window.location.href = '404.html';
+            document.title = 'Product Not Found — ' + (CONFIG.STORE_NAME || 'Store');
+            var rm = document.querySelector('meta[name="robots"]');
+            if (!rm) { rm = document.createElement('meta'); rm.setAttribute('name', 'robots'); document.head.appendChild(rm); }
+            rm.setAttribute('content', 'noindex, follow');
+            document.body.innerHTML = '<style>*{margin:0;padding:0;box-sizing:border-box;}body{background:#f8fafc;color:#0f172a;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;flex-direction:column;text-align:center;padding:24px;}.icon{font-size:72px;margin-bottom:20px;}.title{font-size:28px;font-weight:800;margin-bottom:12px;}.msg{font-size:15px;color:#64748b;max-width:420px;line-height:1.8;margin-bottom:28px;}.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}.btn{display:inline-flex;align-items:center;padding:12px 24px;border-radius:14px;font-size:14px;font-weight:700;text-decoration:none;}.btn-primary{background:#8b1a1a;color:#fff;}.btn-ghost{background:#fff;color:#0f172a;border:1.5px solid #e2e8f0;}</style><div class="icon">🔍</div><div class="title">Product Not Found</div><div class="msg">এই প্রোডাক্টটি পাওয়া যায়নি বা সরিয়ে ফেলা হয়েছে। অন্য প্রোডাক্ট দেখুন।</div><div class="row"><a class="btn btn-primary" href="/shop">Browse Shop</a><a class="btn btn-ghost" href="/">Go Home</a></div>';
             return;
         }
 
