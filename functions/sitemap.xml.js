@@ -94,20 +94,6 @@ export async function onRequestGet(context) {
   </url>`;
     }
 
-    // Categories (Main & Brand-scoped)
-    for (const cat of categories) {
-        if (cat.brand_id && !brandMap.has(cat.brand_id)) continue;
-        const cb = cat.brand_id ? brandMap.get(cat.brand_id) : null;
-        const prefix = cb ? `/${encodeURIComponent(cb.slug)}` : '';
-        xml += `
-  <url>
-    <loc>${siteUrl}${prefix}/shop?cat=${encodeURIComponent(cat.id)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>`;
-    }
-
     // Active Products with canonical Brand or Main URLs
     for (const prod of products) {
         if (prod.brand_id && !brandMap.has(prod.brand_id)) continue;
