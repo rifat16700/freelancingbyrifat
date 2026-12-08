@@ -94,13 +94,13 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
                     else go(n.path);
                   }}
                   className={cn(
-                    "group mb-0.5 flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition touch-manipulation sm:min-h-0",
+                    "group/nav mb-0.5 flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition touch-manipulation sm:min-h-0",
                     active
                       ? (isDark ? "bg-white/10 font-semibold text-white shadow-sm" : "bg-indigo-50 font-semibold text-indigo-700 shadow-sm ring-1 ring-inset ring-indigo-200/60")
                       : (isDark ? "hover:bg-white/5 hover:text-white" : "hover:bg-slate-100 hover:text-slate-900")
                   )}
                 >
-                  <n.icon size={18} className={cn(active ? (isDark ? "text-indigo-400" : "text-indigo-600") : "text-slate-400 group-hover:text-slate-600")} />
+                  <n.icon size={18} className={cn(active ? (isDark ? "text-indigo-400" : "text-indigo-600") : "text-slate-400 group-hover/nav:text-slate-600")} />
                   <span className="flex-1 truncate">{lang === "bn" ? n.bn : n.en}</span>
                   {n.externalHref && <ExternalLink size={12} className="text-slate-400 opacity-60" />}
                   {n.badge === "new" && <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-500">New</span>}

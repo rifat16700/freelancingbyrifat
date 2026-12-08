@@ -441,9 +441,12 @@ export function Progress({ value, tone = "indigo" }: { value: number; tone?: str
 }
 export function Tip({ text }: { text: string }) {
   return (
-    <span className="group relative inline-flex">
-      <HelpCircle size={14} className="text-slate-400" />
-      <span className="pointer-events-none absolute left-1/2 top-5 z-20 hidden w-56 -translate-x-1/2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-normal leading-snug text-white shadow-xl group-hover:block">{text}</span>
+    <span className="group/tip relative inline-flex rounded-full outline-none" tabIndex={0} aria-label={text}>
+      <HelpCircle size={14} className="cursor-help text-slate-400 transition hover:text-indigo-500" />
+      <span className="pointer-events-none absolute left-1/2 top-5 z-30 hidden w-56 max-w-[72vw] -translate-x-1/2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-normal leading-snug text-white shadow-2xl group-hover/tip:block group-focus-within/tip:block">
+        <span className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 bg-slate-900" />
+        {text}
+      </span>
     </span>
   );
 }
