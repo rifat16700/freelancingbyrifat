@@ -8,69 +8,131 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/images/favicon-192x192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/images/favicon-192x192.png">
-    <link rel="stylesheet" href="/assets/css/style.css?v=1796676053813">
+    <link rel="stylesheet" href="/assets/css/style.css?v=1796704203501">
     <link rel="stylesheet" href="/assets/css/theme.css">
     <link rel="stylesheet" href="/assets/css/premium-icons.css">
-    <script src="/assets/js/config.js?v=1796676053813"></script>
+    <script src="/assets/js/config.js?v=1796704203501"></script>
     <script src="/assets/js/brand-context.js"></script>
-    <script src="/assets/js/i18n.js?v=1796676053813"></script>
+    <script src="/assets/js/i18n.js?v=1796704203501"></script>
     <style>
-        .ret-wrap {
-            max-width: 920px;
-            margin: 28px auto 48px;
-            padding: 32px 28px;
-            background: #fff;
-            border-radius: 20px;
-            box-shadow: 0 10px 36px rgba(0, 0, 0, 0.05);
-            border: 1px solid var(--border-light);
+        body { background: #f8fafc; color: #0f172a; }
+        .ret-back-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 38px; height: 38px; border-radius: 12px;
+            border: 1px solid rgba(15, 23, 42, 0.12); background: #fff; color: #0f172a;
+            cursor: pointer; flex-shrink: 0;
+            transition: transform 0.16s cubic-bezier(0.22,1,0.36,1), background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
         }
-        @media (max-width: 640px) {
-            .ret-wrap { margin: 16px 12px 32px; padding: 22px 16px; border-radius: 16px; }
+        .ret-back-btn:hover { background: var(--primary, #8B1A1A); border-color: var(--primary, #8B1A1A); color: #fff; transform: translateX(-2px); }
+        .ret-back-btn:active { transform: scale(0.95); }
+
+        .ret-wrap {
+            max-width: 900px;
+            margin: 24px auto 52px;
+            background: #fff;
+            border-radius: 22px;
+            box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+            border: 1px solid rgba(15, 23, 42, 0.09);
+            overflow: hidden;
         }
         .ret-hero {
-            text-align: center;
-            padding-bottom: 22px;
-            margin-bottom: 26px;
-            border-bottom: 2px dashed var(--border-light);
+            background: linear-gradient(135deg, var(--primary-dark, #680000), var(--primary, #8B1A1A));
+            color: #fff;
+            padding: 30px 28px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
         }
-        .ret-hero h1 { font-size: 28px; font-weight: 900; color: var(--text-dark); margin-bottom: 6px; }
-        .ret-hero p { color: var(--text-muted); font-size: 14px; }
-        .ret-card {
-            background: var(--bg-light);
-            border: 1px solid var(--border-light);
-            border-radius: 14px;
-            padding: 18px 20px;
-            margin-bottom: 16px;
+        .ret-hero-ic {
+            width: 54px; height: 54px; border-radius: 16px;
+            background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.25);
+            display: grid; place-items: center; flex-shrink: 0;
         }
-        .ret-card h2 { font-size: 17px; font-weight: 800; color: var(--primary); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
-        .ret-card p, .ret-card li { font-size: 14px; color: var(--text-body); line-height: 1.75; }
-        .ret-card ul { padding-left: 20px; list-style: disc; margin-top: 6px; }
-        .ret-card li { margin-bottom: 5px; }
+        .ret-hero h1 { font-size: 24px; font-weight: 900; letter-spacing: -0.3px; margin-bottom: 4px; color: #fff; }
+        .ret-hero p { color: rgba(255, 255, 255, 0.88); font-size: 13.5px; margin: 0; }
+
+        .ret-body { padding: 26px 28px 30px; }
+        @media (max-width: 640px) {
+            .ret-wrap { margin: 14px 12px 32px; border-radius: 18px; }
+            .ret-hero { padding: 22px 18px; gap: 14px; }
+            .ret-hero h1 { font-size: 19px; }
+            .ret-body { padding: 18px 16px 24px; }
+        }
+
         .ret-alert {
-            background: var(--primary-soft);
-            border: 1px solid var(--border);
+            display: flex; align-items: flex-start; gap: 12px;
+            background: var(--primary-soft, rgba(139, 26, 26, 0.07));
+            border: 1px solid rgba(15, 23, 42, 0.1);
+            border-left: 4px solid var(--primary, #8B1A1A);
             border-radius: 14px;
-            padding: 16px 18px;
+            padding: 15px 18px;
             margin-bottom: 20px;
             font-size: 13.5px;
+            line-height: 1.65;
             font-weight: 600;
-            color: var(--text-dark);
+            color: #0f172a;
         }
+        .ret-alert-ic {
+            width: 34px; height: 34px; border-radius: 10px;
+            background: var(--primary, #8B1A1A); color: #fff;
+            display: grid; place-items: center; flex-shrink: 0; margin-top: 1px;
+        }
+
+        .ret-card {
+            background: #f8fafc;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+            transition: transform 0.18s cubic-bezier(0.22,1,0.36,1), border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+        .ret-card:hover {
+            border-color: rgba(15, 23, 42, 0.16);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
+            transform: translateY(-1px);
+        }
+        .ret-card-head {
+            display: flex; align-items: center; gap: 11px; margin-bottom: 10px;
+        }
+        .ret-step-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 30px; height: 30px; padding: 0 7px; border-radius: 9px;
+            background: var(--primary, #8B1A1A); color: #fff;
+            font-size: 12px; font-weight: 900; letter-spacing: 0.4px;
+        }
+        .ret-card h2 { font-size: 16px; font-weight: 800; color: #0f172a; margin: 0; }
+        .ret-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+        .ret-list li {
+            display: flex; align-items: flex-start; gap: 9px;
+            font-size: 13.5px; color: #334155; line-height: 1.65;
+        }
+        .ret-chk { color: var(--primary, #8B1A1A); flex-shrink: 0; margin-top: 3px; }
+
         .ret-actions {
             display: flex;
             flex-wrap: wrap;
             gap: 10px;
             justify-content: center;
-            margin-top: 26px;
+            margin-top: 24px;
         }
+        .ret-actions .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            border-radius: 12px; font-weight: 700;
+            transition: transform 0.16s cubic-bezier(0.22,1,0.36,1);
+        }
+        .ret-actions .btn:active { transform: scale(0.97); }
     </style>
 </head>
 <body>
 
 <nav class="navbar">
-    <a href="/" class="nav-icon-btn" title="Back">←</a>
+    <button type="button" id="retBackBtn" class="ret-back-btn" onclick="window.__retGoBack()" aria-label="Go Back" title="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+    </button>
     <a href="/" class="navbar-brand">
-        <div id="navLogo" style="font-size:20px;">🛍️</div>
+        <div id="navLogo" style="display:flex;align-items:center;color:var(--primary,#8B1A1A);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        </div>
         <span id="navBrand">Store</span>
     </a>
     <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
@@ -88,6 +150,23 @@
     var STORE_NAME = (typeof CONFIG !== 'undefined' && CONFIG.STORE_NAME) ? CONFIG.STORE_NAME : 'Store';
     var WA_NUM = '';
 
+    window.__retGoBack = function() {
+        if (window.history.length > 1 && document.referrer && document.referrer.indexOf(window.location.origin) === 0) {
+            window.history.back();
+        } else {
+            window.location.href = '/';
+        }
+    };
+
+    var SVG = {
+        refresh: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/></svg>',
+        video: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>',
+        check: '<svg class="ret-chk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        msg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+        pkg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
+        home: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>'
+    };
+
     function renderPolicy() {
         var lang = (window.RX_I18N && window.RX_I18N.getLang) ? window.RX_I18N.getLang() : 'en';
         var el = document.getElementById('retContent');
@@ -95,60 +174,64 @@
         if (trackBtn) trackBtn.textContent = lang === 'bn' ? 'অর্ডার ট্র্যাক' : 'Track Order';
 
         var waBtnHtml = WA_NUM
-            ? '<a href="https://wa.me/' + encodeURIComponent(WA_NUM) + '" target="_blank" class="btn btn-primary">💬 ' + (lang === 'bn' ? 'WhatsApp-এ মেসেজ দিন' : 'Chat on WhatsApp') + '</a>'
+            ? '<a href="https://wa.me/' + encodeURIComponent(WA_NUM) + '" target="_blank" class="btn btn-primary">' + SVG.msg + '<span>' + (lang === 'bn' ? 'WhatsApp-এ মেসেজ দিন' : 'Chat on WhatsApp') + '</span></a>'
             : '';
 
         if (lang === 'bn') {
             document.title = STORE_NAME + ' — রিটার্ন ও এক্সচেঞ্জ পলিসি';
             el.innerHTML =
                 '<div class="ret-hero">' +
-                    '<h1>🔄 রিটার্ন ও এক্সচেঞ্জ পলিসি</h1>' +
-                    '<p>' + STORE_NAME + '-এ আমরা শতভাগ সঠিক ও ভালো মানের পণ্য পৌঁছে দিতে প্রতিশ্রুতিবদ্ধ।</p>' +
+                    '<div class="ret-hero-ic">' + SVG.refresh + '</div>' +
+                    '<div><h1>রিটার্ন ও এক্সচেঞ্জ পলিসি</h1><p>' + STORE_NAME + '-এ আমরা শতভাগ সঠিক ও ভালো মানের পণ্য পৌঁছে দিতে প্রতিশ্রুতিবদ্ধ।</p></div>' +
                 '</div>' +
-                '<div class="ret-alert">🎥 <strong>গুরুত্বপূর্ণ:</strong> পার্সেল রিসিভ করার পর আনবক্সিং (প্যাকেট খোলার) সময় শুরু থেকে শেষ পর্যন্ত একটি ক্লিয়ার আনবক্সিং ভিডিও ধারণ করুন। কোনো ত্রুটি, ভাঙা পণ্য বা ভুল আইটেম প্রমাণ করতে আনবক্সিং ভিডিও থাকা আবশ্যক।</div>' +
-                '<div class="ret-card"><h2>১. কখন রিটার্ন বা এক্সচেঞ্জ করা যাবে?</h2><ul>' +
-                    '<li>ভুল সাইজ, ভুল কালার বা অর্ডারের সাথে অমিল পণ্য ডেলিভারি হলে।</li>' +
-                    '<li>পণ্য ক্ষতিগ্রস্ত (Damaged), ভাঙা বা টেকনিক্যাল কোনো সমস্যা থাকলে।</li>' +
-                    '<li>পণ্য ডেলিভারি পাওয়ার <strong>৩ দিনের মধ্যে</strong> কাস্টমার সাপোর্টে জানাতে হবে।</li>' +
-                '</ul></div>' +
-                '<div class="ret-card"><h2>২. পণ্য ফেরত দেওয়ার শর্তাবলী</h2><ul>' +
-                    '<li>পণ্যটি অবশ্যই অব্যবহৃত, অক্ষত এবং আসল প্যাকেজিং, ট্যাগ ও ইনভয়েসসহ হতে হবে।</li>' +
-                    '<li>আনবক্সিং ভিডিও ও পণ্যের ছবি WhatsApp বা ইনবক্সে পাঠিয়ে অর্ডার আইডি শেয়ার করতে হবে।</li>' +
-                    '<li>আমাদের ভুল বা ত্রুটিপূর্ণ পণ্যের ক্ষেত্রে রিটার্ন/এক্সচেঞ্জ ডেলিভারি চার্জ সম্পূর্ণ ফ্রি।</li>' +
-                '</ul></div>' +
-                '<div class="ret-card"><h2>৩. এক্সচেঞ্জ ও রিফান্ড সময়সীমা</h2><ul>' +
-                    '<li>রিটার্ন অনুমোদিত হওয়ার <strong>২৪ থেকে ৭২ ঘণ্টার</strong> মধ্যে এক্সচেঞ্জ পণ্য পাঠানো বা রিফান্ড প্রসেস করা হয়।</li>' +
-                    '<li>bKash, Nagad বা অনলাইন পেমেন্টের ক্ষেত্রে একই মাধ্যমে রিফান্ড সম্পন্ন করা হবে।</li>' +
-                '</ul></div>' +
-                '<div class="ret-actions">' + waBtnHtml +
-                    '<a href="/track" class="btn btn-outline">📦 অর্ডার ট্র্যাক করুন</a>' +
-                    '<a href="/" class="btn btn-outline">🏠 হোমপেজে ফিরুন</a>' +
+                '<div class="ret-body">' +
+                    '<div class="ret-alert"><span class="ret-alert-ic">' + SVG.video + '</span><div><strong>গুরুত্বপূর্ণ:</strong> পার্সেল রিসিভ করার পর আনবক্সিং (প্যাকেট খোলার) সময় শুরু থেকে শেষ পর্যন্ত একটি ক্লিয়ার আনবক্সিং ভিডিও ধারণ করুন। কোনো ত্রুটি, ভাঙা পণ্য বা ভুল আইটেম প্রমাণ করতে আনবক্সিং ভিডিও থাকা আবশ্যক।</div></div>' +
+                    '<div class="ret-card"><div class="ret-card-head"><span class="ret-step-num">01</span><h2>কখন রিটার্ন বা এক্সচেঞ্জ করা যাবে?</h2></div><ul class="ret-list">' +
+                        '<li>' + SVG.check + '<span>ভুল সাইজ, ভুল কালার বা অর্ডারের সাথে অমিল পণ্য ডেলিভারি হলে।</span></li>' +
+                        '<li>' + SVG.check + '<span>পণ্য ক্ষতিগ্রস্ত (Damaged), ভাঙা বা টেকনিক্যাল কোনো সমস্যা থাকলে।</span></li>' +
+                        '<li>' + SVG.check + '<span>পণ্য ডেলিভারি পাওয়ার <strong>৩ দিনের মধ্যে</strong> কাস্টমার সাপোর্টে জানাতে হবে।</span></li>' +
+                    '</ul></div>' +
+                    '<div class="ret-card"><div class="ret-card-head"><span class="ret-step-num">02</span><h2>পণ্য ফেরত দেওয়ার শর্তাবলী</h2></div><ul class="ret-list">' +
+                        '<li>' + SVG.check + '<span>পণ্যটি অবশ্যই অব্যবহৃত, অক্ষত এবং আসল প্যাকেজিং, ট্যাগ ও ইনভয়েসসহ হতে হবে।</span></li>' +
+                        '<li>' + SVG.check + '<span>আনবক্সিং ভিডিও ও পণ্যের ছবি WhatsApp বা ইনবক্সে পাঠিয়ে অর্ডার আইডি শেয়ার করতে হবে।</span></li>' +
+                        '<li>' + SVG.check + '<span>আমাদের ভুল বা ত্রুটিপূর্ণ পণ্যের ক্ষেত্রে রিটার্ন/এক্সচেঞ্জ ডেলিভারি চার্জ সম্পূর্ণ ফ্রি।</span></li>' +
+                    '</ul></div>' +
+                    '<div class="ret-card"><div class="ret-card-head"><span class="ret-step-num">03</span><h2>এক্সচেঞ্জ ও রিফান্ড সময়সীমা</h2></div><ul class="ret-list">' +
+                        '<li>' + SVG.check + '<span>রিটার্ন অনুমোদিত হওয়ার <strong>২৪ থেকে ৭২ ঘণ্টার</strong> মধ্যে এক্সচেঞ্জ পণ্য পাঠানো বা রিফান্ড প্রসেস করা হয়।</span></li>' +
+                        '<li>' + SVG.check + '<span>bKash, Nagad বা অনলাইন পেমেন্টের ক্ষেত্রে একই মাধ্যমে রিফান্ড সম্পন্ন করা হবে।</span></li>' +
+                    '</ul></div>' +
+                    '<div class="ret-actions">' + waBtnHtml +
+                        '<a href="/track" class="btn btn-outline">' + SVG.pkg + '<span>অর্ডার ট্র্যাক করুন</span></a>' +
+                        '<a href="/" class="btn btn-outline">' + SVG.home + '<span>হোমপেজে ফিরুন</span></a>' +
+                    '</div>' +
                 '</div>';
         } else {
             document.title = STORE_NAME + ' — Return & Exchange Policy';
             el.innerHTML =
                 '<div class="ret-hero">' +
-                    '<h1>🔄 Return &amp; Exchange Policy</h1>' +
-                    '<p>At ' + STORE_NAME + ', your satisfaction and product quality come first.</p>' +
+                    '<div class="ret-hero-ic">' + SVG.refresh + '</div>' +
+                    '<div><h1>Return &amp; Exchange Policy</h1><p>At ' + STORE_NAME + ', your satisfaction and product quality come first.</p></div>' +
                 '</div>' +
-                '<div class="ret-alert">🎥 <strong>Mandatory Unboxing Video:</strong> Please record a continuous unboxing video when opening your parcel. An uncut unboxing video is required to claim replacements for damaged, defective, or wrong items.</div>' +
-                '<div class="ret-card"><h2>1. Eligible Return &amp; Exchange Cases</h2><ul>' +
-                    '<li>Wrong size, color, or mismatched item delivered compared to your order.</li>' +
-                    '<li>Product arrived physically damaged, defective, or missing accessories.</li>' +
-                    '<li>Claims must be submitted within <strong>3 days</strong> of parcel delivery.</li>' +
-                '</ul></div>' +
-                '<div class="ret-card"><h2>2. Return Conditions</h2><ul>' +
-                    '<li>Item must be unused, unwashed, and include original packaging, tags, and invoice.</li>' +
-                    '<li>Share your Order ID along with the unboxing video and photos via WhatsApp or Support.</li>' +
-                    '<li>For defective or incorrect items sent by us, return shipping is <strong>100% free</strong>.</li>' +
-                '</ul></div>' +
-                '<div class="ret-card"><h2>3. Exchange &amp; Refund Timeline</h2><ul>' +
-                    '<li>Approved exchanges or refunds are processed within <strong>24 to 72 hours</strong> after verification.</li>' +
-                    '<li>Prepaid orders (bKash, Nagad, Online Gateway) are refunded via the original payment method.</li>' +
-                '</ul></div>' +
-                '<div class="ret-actions">' + waBtnHtml +
-                    '<a href="/track" class="btn btn-outline">📦 Track Order</a>' +
-                    '<a href="/" class="btn btn-outline">🏠 Back to Home</a>' +
+                '<div class="ret-body">' +
+                    '<div class="ret-alert"><span class="ret-alert-ic">' + SVG.video + '</span><div><strong>Mandatory Unboxing Video:</strong> Please record a continuous unboxing video when opening your parcel. An uncut unboxing video is required to claim replacements for damaged, defective, or wrong items.</div></div>' +
+                    '<div class="ret-card"><div class="ret-card-head"><span class="ret-step-num">01</span><h2>Eligible Return &amp; Exchange Cases</h2></div><ul class="ret-list">' +
+                        '<li>' + SVG.check + '<span>Wrong size, color, or mismatched item delivered compared to your order.</span></li>' +
+                        '<li>' + SVG.check + '<span>Product arrived physically damaged, defective, or missing accessories.</span></li>' +
+                        '<li>' + SVG.check + '<span>Claims must be submitted within <strong>3 days</strong> of parcel delivery.</span></li>' +
+                    '</ul></div>' +
+                    '<div class="ret-card"><div class="ret-card-head"><span class="ret-step-num">02</span><h2>Return Conditions</h2></div><ul class="ret-list">' +
+                        '<li>' + SVG.check + '<span>Item must be unused, unwashed, and include original packaging, tags, and invoice.</span></li>' +
+                        '<li>' + SVG.check + '<span>Share your Order ID along with the unboxing video and photos via WhatsApp or Support.</span></li>' +
+                        '<li>' + SVG.check + '<span>For defective or incorrect items sent by us, return shipping is <strong>100% free</strong>.</span></li>' +
+                    '</ul></div>' +
+                    '<div class="ret-card"><div class="ret-card-head"><span class="ret-step-num">03</span><h2>Exchange &amp; Refund Timeline</h2></div><ul class="ret-list">' +
+                        '<li>' + SVG.check + '<span>Approved exchanges or refunds are processed within <strong>24 to 72 hours</strong> after verification.</span></li>' +
+                        '<li>' + SVG.check + '<span>Prepaid orders (bKash, Nagad, Online Gateway) are refunded via the original payment method.</span></li>' +
+                    '</ul></div>' +
+                    '<div class="ret-actions">' + waBtnHtml +
+                        '<a href="/track" class="btn btn-outline">' + SVG.pkg + '<span>Track Order</span></a>' +
+                        '<a href="/" class="btn btn-outline">' + SVG.home + '<span>Back to Home</span></a>' +
+                    '</div>' +
                 '</div>';
         }
     }
