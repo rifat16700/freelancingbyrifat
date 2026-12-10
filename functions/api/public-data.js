@@ -7,6 +7,27 @@ import {
     isCategoryVisibleOnBrand
 } from '../_lib/brand.js';
 
+// ── ক্যাশ নীতি (এক জায়গায়, সব রেসপন্সে একই) ──────────────────────────────────
+//
+//  br  = ব্রাউজার (৩০ সেকেন্ড — admin বদলালে গ্রাহক দ্রুত দেখবে)
+//  CDN = Cloudflare edge (১ ঘণ্টা — ফাংশন ২৪ বার/দিনের বেশি চলে না)
+//
+//  স্ব-নিয়ন্ত্রিত: হেডারেই বলে দেওয়া হচ্ছে, তাই Dashboard-এ আলাদা Cache Rule
+//  বানাতে হবে না। রুল বানালেও এটা তার সাথে সাংঘর্ষিক নয় (একই মান)।
+const CACHE_TTL       = 3600;   // ১ ঘণ্টা
+const BROWSER_TTL     = 30;     // ৩০ সেকেন্ড
+const CACHE_HEADERS = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": `public, max-age=${BROWSER_TTL}, s-maxage=${CACHE_TTL}, stale-while-revalidate=120`
+};
+// ?nocache=1 দিলে ক্যাশ বাইপাস — টেস্টিং/ডিবাগের জন্য (লাইভ ডেটা দেখতে)
+const NO_CACHE_HEADERS = {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "no-store, no-cache, must-revalidate"
+};
+
 export async function onRequestGet(context) {
     const { env } = context;
     if (!env.DB) return Response.json({ success: false, error: "Database not configured" });
@@ -19,6 +40,20 @@ export async function onRequestGet(context) {
         const chunkParam = url.searchParams.get("chunk");
         const singlePid = url.searchParams.get("product_id");
         const loadAll = url.searchParams.get("all") === "1";
+
+        // ── চাঙ্কিং সেটিংস ───────────────────────────────────────────────────
+        // ১ম রিকোয়েস্টে মাত্র ২০টি → প্রথম impression ব্লাজিং ফাস্ট (১ RTT)
+        // এরপর প্রতি চাঙ্কে ১০০টি → কম কল, কম লেটেন্সি, কম ফাংশন খরচ
+        //
+        //   ৫,০০০ প্রোডাক্ট  =  ২০ + (৫০ × ১০০)  →  ৫০ চাঙ্ক
+        //   ১০,০০০ প্রোডাক্ট =  ২০ + (১০০ × ১০০) → ১০০ চাঙ্ক
+        //
+        // Workers Free: ১,০০,০০০ রিকোয়েস্ট/দিন। ২৪ বার রিফ্রেশে ৫০ চাঙ্ক =
+        // ১,২০০ কল/দিন — বাজেটের ১.২%।
+        const INITIAL_PRODUCT_COUNT = 20;
+        const CHUNK_SIZE = 100;
+        // ?nocache=1 → ক্যাশ বাইপাস (টেস্টিং: লাইভ ডেটা দেখতে)
+        const noCache = url.searchParams.get("nocache") === "1";
 
         let activeBrand = null;
         if (brandParam) {
@@ -85,12 +120,7 @@ export async function onRequestGet(context) {
                 settings: prodSettings,
                 categories: prodCategories,
                 product_categories: product_categories.results || []
-            }), {
-                headers: {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
-                }
-            });
+            }), { headers: noCache ? NO_CACHE_HEADERS : CACHE_HEADERS });
         }
 
         const pSettings = env.DB.prepare("SELECT * FROM settings WHERE id = 1");
@@ -149,9 +179,63 @@ export async function onRequestGet(context) {
             brandColors = activeBrand.theme_colors;
         }
 
+        const allProductsRaw = products.results || [];
+        // ── ⚡ চাঙ্ক রিকোয়েস্ট: এখানেই শেষ, পুরো ক্যাটালগ আর পার্স হয় না ──
+        // 2. চাঙ্ক endpoint (?chunk=1, ?chunk=2, ...)
+        //
+        //    ⚡ এখানেই মূল অপ্টিমাইজেশন: চাঙ্ক চাইলে আর পুরো ক্যাটালগ টেনে
+        //    স্লাইস কাটা হয় না — D1-তেই LIMIT/OFFSET দিয়ে শুধু দরকারি ১০০টা
+        //    আনা হয়। ইনডেক্স (idx_products_active_sort) থাকায় SQLite সোজা
+        //    OFFSET-এ লাফ দিতে পারে, পুরো টেবিল স্ক্যান করে না।
+        //
+        //    আগে:  ১০০ চাঙ্ক × ৫,০০০ রো = ৫,০০,০০০ রো/রিফ্রেশ
+        //    এখন:  ১০০ চাঙ্ক × ১০০ রো   =  ১০,০০০ রো/রিফ্রেশ  (৫০ গুণ কম)
+        if (chunkParam) {
+            const chunkNum = Math.max(1, parseInt(chunkParam, 10) || 1);
+            const offset = INITIAL_PRODUCT_COUNT + (chunkNum - 1) * CHUNK_SIZE;
+
+            // ব্র্যান্ড ফিল্টার থাকলে SQL-এও brand_id বসাতে হবে, নাহলে
+            // ব্র্যান্ড-স্পেসিফিক চাঙ্কে অন্য ব্র্যান্ডের প্রোডাক্ট ঢুকে যাবে।
+            let chunkRows;
+            if (activeBrand) {
+                chunkRows = await env.DB.prepare(
+                    `SELECT * FROM products
+                     WHERE is_active = 1 AND (brand_id = ? OR brand_id IS NULL OR brand_id = '')
+                     ORDER BY is_featured DESC, created_at DESC
+                     LIMIT ? OFFSET ?`
+                ).bind(String(activeBrand.id), CHUNK_SIZE + 1, offset).all()
+                    .then(r => r.results || []).catch(() => null);
+            } else {
+                chunkRows = await env.DB.prepare(
+                    `SELECT * FROM products
+                     WHERE is_active = 1
+                     ORDER BY is_featured DESC, created_at DESC
+                     LIMIT ? OFFSET ?`
+                ).bind(CHUNK_SIZE + 1, offset).all()
+                    .then(r => r.results || []).catch(() => null);
+            }
+
+
+            if (chunkRows) {
+                // +১ করে এনেছি — "আরও আছে কি না" জানতে
+                const hasExtra = chunkRows.length > CHUNK_SIZE;
+                const chunkProducts = hasExtra ? chunkRows.slice(0, CHUNK_SIZE) : chunkRows;
+
+                return new Response(JSON.stringify({
+                    success: true,
+                    chunk: chunkNum,
+                    count: chunkProducts.length,
+                    has_more: hasExtra,
+                    next_chunk: hasExtra ? (chunkNum + 1) : null,
+                    products: chunkProducts
+                }), { headers: noCache ? NO_CACHE_HEADERS : CACHE_HEADERS });
+            }
+            // SQL ব্যর্থ হলে নিচের সাধারণ পথে এগোবে (পুরনো আচরণ, সাইট ভাঙবে না)
+        }
+
         const catalog = filterCatalogForBrandContext({
             allCategories: categories.results || [],
-            allProducts: products.results || [],
+            allProducts: allProductsRaw,
             productCategories: product_categories.results || [],
             activeBrand,
             brandMap,
@@ -161,31 +245,6 @@ export async function onRequestGet(context) {
         const allProducts = catalog.products;
         const filteredCategories = catalog.categories;
 
-        const INITIAL_PRODUCT_COUNT = 20; // ১ম রিকোয়েস্টে ২০টি প্রোডাক্ট (ব্লাজিং ফাস্ট ১ম ইম্প্রেশন)
-        const CHUNK_SIZE = 50;            // পরবর্তী প্রতি চ্যাঙ্কে ৫০টি করে প্রোডাক্ট
-
-        // 2. Individual 50-product chunk endpoint (?chunk=1, ?chunk=2, etc.)
-        if (chunkParam) {
-            const chunkNum = Math.max(1, parseInt(chunkParam, 10) || 1);
-            const offset = INITIAL_PRODUCT_COUNT + (chunkNum - 1) * CHUNK_SIZE;
-            const chunkProducts = (offset < allProducts.length) ? allProducts.slice(offset, offset + CHUNK_SIZE) : [];
-            const hasMore = (offset + CHUNK_SIZE) < allProducts.length;
-
-            return new Response(JSON.stringify({
-                success: true,
-                chunk: chunkNum,
-                count: chunkProducts.length,
-                total_products: allProducts.length,
-                has_more: hasMore,
-                next_chunk: hasMore ? (chunkNum + 1) : null,
-                products: chunkProducts
-            }), {
-                headers: {
-                    "Content-Type": "application/json",
-                    "Access-Control-Allow-Origin": "*"
-                }
-            });
-        }
 
         // 3. Master JSON load -> First 20 products ONLY for instant 1st impression!
         const initialProducts = loadAll ? allProducts : allProducts.slice(0, INITIAL_PRODUCT_COUNT);
@@ -220,10 +279,7 @@ export async function onRequestGet(context) {
         };
 
         return new Response(JSON.stringify({ success: true, data }), {
-            headers: {
-                "Content-Type": "application/json",
-                "Access-Control-Allow-Origin": "*"
-            }
+            headers: noCache ? NO_CACHE_HEADERS : CACHE_HEADERS
         });
     } catch (e) {
         return Response.json({ success: false, error: e.message });

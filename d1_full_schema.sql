@@ -16,7 +16,7 @@ DROP TABLE IF EXISTS banners;
 CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT, base_price REAL DEFAULT 0, flash_sale_price REAL DEFAULT 0, flash_sale_end TEXT, variants TEXT DEFAULT '[]', gallery_images TEXT DEFAULT '[]', video_url TEXT, video_type TEXT DEFAULT 'auto', sku TEXT, is_active INTEGER DEFAULT 1, is_featured INTEGER DEFAULT 0, is_add_once INTEGER DEFAULT 0, tags TEXT DEFAULT '', seo_keywords TEXT DEFAULT '', seo_title TEXT DEFAULT '', seo_description TEXT DEFAULT '', slug TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT NOT NULL, icon_url TEXT, sort_order INTEGER DEFAULT 0, is_active INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE product_categories (product_id TEXT, category_id TEXT, PRIMARY KEY (product_id, category_id));
-CREATE TABLE orders (id TEXT PRIMARY KEY, customer_name TEXT, customer_phone TEXT, customer_email TEXT, division TEXT, district TEXT, upazila TEXT, address TEXT, cart_total REAL, delivery_charge REAL, discount REAL, subtotal REAL, addon_total REAL, promo_discount REAL, grand_total REAL, advance_payable REAL, final_total REAL, payment_method TEXT, payment_status TEXT DEFAULT 'Unpaid', payment_trx_id TEXT, payment_sender TEXT, status TEXT DEFAULT 'Pending', order_type TEXT DEFAULT 'delivery', items TEXT DEFAULT '[]', addons TEXT DEFAULT '[]', promo_code TEXT, transaction_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE orders (id TEXT PRIMARY KEY, customer_name TEXT, customer_phone TEXT, customer_email TEXT, division TEXT, district TEXT, upazila TEXT, address TEXT, cart_total REAL, delivery_charge REAL, discount REAL, subtotal REAL, addon_total REAL, promo_discount REAL, grand_total REAL, advance_payable REAL, final_total REAL, payment_method TEXT, payment_status TEXT DEFAULT 'Unpaid', payment_trx_id TEXT, payment_sender TEXT, status TEXT DEFAULT 'Pending', paid_amount REAL DEFAULT 0, verify_note TEXT DEFAULT '', verified_by TEXT DEFAULT '', verified_at TEXT DEFAULT '', order_type TEXT DEFAULT 'delivery', items TEXT DEFAULT '[]', addons TEXT DEFAULT '[]', promo_code TEXT, transaction_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE addons (id TEXT PRIMARY KEY, name TEXT NOT NULL, price REAL DEFAULT 0, icon TEXT, is_active INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE promos (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, type TEXT DEFAULT 'public', discount REAL DEFAULT 0, disc_type TEXT DEFAULT 'flat', disc_val REAL DEFAULT 0, max_cap REAL, min_spend REAL, del_reward TEXT DEFAULT 'none', del_disc_amount REAL, del_disc_cap REAL, applicable_products TEXT DEFAULT '[]', applicable_categories TEXT DEFAULT '[]', applicable_districts TEXT DEFAULT '[]', applicable_payments TEXT DEFAULT '[]', is_active INTEGER DEFAULT 1, usage_limit INTEGER, expires_at TEXT, is_repeated_config INTEGER DEFAULT 0, rep_type TEXT DEFAULT 'flat', rep_value REAL, rep_cap REAL, rep_expiry_days INTEGER, rep_min_spend REAL, rep_del_reward TEXT DEFAULT 'none', created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE reviews (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, customer_name TEXT, customer_phone TEXT, rating INTEGER DEFAULT 5, review_text TEXT, review_image TEXT, is_approved INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -42,3 +42,12 @@ ALTER TABLE home_sections ADD COLUMN brand_id TEXT DEFAULT NULL;
 ALTER TABLE orders ADD COLUMN brand_id TEXT DEFAULT NULL;
 ALTER TABLE orders ADD COLUMN order_group_id TEXT DEFAULT NULL;
 ALTER TABLE promos ADD COLUMN brand_id TEXT DEFAULT NULL;
+
+-- ── Chunking / lookup performance indexes (see migrations/sql-4-chunk-index.sql) ──
+CREATE INDEX IF NOT EXISTS idx_products_active_sort ON products(is_active, is_featured DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_products_slug ON products(slug);
+CREATE INDEX IF NOT EXISTS idx_products_sku  ON products(sku);
+CREATE INDEX IF NOT EXISTS idx_prodcats_category ON product_categories(category_id, product_id);
+CREATE INDEX IF NOT EXISTS idx_prodcats_product  ON product_categories(product_id);
+CREATE INDEX IF NOT EXISTS idx_products_brand ON products(brand_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);

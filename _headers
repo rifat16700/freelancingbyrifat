@@ -3,7 +3,67 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(self), microphone=(self), geolocation=()
-  Cache-Control: no-cache, no-store, must-revalidate
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Cache policy
+# ─────────────────────────────────────────────────────────────────────────────
+# আগে এখানে গ্লোবাল `Cache-Control: no-cache, no-store, must-revalidate` ছিল।
+# সেটা Cloudflare edge cache সম্পূর্ণ নিষ্ক্রিয় করত — অথচ /public-data ইচ্ছে করেই
+# ৫ মিনিট edge-cached হওয়ার কথা, আর AlwaysData-র CPU বাঁচানোর একমাত্র উপায় ওটাই।
+# তাই:
+#   • API ও লগইন-জাতীয় রুট → no-store (নিচে আলাদা ব্লকে)
+#   • বাকি সব (HTML, CSS, JS, ছবি) → ক্যাশযোগ্য, নাহলে প্রতি ভিজিটে AlwaysData/CF
+#     পূর্ণ রেসপন্স পাঠাবে।
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Sensitive: কখনো ক্যাশ নয়
+#
+#  ⚠️ গুরুত্বপূর্ণ: এখানে /api/* দেওয়া যাবে না।
+#     /api/public-data, /api/checkout-data, /api/public-reviews এই তিনটার
+#     ক্যাশ হেডার ফাংশন নিজেই ঠিক করে (s-maxage=3600 = ১ ঘণ্টা)।
+#     /api/* দিয়ে ঢেকে দিলে ওই ১ ঘণ্টার ক্যাশ নিষ্ক্রিয় হয়ে যাবে।
+#
+#     তাই এখানে শুধু স্পষ্টভাবে লেখা রুট — যা কখনো ক্যাশ হওয়া উচিত নয়।
+/api/admin/*
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/save-order
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/save-review
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/verify-promo
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/verify-token
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/admin-login
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/d1-query
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/update-*
+  Cache-Control: no-store, no-cache, must-revalidate
+/api/delete-*
+  Cache-Control: no-store, no-cache, must-revalidate
+/admin/*
+  Cache-Control: no-store, no-cache, must-revalidate
+
+# ─── ⚠️ এখানে /public-data, /checkout-data, /public-reviews-এর কোনো সেটিং নেই ───
+#
+# কেন: ওই তিনটা রুট _redirects দিয়ে প্রক্সিতে যায়। রিডাইরেক্টের পর রেসপন্সটা
+# AlwaysData-র, তাই Cloudflare Dashboard-এর Cache Rule-ই একমাত্র নিয়ন্ত্রক।
+# এখানে (Pages _headers) আবার ক্যাশ হেডার দিলে দুই জায়গায় দুই মান হবে —
+# আর কোনটা জিতবে তা অনুমানসাপেক্ষ। তাই নিয়ন্ত্রণ এক জায়গায়: Cache Rules।
+#
+# এখানে যা WAS: /public-data → s-maxage=300, /checkout-data → no-store।
+# দুটোই সরানো হয়েছে। (ভুল ছিল আমার দিক থেকে।)
+
+# Static assets — দীর্ঘ ক্যাশ (build.js ?v= দিয়ে cache-bust করে)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# HTML — ছোট ক্যাশ, নাহলে নতুন দাম/স্টক দেখতে দেরি হবে
+/*.html
+  Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=30
+/
+  Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=30
 
 # Junk/demo/tool pages — keep out of Google index (duplicate/thin content)
 /appwrite-schema-builder.html

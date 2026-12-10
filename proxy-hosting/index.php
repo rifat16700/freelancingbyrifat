@@ -403,6 +403,19 @@ function verifyOtpChallenge($challengeId, $otpCode, $expectedPurpose = null) {
                 $errOut = 'ভিন্ন ব্রাউজার থেকে OTP ব্যবহার করা যাবে না।';
                 continue;
             }
+            // ── IP Binding ────────────────────────────────────────────────
+            // OTP যে IP থেকে চাওয়া হয়েছে, শুধু সেই IP-ই ভেরিফাই করতে পারবে।
+            // অন্য IP (VPS/Proxy দিয়ে) চেষ্টা করলে OTP সঠিক হলেও রিজেক্ট।
+            if (!empty($c['ip']) && $c['ip'] !== 'unknown'
+                && !hash_equals((string)$c['ip'], getClientIpAddr())) {
+                $errOut = 'এই OTP অন্য নেটওয়ার্ক/IP থেকে ব্যবহার করা যাবে না।'
+                        . ' আগে যে ডিভাইস/নেটওয়ার্ক থেকে কোড চেয়েছিলেন সেখান থেকেই দিন।';
+                appendAuditLog(
+                    'anonymous', 'anonymous', 'LOGIN_OTP_IP_MISMATCH', 'admin-login',
+                    'expected_ip=' . $c['ip'] . ' got_ip=' . getClientIpAddr()
+                );
+                continue;
+            }
             if (verifySecretPbkdf2($otpCode, $c['otp_hash'] ?? '')) {
                 $matched = $c;
                 continue; // Consume one-time OTP immediately
@@ -1742,8 +1755,17 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
         $addonsStr = is_string($ord['addons'] ?? null) ? $ord['addons'] : json_encode($ord['addons'] ?? [], JSON_UNESCAPED_UNICODE);
         $statusVal = $adminPayload ? ($ord['status'] ?? 'Pending') : 'Pending';
         $payStatus = $ord['payment_status'] ?? 'Unpaid';
-        if (!$adminPayload && !in_array($payStatus, ['Unpaid', 'Paid', 'Advance Paid', 'Pending Verification'], true)) {
-            $payStatus = 'Unpaid';
+        // ── কাস্টমার কখনোই নিজে 'Paid' বলতে পারবে না ────────────────────────
+        //    আগে anonymous অর্ডারে 'Paid' অনুমোদিত ছিল। এখন কাস্টমার শুধু
+        //    'Unpaid' বা 'Paid Pending' (advance/manual payment দিলে) পাঠাতে পারে।
+        //    আসল Paid/Partial হবে শুধু admin-এর update-payment-status দিয়ে।
+        if (!$adminPayload) {
+            if (in_array($payStatus, ['Paid', 'Partial', 'Advance Paid'], true)) {
+                $payStatus = 'Paid Pending';
+            }
+            if (!in_array($payStatus, ['Unpaid', 'Paid Pending'], true)) {
+                $payStatus = 'Unpaid';
+            }
         }
 
         // Strict server-side promo validation & usage_limit enforcement for customer orders
@@ -1796,6 +1818,11 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
             d1Exec("ALTER TABLE orders ADD COLUMN brand_id TEXT DEFAULT NULL");
             d1Exec("ALTER TABLE orders ADD COLUMN order_group_id TEXT DEFAULT NULL");
             d1Exec("ALTER TABLE orders ADD COLUMN payment_proof TEXT DEFAULT NULL");
+            // Payment verification columns (কত টাকা সত্যিই এসেছে — admin যাচাই করে)
+            d1Exec("ALTER TABLE orders ADD COLUMN paid_amount REAL DEFAULT 0");
+            d1Exec("ALTER TABLE orders ADD COLUMN verify_note TEXT DEFAULT ''");
+            d1Exec("ALTER TABLE orders ADD COLUMN verified_by TEXT DEFAULT ''");
+            d1Exec("ALTER TABLE orders ADD COLUMN verified_at TEXT DEFAULT ''");
             $res = d1Exec($sql, $params);
             if (!$res['success']) {
                 http_response_code(500);
@@ -1815,11 +1842,31 @@ if (strpos($endpoint, 'save-order') !== false && $method === 'POST') {
 }
 
 // ----------------------------------------------------------------------------
-// USER WRITE ROUTE 3: POST /api/update-payment-status (Gateway/Payment Update)
+// USER WRITE ROUTE 3: POST /api/update-payment-status
+//   • Admin token বাধ্যতামূলক — কোনো anonymous/Payment-Gateway write নয়।
+//   • নতুন Payment Logic:
+//       Paid Pending → admin যাচাইয়ের অপেক্ষা (আজকের 'Pending Verification')
+//       Paid         → admin যাচাই শেষ
+//       Partial      → কম টাকা এসেছে, বাকিটা COD-এর মতো delivery-তে
+//       Unpaid       → কিছুই আসেনি
+//   • Order Status: Pending → Confirmed → Shipped → Delivered, অথবা Cancelled
 // ----------------------------------------------------------------------------
 if (strpos($endpoint, 'update-payment-status') !== false && $method === 'POST') {
     header('Cache-Control: no-store, no-cache, must-revalidate');
-    $body   = readJsonBody();
+    $body         = readJsonBody();
+    $adminPayload = verifyAdminToken(getRequestAdminToken($body));
+    if (!$adminPayload) {
+        appendAuditLog('anonymous', 'anonymous', 'UNAUTHORIZED_WRITE', 'update-payment-status', getClientIpAddr());
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized: Valid Admin session token required.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!hasStaffPermission($adminPayload, 'orders', 'edit')) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Forbidden: Missing permission (orders.edit).'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     $upData = (isset($body['upData']) && is_array($body['upData'])) ? $body['upData'] : $body;
     $id     = trim((string)($body['id'] ?? ''));
     if ($id === '') {
@@ -1827,16 +1874,66 @@ if (strpos($endpoint, 'update-payment-status') !== false && $method === 'POST') 
         echo json_encode(['success' => false, 'error' => 'Order ID required']);
         exit;
     }
-    $payStatus = (string)($upData['payment_status'] ?? 'Paid');
+
+    $PAY_STATUSES  = ['Unpaid', 'Paid Pending', 'Paid', 'Partial', 'Advance Paid', 'Pending Verification'];
+    $ORDER_STATUSES = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+
+    $payStatus = (string)($upData['payment_status'] ?? '');
     $payTrx    = (string)($upData['payment_trx_id'] ?? '');
-    $status    = (string)($upData['status'] ?? 'Confirmed');
-    if (!in_array($status, ['Pending', 'Confirmed'], true)) {
-        $status = 'Confirmed';
+    $status    = (string)($upData['status'] ?? '');
+    $note      = trim((string)($upData['verify_note'] ?? ''));
+
+    // ── নতুন Payment Logic: admin "কত টাকা এসেছে" লিখবে, status নিজে হিসাব হবে ─
+    //    $upData['paid_amount'] দিলে payment_status আর হাতে সেট করতে হবে না।
+    $hasPaidAmount = array_key_exists('paid_amount', $upData);
+    $paidAmount    = $hasPaidAmount ? (float)$upData['paid_amount'] : null;
+
+    if ($hasPaidAmount) {
+        $orderRow = d1Query("SELECT grand_total FROM orders WHERE id = ? LIMIT 1", [$id]);
+        $grandTotal = (float)($orderRow[0]['grand_total'] ?? 0);
+        if ($paidAmount <= 0) {
+            $payStatus = 'Unpaid';
+        } elseif ($grandTotal > 0 && $paidAmount >= $grandTotal - 0.01) {
+            $payStatus = 'Paid';
+        } else {
+            // কম টাকা এসেছে → বাকিটা COD-এর মতো delivery-তে
+            $payStatus = 'Partial';
+        }
     }
-    $res = d1Exec(
-        "UPDATE orders SET payment_status = ?, payment_trx_id = ?, status = ? WHERE id = ?",
-        [$payStatus, $payTrx, $status, $id]
-    );
+
+    if ($payStatus === '')                   $payStatus = 'Unpaid';
+    if (!in_array($payStatus, $PAY_STATUSES, true)) $payStatus = 'Unpaid';
+    if ($status === '')                      $status = 'Pending';
+    if (!in_array($status, $ORDER_STATUSES, true))  $status = 'Pending';
+
+    // 'Paid'/'Partial' সেট করতে হলে প্রমাণ লাগবে (TrxID বা verify_note)
+    if (in_array($payStatus, ['Paid', 'Partial'], true) && $payTrx === '' && $note === '') {
+        http_response_code(400);
+        echo json_encode([
+            'success' => false,
+            'error'   => 'Paid/Partial সেট করতে হলে payment_trx_id অথবা verify_note দিতে হবে।'
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $nowIso  = gmdate('c');
+    $adminId = (string)($adminPayload['sub'] ?? ($adminPayload['username'] ?? 'admin'));
+
+    if ($hasPaidAmount) {
+        $res = d1Exec(
+            "UPDATE orders SET payment_status = ?, payment_trx_id = ?, status = ?,
+                    paid_amount = ?, verify_note = ?, verified_by = ?, verified_at = ?
+             WHERE id = ?",
+            [$payStatus, $payTrx, $status, $paidAmount, $note, $adminId, $nowIso, $id]
+        );
+    } else {
+        $res = d1Exec(
+            "UPDATE orders SET payment_status = ?, payment_trx_id = ?, status = ?,
+                    verify_note = ?, verified_by = ?, verified_at = ?
+             WHERE id = ?",
+            [$payStatus, $payTrx, $status, $note, $adminId, $nowIso, $id]
+        );
+    }
     echo json_encode(['success' => $res['success'], 'result' => [['results' => $res['results']]], 'error' => $res['error'] ?? null]);
     exit;
 }

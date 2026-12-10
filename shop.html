@@ -572,7 +572,7 @@ document.addEventListener('DOMContentLoaded', function() {
             } catch(e) {}
 
             // 1. Primary request: call /public-data on our domain (Triggers Cloudflare 5-min Edge Cache!)
-            const primaryUrl = window.BRAND ? window.BRAND.api("/public-data") : "/public-data";
+            const primaryUrl = window.BRAND ? window.BRAND.api("/api/public-data") : "/api/public-data";
             try {
                 const res = await fetch(primaryUrl).then(r => r.json());
                 if (res && res.success && res.data) {
@@ -582,34 +582,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch(e) {}
 
-            // 2. Direct proxy fallback if Cloudflare cache miss or domain error
-            const apiBase = (CONFIG.PROXY_API_URL || "").replace(/\/+$/, "");
-            if (apiBase) {
-                try {
-                    const pUrl = window.BRAND ? window.BRAND.api(apiBase + "/public-data") : (apiBase + "/public-data");
-                    const pRes = await fetch(pUrl).then(r => r.json());
-                    if (pRes && pRes.success && pRes.data) {
-                        saveMasterJson5m(pRes.data);
-                        if (window.BRAND) window.BRAND.registerPublicData(pRes.data);
-                        return pRes.data;
-                    }
-                } catch(e) {}
-            }
-
-            // 3. Fallback to /public_data.json or legacy /api/public-data
+            // ২. স্ট্যাটিক ফলব্যাক — AlwaysData-তে ব্রাউজার আর যায় না
             try {
                 const fRes = await fetch("/public_data.json").then(r => r.json());
                 const fData = fRes.data || fRes;
                 if (fData && (fData.products || fData.product_chunks)) return fData;
-            } catch(e) {}
-            try {
-                const fbUrl = window.BRAND ? window.BRAND.api("/api/public-data") : "/api/public-data";
-                const fbRes = await fetch(fbUrl).then(r => r.json());
-                if (fbRes && fbRes.success && fbRes.data) {
-                    saveMasterJson5m(fbRes.data);
-                    if (window.BRAND) window.BRAND.registerPublicData(fbRes.data);
-                    return fbRes.data;
-                }
             } catch(e) {}
 
             try {
@@ -729,24 +706,22 @@ document.addEventListener('DOMContentLoaded', function() {
         // ── Progressive 50-Product Chunk Loader (Zero-Wait Background Stream + Scroll Fallback) ──
         if (window.__pubDataMeta && window.__pubDataMeta.has_more) {
             (function streamShopChunks() {
+                // ── ৭ লেনের চাঙ্ক স্ট্রিমার (index.html-এর মতো) ──
+                var LANES = 7;
                 var nextChunk = window.__pubDataMeta.next_chunk || 1;
-                var isStreaming = false;
 
-                async function fetchNextShopChunk() {
-                    if (!nextChunk || isStreaming) return;
-                    isStreaming = true;
+                async function runShopLane() {
+                    while (nextChunk) {
+                    var myChunk = nextChunk;
+                    nextChunk = null;
                     try {
-                        var chunkPath = "/public-data?chunk=" + nextChunk;
+                        var chunkPath = "/api/public-data?chunk=" + myChunk;
                         var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
                         var res = null;
                         try {
                             res = await fetch(chunkUrl).then(function(r) { return r.json(); });
                         } catch(e) {
-                            var apiBase = (CONFIG.PROXY_API_URL || "").replace(/\/+$/, "");
-                            if (apiBase) {
-                                var pUrl = window.BRAND ? window.BRAND.api(apiBase + chunkPath) : (apiBase + chunkPath);
-                                res = await fetch(pUrl).then(function(r) { return r.json(); });
-                            }
+                            console.warn('Chunk fetch failed:', e);
                         }
 
                         if (res && res.success && Array.isArray(res.products) && res.products.length > 0) {
@@ -774,31 +749,29 @@ document.addEventListener('DOMContentLoaded', function() {
                             }
 
                             if (res.has_more && res.next_chunk) {
-                                nextChunk = res.next_chunk;
-                                isStreaming = false;
-                                setTimeout(fetchNextShopChunk, 80);
+                                if (!nextChunk) nextChunk = res.next_chunk;
                             } else {
                                 nextChunk = null;
-                                isStreaming = false;
                             }
                         } else {
                             nextChunk = null;
-                            isStreaming = false;
                         }
                     } catch(err) {
-                        console.warn('Shop background chunk load error:', err);
-                        isStreaming = false;
+                        console.warn('Shop chunk load error:', err);
+                        if (!nextChunk) nextChunk = myChunk;
+                        return;
+                    }
                     }
                 }
 
-                // Start background stream 200ms after initial 20 products render
-                setTimeout(fetchNextShopChunk, 200);
+                // ৭টা লেন একসাথে চালু
+                for (var _li = 0; _li < LANES; _li++) runShopLane();
 
                 // Keep scroll trigger as fallback
                 window.addEventListener('scroll', function() {
-                    if (nextChunk && !isStreaming) {
+                    if (nextChunk) {
                         if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600) {
-                            fetchNextShopChunk();
+                            runShopLane();
                         }
                     }
                 }, { passive: true });

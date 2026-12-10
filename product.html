@@ -603,6 +603,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 } catch(e) {}
 
                 if (!freshReviews) {
+                    // ফাংশন থেকে রিভিউ না এলে AlwaysData থেকে চেষ্টা (সরাসরি, ক্যাশ ছাড়া)
                     const apiBase = (CONFIG.PROXY_API_URL || "").replace(/\/+$/, "");
                     if (apiBase) {
                         try {
@@ -702,26 +703,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch(e) {}
 
-            // Direct proxy fallback if Cloudflare cache miss or domain error
-            const apiBase = (CONFIG.PROXY_API_URL || "").replace(/\/+$/, "");
-            if (apiBase) {
-                try {
-                    const pUrl = window.BRAND ? window.BRAND.api(apiBase + singleQuery) : (apiBase + singleQuery);
-                    const pRes = await fetch(pUrl).then(r => r.json());
-                    if (pRes && pRes.success && pRes.product) {
-                        if (window.BRAND) {
-                            window.BRAND.registerPublicData({
-                                brand: pRes.brand,
-                                brands: pRes.brands,
-                                products: [pRes.product].concat(pRes.related_products || [])
-                            });
-                        }
-                        return pRes;
-                    }
-                } catch(e) {}
-            }
-
-            // Legacy /api/ fallback
+            // AlwaysData-তে সরাসরি যাওয়া বন্ধ। নিচের /api/ রুটই ফলব্যাক।
             try {
                 const legacyPath = "/api/public-data?product_id=" + encodeURIComponent(id);
                 const fbUrl = window.BRAND ? window.BRAND.api(legacyPath) : legacyPath;

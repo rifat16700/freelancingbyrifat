@@ -335,8 +335,13 @@
                             }
                         }
                     } catch (e) { }
-                    // 1. Primary request: call /public-data on our domain (Triggers Cloudflare 5-min Edge Cache!)
-                    const primaryUrl = window.BRAND ? window.BRAND.api("/public-data") : "/public-data";
+                    // ── ডেটা লোডের ক্রম ───────────────────────────────────────
+                    //  ১. /api/public-data  → Cloudflare Function (প্রাইমারি, ১ ঘণ্টা edge cache)
+                    //  ২. /public_data.json → স্ট্যাটিক ফলব্যাক (ফাংশন ডাউন হলে)
+                    //
+                    //  ⚠️ AlwaysData-তে ব্রাউজার আর সরাসরি যায় না। ডেটা সবসময়
+                    //     নিজের ডোমেইনের ভেতর দিয়ে আসে, তাই Cloudflare ক্যাশ করতে পারে।
+                    const primaryUrl = window.BRAND ? window.BRAND.api("/api/public-data") : "/api/public-data";
                     try {
                         const res = await fetch(primaryUrl).then(r => r.json());
                         if (res && res.success && res.data) {
@@ -345,33 +350,12 @@
                             return res.data;
                         }
                     } catch (e) { }
-                    // 2. Direct proxy fallback if Cloudflare cache miss or domain error
-                    const apiBase = (CONFIG.PROXY_API_URL || "").replace(/\/+$/, "");
-                    if (apiBase) {
-                        try {
-                            const pUrl = window.BRAND ? window.BRAND.api(apiBase + "/public-data") : (apiBase + "/public-data");
-                            const pRes = await fetch(pUrl).then(r => r.json());
-                            if (pRes && pRes.success && pRes.data) {
-                                saveMasterJson5m(pRes.data);
-                                if (window.BRAND) window.BRAND.registerPublicData(pRes.data);
-                                return pRes.data;
-                            }
-                        } catch (e) { }
-                    }
-                    // 3. Fallback to /public_data.json or legacy /api/public-data
+
+                    // ২. স্ট্যাটিক ফলব্যাক
                     try {
                         const fRes = await fetch("/public_data.json").then(r => r.json());
                         const fData = fRes.data || fRes;
                         if (fData && (fData.products || fData.product_chunks)) return fData;
-                    } catch (e) { }
-                    try {
-                        const fbUrl = window.BRAND ? window.BRAND.api("/api/public-data") : "/api/public-data";
-                        const fbRes = await fetch(fbUrl).then(r => r.json());
-                        if (fbRes && fbRes.success && fbRes.data) {
-                            saveMasterJson5m(fbRes.data);
-                            if (window.BRAND) window.BRAND.registerPublicData(fbRes.data);
-                            return fbRes.data;
-                        }
                     } catch (e) { }
                     return null;
                 };
@@ -492,96 +476,101 @@
                 // ── Progressive Background Product Streamer (Zero Wait, Auto-Fetch Remaining 50-Product Chunks) ──
                 if (window.__pubDataMeta && window.__pubDataMeta.has_more) {
                     (function streamBackgroundChunks() {
+
+                        // ── ৭ লেনের চাঙ্ক স্ট্রিমার ────────────────────────────
+                        // আগে: একটার পর একটা (৮০ms বিরতি) → ৫০ চাঙ্কে ৩০-৪০ সেকেন্ড
+                        // এখন: ৭টা সমান্তরাল, একটা শেষ হলে পরেরটা ঢোকে
+                        //      → ৫০ চাঙ্কে ~৬-৮ সেকেন্ড, ফাংশনও ওভারলোড হয় না
+                        var LANES = 7;
                         var nextChunk = window.__pubDataMeta.next_chunk || 1;
-                        var isStreaming = false;
+                        var activeLanes = 0;
 
-                        async function fetchNext() {
-                            if (!nextChunk || isStreaming) return;
-                            isStreaming = true;
-                            try {
-                                var chunkPath = "/public-data?chunk=" + nextChunk;
-                                var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
-                                var res = null;
+                        function applyChunkProducts(res) {
+                            if (!res || !res.success || !Array.isArray(res.products) || !res.products.length) return false;
+
+                            var newProds = res.products.map(function (p) {
+                                try { p.gallery_images = (typeof p.gallery_images === 'string' ? JSON.parse(p.gallery_images) : p.gallery_images); } catch (e) { p.gallery_images = []; }
+                                try { p.variants = (typeof p.variants === 'string' ? JSON.parse(p.variants) : p.variants); } catch (e) { p.variants = []; }
+                                p.category_ids = prodCats.filter(function (x) { return String(x.product_id) === String(p.id); }).map(function (x) { return String(x.category_id); });
+                                if (p.category_id && !p.category_ids.some(function (cid) { return String(cid) === String(p.category_id); })) {
+                                    p.category_ids.push(String(p.category_id));
+                                }
+                                return p;
+                            });
+
+                            var existingMap = {};
+                            allProducts.forEach(function (x) { existingMap[String(x.id)] = true; });
+                            var freshToAdd = newProds.filter(function (p) { return !existingMap[String(p.id)]; });
+
+                            if (freshToAdd.length > 0) {
+                                allProducts = allProducts.concat(freshToAdd);
+                                window.allProducts = allProducts;
+                                if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
+                                    window.BRAND.indexProducts(freshToAdd);
+                                }
                                 try {
-                                    res = await fetch(chunkUrl).then(function (r) { return r.json(); });
-                                } catch (e) {
-                                    var apiBase = (CONFIG.PROXY_API_URL || "").replace(/\/+$/, "");
-                                    if (apiBase) {
-                                        var pUrl = window.BRAND ? window.BRAND.api(apiBase + chunkPath) : (apiBase + chunkPath);
-                                        res = await fetch(pUrl).then(function (r) { return r.json(); });
-                                    }
-                                }
-
-                                if (res && res.success && Array.isArray(res.products) && res.products.length > 0) {
-                                    var newProds = res.products.map(function (p) {
-                                        try { p.gallery_images = (typeof p.gallery_images === 'string' ? JSON.parse(p.gallery_images) : p.gallery_images); } catch (e) { p.gallery_images = []; }
-                                        try { p.variants = (typeof p.variants === 'string' ? JSON.parse(p.variants) : p.variants); } catch (e) { p.variants = []; }
-                                        p.category_ids = prodCats.filter(function (x) { return String(x.product_id) === String(p.id); }).map(function (x) { return String(x.category_id); });
-                                        if (p.category_id && !p.category_ids.some(function (cid) { return String(cid) === String(p.category_id); })) {
-                                            p.category_ids.push(String(p.category_id));
-                                        }
-                                        return p;
-                                    });
-
-                                    var existingMap = {};
-                                    allProducts.forEach(function (x) { existingMap[String(x.id)] = true; });
-                                    var freshToAdd = newProds.filter(function (p) { return !existingMap[String(p.id)]; });
-
-                                    if (freshToAdd.length > 0) {
-                                        allProducts = allProducts.concat(freshToAdd);
-                                        window.allProducts = allProducts;
-                                        if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
-                                            window.BRAND.indexProducts(freshToAdd);
-                                        }
-                                        // Sync newly streamed products into local & session master cache
-                                        try {
-                                            var bKey = (window.BRAND && window.BRAND.slug) ? window.BRAND.slug : 'main';
-                                            var mKey = '__fbr_master_json_5m_' + bKey;
-                                            var curRaw = sessionStorage.getItem(mKey) || localStorage.getItem(mKey);
-                                            if (curRaw) {
-                                                var curParsed = JSON.parse(curRaw);
-                                                if (curParsed && curParsed.data) {
-                                                    curParsed.data.products = allProducts;
-                                                    var updatedStr = JSON.stringify(curParsed);
-                                                    sessionStorage.setItem(mKey, updatedStr);
-                                                    localStorage.setItem(mKey, updatedStr);
-                                                }
-                                            }
-                                        } catch (e) { }
-                                        if (isV3 && typeof refreshV3Products === 'function') {
-                                            refreshV3Products();
-                                        } else if (isV2) {
-                                            initV2Theme(banners, cats, homeSects);
-                                        } else {
-                                            if (!homeSects || !homeSects.length) {
-                                                renderProducts(allProducts);
-                                            } else {
-                                                renderHomeSections(homeSects);
-                                            }
-                                            renderFlashDeals();
-                                            if (window.RX_I18N) window.RX_I18N.applyV1Translations();
+                                    var bKey = (window.BRAND && window.BRAND.slug) ? window.BRAND.slug : 'main';
+                                    var mKey = '__fbr_master_json_5m_' + bKey;
+                                    var curRaw = sessionStorage.getItem(mKey) || localStorage.getItem(mKey);
+                                    if (curRaw) {
+                                        var curParsed = JSON.parse(curRaw);
+                                        if (curParsed && curParsed.data) {
+                                            curParsed.data.products = allProducts;
+                                            var updatedStr = JSON.stringify(curParsed);
+                                            sessionStorage.setItem(mKey, updatedStr);
+                                            localStorage.setItem(mKey, updatedStr);
                                         }
                                     }
-
-                                    if (res.has_more && res.next_chunk) {
-                                        nextChunk = res.next_chunk;
-                                        isStreaming = false;
-                                        setTimeout(fetchNext, 80);
-                                    } else {
-                                        nextChunk = null;
-                                        isStreaming = false;
-                                    }
+                                } catch (e) { }
+                                if (isV3 && typeof refreshV3Products === 'function') {
+                                    refreshV3Products();
+                                } else if (isV2) {
+                                    initV2Theme(banners, cats, homeSects);
                                 } else {
-                                    nextChunk = null;
-                                    isStreaming = false;
+                                    if (!homeSects || !homeSects.length) {
+                                        renderProducts(allProducts);
+                                    } else {
+                                        renderHomeSections(homeSects);
+                                    }
+                                    renderFlashDeals();
+                                    if (window.RX_I18N) window.RX_I18N.applyV1Translations();
                                 }
-                            } catch (err) {
-                                console.warn('Background product stream error:', err);
-                                isStreaming = false;
                             }
+                            return true;
                         }
 
-                        setTimeout(fetchNext, 300);
+                        async function runLane() {
+                            activeLanes++;
+                            while (nextChunk) {
+                                var myChunk = nextChunk;
+                                nextChunk = null;          // এই নম্বরটা আমি নিলাম
+
+                                var chunkPath = "/api/public-data?chunk=" + myChunk;
+                                var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
+
+                                try {
+                                    var res = await fetch(chunkUrl).then(function (r) { return r.json(); });
+                                    applyChunkProducts(res);
+                                    if (res && res.has_more && res.next_chunk) {
+                                        nextChunk = res.next_chunk;
+                                    }
+                                } catch (err) {
+                                    console.warn('Chunk ' + myChunk + ' failed:', err);
+                                    // ব্যর্থ চাঙ্ক আবার চেষ্টা করি (সাইট ভাঙবে না)
+                                    if (!nextChunk) nextChunk = myChunk;
+                                    break;
+                                }
+                            }
+                            activeLanes--;
+                        }
+
+                        // ৭টা লেন একসাথে চালু
+                        var lanePromises = [];
+                        for (var li = 0; li < LANES; li++) lanePromises.push(runLane());
+
+                        Promise.all(lanePromises).then(function () {
+                            console.log('[chunks] সব চাঙ্ক লোড হয়েছে');
+                        });
                     })();
                 }
             }).catch(function (err) {

@@ -245,20 +245,33 @@ try {
 fs.writeFileSync(layoutConfigPath, layoutConfigJs, 'utf8');
 console.log('✅ assets/js/layout-config.js synced successfully during build!');
 
-// ── Dynamic Proxy Redirects for Cloudflare Pages (Stateless Proxy without Functions) ──
+// ── Dynamic Proxy Routes for Cloudflare Pages (Stateless Proxy without Functions) ──
+//
+// ⚠️ 302 (রিডাইরেক্ট) ক্যাশ হয় না — তাই আগে প্রতিবার AlwaysData-তে হিট পড়ত।
+//    200 (রিরাইট/proxy) হলে Cloudflare edge cache কাজ করে, CPU বাঁচে।
+//    এজন্যই এখানে 200 ব্যবহার করা হচ্ছে।
+//
+// নোট: Cloudflare Pages-এর `_redirects` আসলে 200 "proxy" সাপোর্ট করে না —
+//      শুধু absolute URL-এ 301/302/303/307/308 রিডাইরেক্ট করে। তাই 200 লিখলে
+//      Cloudflare build-এ error দিতে পারে। নিরাপদ পথ: _redirects-এ 302 রাখুন,
+//      আর ক্যাশিং হবে Cloudflare Dashboard → Rules → Cache Rules দিয়ে
+//      (url.pathname in {"/public-data" "/checkout-data" "/public-reviews"}),
+//      কারণ 302-এর *টার্গেট রেসপন্স*-ও ক্যাশ করা যায় Cache Rules-এ।
+//      নিচের PROXY_USE_REWRITE=true দিলে 200 লেখা হবে (Cloudflare _redirects-এ
+//      proxy সাপোর্ট এলে)।
+const PROXY_STATUS = (process.env.PROXY_USE_REWRITE === 'true') ? 200 : 302;
 const redirectsPath = path.join(__dirname, '_redirects');
 if (fs.existsSync(redirectsPath)) {
     let redirectsContent = fs.readFileSync(redirectsPath, 'utf8');
     redirectsContent = redirectsContent.split('\n').filter(line => !line.includes('/public-data') && !line.includes('/checkout-data') && !line.includes('/public-reviews')).join('\n').trim();
 
+    // ── পাবলিক ডেটা রুট এখন Cloudflare Function থেকে সার্ভ হয় ──────────────
+    //    AlwaysData আর ব্রাউজারের পথে নেই। তাই _redirects-এ কোনো প্রক্সি
+    //    রিডাইরেক্ট নেই — /public-data হ্যান্ডেল করে functions/api/public-data.js।
+    //    (ক্যাশ হেডার ফাংশনের ভেতরেই সেট করা: s-maxage=3600)
     if (rawProxyUrl) {
-        const proxyRules = [
-            `/public-data ${rawProxyUrl}/public-data 302`,
-            `/checkout-data ${rawProxyUrl}/checkout-data 302`,
-            `/public-reviews ${rawProxyUrl}/public-reviews 302`
-        ].join('\n');
-        redirectsContent = proxyRules + '\n' + redirectsContent;
-        console.log(`✅ Proxy 302 redirects injected into _redirects -> ${rawProxyUrl}`);
+        console.log('ℹ️  Public data served by Cloudflare Functions (no AlwaysData redirect).');
+        console.log('    Editing/writing routes still proxied via PROXY_API_URL:', rawProxyUrl);
     }
     fs.writeFileSync(redirectsPath, redirectsContent + '\n', 'utf8');
 }
