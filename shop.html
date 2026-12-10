@@ -323,7 +323,7 @@
     <a href="/" class="navbar-brand"><span id="navBrand">Shop</span></a>
     <div class="navbar-search">
         <span class="search-icon"><i data-lucide="search" class="lucide-icon"></i></span>
-        <input type="text" placeholder="Search products..." id="searchInput" oninput="applyFilters(); toggleSearchClear();">
+        <input type="text" placeholder="Search products..." id="searchInput" oninput="applyFilters(); toggleSearchClear(); scheduleShopRemoteSearch();" onkeydown="if(event.key==='Enter'){event.preventDefault();fetchAlwaysDataSearch(this.value, true);}" autocomplete="off">
         <button type="button" id="searchClearBtn" onclick="clearSearch()" aria-label="Clear search" style="display:none; position:absolute; right:12px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--text-muted); font-size:16px; cursor:pointer; padding:4px; line-height:1;">✕</button>
     </div>
     <div class="navbar-actions">
@@ -508,6 +508,103 @@
 
 <script>
 var allProducts = [], allCategories = [], activeCatId = '';
+var _shopPcLinks = [];
+var _shopRemoteMatchMap = {};
+var _shopSearchTimer = null;
+var _shopSearchAbort = null;
+
+function mergeShopProducts(incomingList, pcLinks, matchQueryLower) {
+    if (!Array.isArray(incomingList) || !incomingList.length) return 0;
+    if (Array.isArray(pcLinks) && pcLinks.length) _shopPcLinks = pcLinks;
+    var pc = _shopPcLinks || [];
+    var existingMap = {};
+    allProducts.forEach(function(x) { existingMap[String(x.id)] = true; });
+    var fresh = [];
+    var idSet = matchQueryLower ? (_shopRemoteMatchMap[matchQueryLower] || {}) : null;
+
+    incomingList.forEach(function(raw) {
+        if (!raw || !raw.id) return;
+        var pid = String(raw.id);
+        if (idSet) idSet[pid] = true;
+        if (existingMap[pid]) return;
+        existingMap[pid] = true;
+
+        try { raw.gallery_images = (typeof raw.gallery_images === 'string' ? JSON.parse(raw.gallery_images) : raw.gallery_images) || []; } catch(e) { raw.gallery_images = []; }
+        try { raw.variants = (typeof raw.variants === 'string' ? JSON.parse(raw.variants) : raw.variants) || []; } catch(e) { raw.variants = []; }
+
+        var cids = Array.isArray(raw.category_ids) ? raw.category_ids.map(String) : [];
+        pc.forEach(function(x) {
+            if (String(x.product_id) === pid) {
+                var cid = String(x.category_id);
+                if (cids.indexOf(cid) === -1) cids.push(cid);
+            }
+        });
+        if (raw.category_id) {
+            var topCid = String(raw.category_id);
+            if (cids.indexOf(topCid) === -1) cids.push(topCid);
+        }
+        raw.category_ids = cids;
+        fresh.push(raw);
+    });
+
+    if (idSet) _shopRemoteMatchMap[matchQueryLower] = idSet;
+    if (fresh.length > 0) {
+        allProducts = allProducts.concat(fresh);
+        if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
+            window.BRAND.indexProducts(fresh);
+        }
+    }
+    return fresh.length;
+}
+
+function scheduleShopRemoteSearch() {
+    var val = document.getElementById('searchInput') ? document.getElementById('searchInput').value : '';
+    clearTimeout(_shopSearchTimer);
+    var q = String(val || '').trim();
+    if (q.length < 2) return;
+    _shopSearchTimer = setTimeout(function() {
+        fetchAlwaysDataSearch(q, false);
+    }, 280);
+}
+
+function fetchAlwaysDataSearch(rawQuery, immediate) {
+    var qStr = String(rawQuery || '').trim();
+    var qLower = qStr.toLowerCase();
+    if (!qStr) {
+        applyFilters();
+        return;
+    }
+    clearTimeout(_shopSearchTimer);
+    var apiBase = ((CONFIG.PROXY_API_URL || CONFIG.HF_API_BASE || '') + '').replace(/\/+$/, '');
+    if (!apiBase) {
+        applyFilters();
+        return;
+    }
+    if (_shopSearchAbort && typeof _shopSearchAbort.abort === 'function') {
+        try { _shopSearchAbort.abort(); } catch(e) {}
+    }
+    _shopSearchAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var sUrl = window.BRAND
+        ? window.BRAND.api(apiBase + '/search-products?q=' + encodeURIComponent(qStr))
+        : (apiBase + '/search-products?q=' + encodeURIComponent(qStr));
+
+    if (immediate) applyFilters();
+
+    fetch(sUrl, _shopSearchAbort ? { signal: _shopSearchAbort.signal } : undefined)
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (!res || !res.success || !Array.isArray(res.products)) return;
+            var added = mergeShopProducts(res.products, null, qLower);
+            if (added > 0 && allCategories.length) {
+                renderCategories();
+            }
+            var curQ = (document.getElementById('searchInput') ? document.getElementById('searchInput').value : '').trim().toLowerCase();
+            if (curQ === qLower) {
+                applyFilters();
+            }
+        })
+        .catch(function() {});
+}
 
 document.addEventListener('DOMContentLoaded', function() {
     updateCartBadge();
@@ -521,6 +618,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (urlQuery && document.getElementById('searchInput')) {
         document.getElementById('searchInput').value = urlQuery;
         toggleSearchClear();
+        fetchAlwaysDataSearch(urlQuery, true);
     }
 
     var urlSale = urlParams.get('sale') || urlParams.get('flash');
@@ -624,15 +722,9 @@ document.addEventListener('DOMContentLoaded', function() {
     Promise.all([p1, p2, p3, p4, p5]).then(function(results) {
         var r = results[0];
         allCategories = results[1].data || [];
-        allProducts   = results[2].data || [];
         var pc = results[3].data || [];
-
-        allProducts.forEach(function(p) {
-            p.category_ids = pc.filter(function(x) { return String(x.product_id) === String(p.id); }).map(function(x) { return String(x.category_id); });
-            if (p.category_id && !p.category_ids.some(function(cid){ return String(cid) === String(p.category_id); })) {
-                p.category_ids.push(String(p.category_id));
-            }
-        });
+        _shopPcLinks = pc;
+        mergeShopProducts(results[2].data || [], pc, null);
 
         var name = CONFIG.STORE_NAME;
         if (r && r.data) {
@@ -920,11 +1012,17 @@ function applyFilters() {
     var filterDot = document.getElementById('filterActiveDot');
     if (filterDot) filterDot.classList.toggle('show', hasAnyFilter);
 
+    var remoteSet = q ? (_shopRemoteMatchMap[q] || null) : null;
     filteredProducts = allProducts.filter(function(p) {
         var price = p.flash_sale_price > 0 ? p.base_price - p.flash_sale_price : p.base_price;
-        var nameMatch = (p.name||'').toLowerCase().includes(q) || (p.sku||'').toLowerCase().includes(q);
+        var nameMatch = !q ||
+            (p.name||'').toLowerCase().includes(q) ||
+            (p.sku||'').toLowerCase().includes(q) ||
+            (p.tags||'').toLowerCase().includes(q) ||
+            (p.slug||'').toLowerCase().includes(q) ||
+            Boolean(remoteSet && remoteSet[String(p.id)]);
         var catMatch = !activeCatId || (p.category_ids && p.category_ids.some(function(cid){ return String(cid) === String(activeCatId); })) || String(p.category_id) === String(activeCatId);
-        return (!q          || nameMatch) &&
+        return nameMatch &&
                catMatch &&
                (price >= min && price <= max) &&
                (!onSale     || p.flash_sale_price > 0);

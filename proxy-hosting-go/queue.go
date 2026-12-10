@@ -41,7 +41,7 @@ func ClassifyPriority(path string) int {
 		strings.HasPrefix(p, "/public-data"):
 		return PriorityLow
 	default:
-		return PriorityHigh
+		return PriorityHigh // includes /search-products, admin writes, /d1-query, /save-review
 	}
 }
 

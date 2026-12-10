@@ -102,6 +102,7 @@ func main() {
 	sched := NewPriorityScheduler(workers, maxQueue)
 	defer sched.Close()
 	ramCache := NewRAMCache(cacheTTL, sched)
+	searchCache := NewRAMCache(15*time.Second, sched)
 
 	transport := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
@@ -116,6 +117,7 @@ func main() {
 		Transport: transport,
 		Timeout:   22 * time.Second,
 	}
+	d1Client := NewD1ClientFromEnv(client)
 
 	forwardRequest := func(ctx context.Context, r *http.Request, bodyBytes []byte) (int, string, []byte, error) {
 		if upstreamBase == "" {
@@ -240,6 +242,67 @@ func main() {
 
 		if shouldInvalidateRAMCache(pathLower) {
 			ramCache.InvalidateAll()
+			searchCache.InvalidateAll()
+		}
+
+		// Native Go + D1 search with 15s RAM singleflight cache (falls back to PHP upstream if D1 env unset)
+		if r.Method == http.MethodGet && strings.HasPrefix(pathLower, "/search-products") {
+			qStr := strings.TrimSpace(r.URL.Query().Get("q"))
+			if qStr == "" {
+				qStr = strings.TrimSpace(r.URL.Query().Get("search"))
+			}
+			brandStr := strings.TrimSpace(r.URL.Query().Get("brand"))
+			if brandStr == "" {
+				brandStr = strings.TrimSpace(r.URL.Query().Get("brand_id"))
+			}
+			lim := 60
+			if lv, convErr := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit"))); convErr == nil && lv > 0 {
+				lim = lv
+			}
+
+			cacheKey := "search:" + r.URL.RequestURI()
+			loadSearch := func(loadCtx context.Context) (int, string, []byte, error) {
+				var st int
+				var ct string
+				var b []byte
+				var fErr error
+				qErr := sched.Submit(loadCtx, PriorityHigh, func(workCtx context.Context) {
+					if d1Client.Enabled() {
+						b, fErr = d1Client.SearchProducts(workCtx, qStr, brandStr, lim)
+						if fErr == nil {
+							st = http.StatusOK
+							ct = "application/json; charset=utf-8"
+							return
+						}
+					}
+					st, ct, b, fErr = forwardRequest(workCtx, r, nil)
+				})
+				if qErr != nil {
+					return http.StatusServiceUnavailable, "application/json", nil, qErr
+				}
+				return st, ct, b, fErr
+			}
+
+			payload, hit, sErr := searchCache.GetOrLoad(ctx, cacheKey, loadSearch)
+			if sErr != nil {
+				status := http.StatusBadGateway
+				if errors.Is(sErr, ErrQueueFull) || errors.Is(sErr, ErrRequestTimeout) {
+					status = http.StatusServiceUnavailable
+				}
+				w.Header().Set("Content-Type", "application/json; charset=utf-8")
+				w.WriteHeader(status)
+				_ = json.NewEncoder(w).Encode(map[string]any{"success": false, "error": sErr.Error()})
+				return
+			}
+			if hit {
+				w.Header().Set("X-RAM-Cache", "HIT")
+			} else {
+				w.Header().Set("X-RAM-Cache", "MISS")
+			}
+			w.Header().Set("Content-Type", payload.contentType)
+			w.WriteHeader(payload.status)
+			_, _ = w.Write(payload.body)
+			return
 		}
 
 		var st int

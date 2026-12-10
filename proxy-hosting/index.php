@@ -2685,6 +2685,99 @@ if (strpos($endpoint, 'checkout-data') !== false) {
 }
 
 // ----------------------------------------------------------------------------
+// ROUTE S: /search-products?q=<query>&brand=<slug>&limit=60 (Live AlwaysData Search)
+// ----------------------------------------------------------------------------
+if (strpos($endpoint, 'search-products') !== false) {
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    $q = trim((string)($_GET['q'] ?? $_GET['search'] ?? ''));
+    if ($q === '') {
+        echo json_encode(['success' => true, 'source' => 'alwaysdata_search', 'query' => '', 'count' => 0, 'products' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $limit = (int)($_GET['limit'] ?? 60);
+    if ($limit < 1) $limit = 20;
+    if ($limit > 60) $limit = 60;
+
+    $allBrands = d1Query("SELECT id, slug, name FROM brands WHERE is_active = 1 ORDER BY sort_order ASC, created_at ASC");
+    $activeBrand = null;
+    $brandMap = [];
+    foreach ($allBrands as $b) {
+        if (!empty($b['id'])) $brandMap[$b['id']] = $b;
+        if ($brandSlug && (strtolower($b['slug'] ?? '') === strtolower($brandSlug) || ($b['id'] ?? '') === $brandSlug)) {
+            $activeBrand = $b;
+        }
+    }
+
+    $like = '%' . strtolower($q) . '%';
+    if ($activeBrand) {
+        $rows = d1Query(
+            "SELECT * FROM products
+             WHERE is_active = 1 AND brand_id = ?
+               AND (LOWER(name) LIKE ? OR LOWER(sku) LIKE ? OR LOWER(COALESCE(tags,'')) LIKE ? OR LOWER(COALESCE(slug,'')) LIKE ? OR LOWER(COALESCE(description,'')) LIKE ?)
+             ORDER BY is_featured DESC, created_at DESC LIMIT ?",
+            [$activeBrand['id'], $like, $like, $like, $like, $like, $limit]
+        );
+    } else {
+        $rows = d1Query(
+            "SELECT * FROM products
+             WHERE is_active = 1 AND (brand_id IS NULL OR brand_id = '' OR COALESCE(show_on_main, 0) = 1)
+               AND (LOWER(name) LIKE ? OR LOWER(sku) LIKE ? OR LOWER(COALESCE(tags,'')) LIKE ? OR LOWER(COALESCE(slug,'')) LIKE ? OR LOWER(COALESCE(description,'')) LIKE ?)
+             ORDER BY is_featured DESC, created_at DESC LIMIT ?",
+            [$like, $like, $like, $like, $like, $limit]
+        );
+    }
+
+    $catMapByProd = [];
+    if (!empty($rows)) {
+        $ids = [];
+        $placeholders = [];
+        foreach ($rows as $r) {
+            if (!empty($r['id'])) {
+                $ids[] = (string)$r['id'];
+                $placeholders[] = '?';
+            }
+        }
+        if (!empty($ids)) {
+            $pcRows = d1Query(
+                "SELECT product_id, category_id FROM product_categories WHERE product_id IN (" . implode(',', $placeholders) . ")",
+                $ids
+            );
+            foreach ($pcRows as $pc) {
+                $pid = (string)($pc['product_id'] ?? '');
+                $cid = (string)($pc['category_id'] ?? '');
+                if ($pid !== '' && $cid !== '') {
+                    $catMapByProd[$pid][] = $cid;
+                }
+            }
+        }
+        foreach ($rows as &$r) {
+            $pid = (string)($r['id'] ?? '');
+            $cids = $catMapByProd[$pid] ?? [];
+            if (!empty($r['category_id']) && !in_array((string)$r['category_id'], $cids, true)) {
+                $cids[] = (string)$r['category_id'];
+            }
+            $r['category_ids'] = array_values(array_unique($cids));
+            $bid = (string)($r['brand_id'] ?? '');
+            if ($bid !== '' && isset($brandMap[$bid])) {
+                $r['brand_slug'] = $brandMap[$bid]['slug'] ?? '';
+                $r['brand_name'] = $brandMap[$bid]['name'] ?? '';
+            }
+        }
+        unset($r);
+    }
+
+    echo json_encode([
+        'success'  => true,
+        'source'   => 'alwaysdata_search',
+        'query'    => $q,
+        'count'    => count($rows),
+        'products' => $rows
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ----------------------------------------------------------------------------
 // ROUTE C: /api/public-data?product_id=<id> (Cache Miss on Product Page -> Single Product Only!)
 // ----------------------------------------------------------------------------
 if ($productId !== '') {

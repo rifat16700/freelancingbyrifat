@@ -22,6 +22,9 @@ func TestClassifyPriority(t *testing.T) {
 	if got := ClassifyPriority("/add-product"); got != PriorityHigh {
 		t.Fatalf("/add-product expected High, got %d", got)
 	}
+	if got := ClassifyPriority("/search-products?q=fan"); got != PriorityHigh {
+		t.Fatalf("/search-products expected High, got %d", got)
+	}
 	if got := ClassifyPriority("/track-order?phone=017"); got != PriorityLow {
 		t.Fatalf("/track-order expected Low, got %d", got)
 	}

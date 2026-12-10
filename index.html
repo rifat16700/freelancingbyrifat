@@ -90,7 +90,7 @@
         <div class="navbar-search">
             <span class="search-icon"><i data-lucide="search" class="lucide-icon"></i></span>
             <input type="text" placeholder="Search products..." id="searchInput" oninput="liveSearch()"
-                autocomplete="off">
+                onkeydown="if(event.key==='Enter'){event.preventDefault();submitHomeSearch();}" autocomplete="off">
         </div>
         <div class="navbar-actions">
             <button type="button" class="lsw notranslate en" translate="no"
@@ -1395,16 +1395,96 @@
             return (Date.now() - new Date(created).getTime()) < 7 * 24 * 3600 * 1000;
         }
 
-        // ── Live Search ───────────────────────────────────────────────
-        function liveSearch() {
-            var q = document.getElementById('searchInput').value.trim().toLowerCase();
-            if (!q) { renderProducts(allProducts); return; }
+        // ── Live Search + AlwaysData DB Live Merge & Enter -> Shop ──────
+        var _homeSearchTimer = null;
+        var _homeRemoteMatchMap = {};
+        var _homeSearchAbort = null;
+
+        function submitHomeSearch() {
+            var q = (document.getElementById('searchInput') ? document.getElementById('searchInput').value : '').trim();
+            if (!q) return;
+            var url = '/shop?search=' + encodeURIComponent(q);
+            window.location.href = (window.BRAND && window.BRAND.url) ? window.BRAND.url(url) : url;
+        }
+
+        function renderHomeSearchFiltered(qRaw) {
+            var q = String(qRaw || '').trim().toLowerCase();
+            if (!q) {
+                var secTitle = document.getElementById('productsTitle');
+                if (secTitle) secTitle.innerHTML = '<i data-lucide="sparkles" class="lucide-icon"></i> Featured Products';
+                renderProducts(allProducts);
+                return;
+            }
+            var remoteSet = _homeRemoteMatchMap[q] || null;
             var results = allProducts.filter(function (p) {
-                return (p.name || '').toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q);
+                return (p.name || '').toLowerCase().includes(q) ||
+                    (p.sku || '').toLowerCase().includes(q) ||
+                    (p.tags || '').toLowerCase().includes(q) ||
+                    (p.slug || '').toLowerCase().includes(q) ||
+                    Boolean(remoteSet && remoteSet[String(p.id)]);
             });
             renderProducts(results);
-            document.getElementById('productsTitle').innerHTML = '<i data-lucide="search" class="lucide-icon"></i> Search: "' + document.getElementById('searchInput').value + '"';
+            var titleEl = document.getElementById('productsTitle');
+            if (titleEl) {
+                var safeQ = String(qRaw || '').replace(/[&<>"']/g, function(ch){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]); });
+                titleEl.innerHTML = '<i data-lucide="search" class="lucide-icon"></i> Search: "' + safeQ + '"';
+            }
             if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function liveSearch() {
+            var input = document.getElementById('searchInput');
+            var rawVal = input ? input.value : '';
+            var q = rawVal.trim().toLowerCase();
+            renderHomeSearchFiltered(rawVal);
+
+            clearTimeout(_homeSearchTimer);
+            if (!q || q.length < 2) return;
+
+            _homeSearchTimer = setTimeout(function () {
+                var apiBase = ((CONFIG.PROXY_API_URL || CONFIG.HF_API_BASE || '') + '').replace(/\/+$/, '');
+                if (!apiBase) return;
+                if (_homeSearchAbort && typeof _homeSearchAbort.abort === 'function') {
+                    try { _homeSearchAbort.abort(); } catch (e) {}
+                }
+                _homeSearchAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+                var sUrl = window.BRAND ? window.BRAND.api(apiBase + '/search-products?q=' + encodeURIComponent(rawVal.trim())) : (apiBase + '/search-products?q=' + encodeURIComponent(rawVal.trim()));
+
+                fetch(sUrl, _homeSearchAbort ? { signal: _homeSearchAbort.signal } : undefined)
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (!res || !res.success || !Array.isArray(res.products)) return;
+                        var idSet = _homeRemoteMatchMap[q] || {};
+                        var existing = {};
+                        allProducts.forEach(function (x) { existing[String(x.id)] = true; });
+                        var fresh = [];
+                        res.products.forEach(function (p) {
+                            if (!p || !p.id) return;
+                            idSet[String(p.id)] = true;
+                            if (!existing[String(p.id)]) {
+                                existing[String(p.id)] = true;
+                                try { p.gallery_images = (typeof p.gallery_images === 'string' ? JSON.parse(p.gallery_images) : p.gallery_images) || []; } catch (e) { p.gallery_images = []; }
+                                try { p.variants = (typeof p.variants === 'string' ? JSON.parse(p.variants) : p.variants) || []; } catch (e) { p.variants = []; }
+                                if (!Array.isArray(p.category_ids)) p.category_ids = [];
+                                if (p.category_id && !p.category_ids.some(function (c) { return String(c) === String(p.category_id); })) {
+                                    p.category_ids.push(String(p.category_id));
+                                }
+                                fresh.push(p);
+                            }
+                        });
+                        _homeRemoteMatchMap[q] = idSet;
+                        if (fresh.length > 0) {
+                            allProducts = allProducts.concat(fresh);
+                            window.allProducts = allProducts;
+                            if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
+                                window.BRAND.indexProducts(fresh);
+                            }
+                        }
+                        var curQ = (document.getElementById('searchInput') ? document.getElementById('searchInput').value : '').trim().toLowerCase();
+                        if (curQ === q) renderHomeSearchFiltered(rawVal);
+                    })
+                    .catch(function () {});
+            }, 260);
         }
 
         // ── Quick Add to Cart ─────────────────────────────────────────

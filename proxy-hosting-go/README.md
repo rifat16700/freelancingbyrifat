@@ -31,6 +31,9 @@ go build -ldflags="-s -w" -o ranonex-proxy .
    - **Environment variables:**
      - `ALLOWED_SITE_URL=https://ranonex.shop`
      - `UPSTREAM_PHP_URL=https://ranonex1.alwaysdata.net/php-api`
+     - `CF_ACCOUNT_ID=...` *(optional, enables native Go D1 `/search-products` without PHP)*
+     - `CF_D1_DATABASE_ID=...`
+     - `CF_API_TOKEN=...`
      - `MAX_WORKERS=6`
      - `MAX_QUEUE=500`
      - `CHECKOUT_CACHE_TTL_SEC=20`
