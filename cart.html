@@ -226,8 +226,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     return { data: doc };
                 }).catch(function() { return { data: {} }; });
         } else if (CONFIG.DB_PROVIDER === 'cf_db') {
-            var pBaseCart = ((CONFIG.PROXY_API_URL || CONFIG.HF_API_BASE || '') + '').replace(/\/+$/, '');
-            settingsPromise = fetch(pBaseCart ? (pBaseCart + '/public-data') : '/api/public-data')
+            var cartPubUrl = window.BRAND ? window.BRAND.api('/api/public-data') : '/api/public-data';
+            settingsPromise = fetch(cartPubUrl)
                 .then(function(r) { return r.json(); })
                 .then(function(res) {
                     var s = (res && res.success && res.data && res.data.settings) ? res.data.settings : {};

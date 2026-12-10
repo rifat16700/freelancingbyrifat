@@ -238,7 +238,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
-        var pubUrl = window.BRAND ? window.BRAND.api('/public-data') : '/public-data';
+        var pubUrl = window.BRAND ? window.BRAND.api('/api/public-data') : '/api/public-data';
         fetch(pubUrl).then(function(r) { return r.json(); }).then(function(res) {
             var s = (res && res.data && res.data.settings) ? res.data.settings : null;
             if (s) {

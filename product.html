@@ -686,8 +686,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch(e) {}
 
-            // 2. Cache Miss: Fetch single product from Cloudflare CDN Edge Cache
-            const singleQuery = "/public-data?product_id=" + encodeURIComponent(id);
+            // 2. Primary: Fetch single product directly via Cloudflare Function (/api/public-data)
+            const singleQuery = "/api/public-data?product_id=" + encodeURIComponent(id);
             const primaryUrl = window.BRAND ? window.BRAND.api(singleQuery) : singleQuery;
             try {
                 const spRes = await fetch(primaryUrl).then(r => r.json());
@@ -703,21 +703,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch(e) {}
 
-            // AlwaysData-তে সরাসরি যাওয়া বন্ধ। নিচের /api/ রুটই ফলব্যাক।
+            // 3. Static fallback if Function is unavailable
             try {
-                const legacyPath = "/api/public-data?product_id=" + encodeURIComponent(id);
-                const fbUrl = window.BRAND ? window.BRAND.api(legacyPath) : legacyPath;
-                const fbRes = await fetch(fbUrl).then(r => r.json());
-                if (fbRes && fbRes.success && fbRes.product) {
-                    if (window.BRAND) {
-                        window.BRAND.registerPublicData({
-                            brand: fbRes.brand,
-                            brands: fbRes.brands,
-                            products: [fbRes.product].concat(fbRes.related_products || [])
-                        });
-                    }
-                    return fbRes;
-                }
+                const stRes = await fetch("/public_data.json").then(r => r.json());
+                const stData = stRes && (stRes.data || stRes);
+                const stProds = stData && Array.isArray(stData.products) ? stData.products : [];
+                const idLower = String(id).toLowerCase();
+                const found = stProds.find(p => String(p.id) === String(id) || String(p.slug || '').toLowerCase() === idLower || String(p.sku || '').toLowerCase() === idLower);
+                if (found) return { success: true, product: found, related_products: stProds.filter(p => String(p.id) !== String(found.id)).slice(0, 6), settings: stData.settings || {}, categories: stData.categories || [], product_categories: stData.product_categories || [] };
             } catch(e) {}
             return null;
         };

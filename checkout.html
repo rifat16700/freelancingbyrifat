@@ -524,18 +524,35 @@ document.addEventListener('DOMContentLoaded', function() {
                 return { data: (Array.isArray(data) ? data : []).filter(function(d) { return d.is_add_once === true && d.is_active === true; }) };
             }).catch(function() { return { data: [] }; });
         } else if (CONFIG.DB_PROVIDER === 'cf_db') {
-            // 1. Primary: Cloudflare Function (/api/checkout-data) — নিজের ডোমেইনে, edge cached
-            //    AlwaysData-তে ব্রাউজার আর যায় না।
-            var masterPromise = fetch(
-                window.BRAND ? window.BRAND.api("/api/checkout-data") : "/api/checkout-data",
-                { cache: 'default' }
-            )
-                .then(function(r){ return r.json(); })
-                .then(function(pRes){
-                    if (pRes && pRes.success && pRes.data) return pRes;
-                    throw new Error('checkout-data failed');
-                })
-                .catch(function(){ return {success:false, data:{}}; });
+            // 1. Primary: AlwaysData Backend (/checkout-data — live, non-cached transactional data; RAM-cached in Go proxy)
+            var apiBaseCk = ((CONFIG.PROXY_API_URL || CONFIG.HF_API_BASE || '') + '').replace(/\/+$/, '');
+            var cfCkUrl = window.BRAND ? window.BRAND.api("/api/checkout-data") : "/api/checkout-data";
+            var masterPromise;
+            if (apiBaseCk) {
+                var pCkUrl = window.BRAND ? window.BRAND.api(apiBaseCk + "/checkout-data") : (apiBaseCk + "/checkout-data");
+                masterPromise = fetch(pCkUrl, { cache: 'no-store' })
+                    .then(function(r){ return r.json(); })
+                    .then(function(pRes){
+                        if (pRes && pRes.success && pRes.data) return pRes;
+                        throw new Error('Proxy checkout-data failed');
+                    })
+                    .catch(function(){
+                        return fetch(cfCkUrl, { cache: 'no-store' })
+                            .then(function(r2){ return r2.json(); })
+                            .then(function(cfRes){
+                                if (cfRes && cfRes.success && cfRes.data) return cfRes;
+                                throw new Error('CF checkout-data failed');
+                            });
+                    });
+            } else {
+                masterPromise = fetch(cfCkUrl, { cache: 'no-store' })
+                    .then(function(r){ return r.json(); })
+                    .then(function(pRes){
+                        if (pRes && pRes.success && pRes.data) return pRes;
+                        throw new Error('checkout-data failed');
+                    });
+            }
+            masterPromise = masterPromise.catch(function(){ return {success:false, data:{}}; });
             p1 = masterPromise.then(function(r) {
                 if (r.success && r.data && r.data.web3_config) {
                     window.web3Config = r.data.web3_config;

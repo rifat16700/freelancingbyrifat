@@ -571,7 +571,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch(e) {}
 
-            // 1. Primary request: call /public-data on our domain (Triggers Cloudflare 5-min Edge Cache!)
+            // 1. Primary request: call /api/public-data on our domain (Triggers Cloudflare Edge Cache!)
             const primaryUrl = window.BRAND ? window.BRAND.api("/api/public-data") : "/api/public-data";
             try {
                 const res = await fetch(primaryUrl).then(r => r.json());
@@ -582,13 +582,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             } catch(e) {}
 
-            // ২. স্ট্যাটিক ফলব্যাক — AlwaysData-তে ব্রাউজার আর যায় না
-            try {
-                const fRes = await fetch("/public_data.json").then(r => r.json());
-                const fData = fRes.data || fRes;
-                if (fData && (fData.products || fData.product_chunks)) return fData;
-            } catch(e) {}
-
+            // 2. Static fallback — never hit AlwaysData for public catalog
             try {
                 const fRes = await fetch("/public_data.json").then(r => r.json());
                 const fData = fRes.data || fRes;
@@ -706,70 +700,67 @@ document.addEventListener('DOMContentLoaded', function() {
         // ── Progressive 50-Product Chunk Loader (Zero-Wait Background Stream + Scroll Fallback) ──
         if (window.__pubDataMeta && window.__pubDataMeta.has_more) {
             (function streamShopChunks() {
-                // ── ৭ লেনের চাঙ্ক স্ট্রিমার (index.html-এর মতো) ──
+                // ── ৭ লেনের আসল প্যারালাল চাঙ্ক স্ট্রিমার ──────────────────
                 var LANES = 7;
-                var nextChunk = window.__pubDataMeta.next_chunk || 1;
+                var totalChunks = Number(window.__pubDataMeta.total_chunks) || 0;
+                var cursor = Number(window.__pubDataMeta.next_chunk) || 1;
+                var stopLoading = false;
 
                 async function runShopLane() {
-                    while (nextChunk) {
-                    var myChunk = nextChunk;
-                    nextChunk = null;
-                    try {
-                        var chunkPath = "/api/public-data?chunk=" + myChunk;
-                        var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
-                        var res = null;
+                    while (!stopLoading) {
+                        if (totalChunks > 0 && cursor > totalChunks) break;
+                        var myChunk = cursor++;
                         try {
-                            res = await fetch(chunkUrl).then(function(r) { return r.json(); });
-                        } catch(e) {
-                            console.warn('Chunk fetch failed:', e);
-                        }
+                            var chunkPath = "/api/public-data?chunk=" + myChunk;
+                            var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
+                            var res = await fetch(chunkUrl).then(function(r) { return r.json(); });
 
-                        if (res && res.success && Array.isArray(res.products) && res.products.length > 0) {
-                            var newProds = res.products.map(function(p) {
-                                try { p.gallery_images = (typeof p.gallery_images === 'string' ? JSON.parse(p.gallery_images) : p.gallery_images); } catch(e) { p.gallery_images = []; }
-                                try { p.variants = (typeof p.variants === 'string' ? JSON.parse(p.variants) : p.variants); } catch(e) { p.variants = []; }
-                                p.category_ids = pc.filter(function(x) { return String(x.product_id) === String(p.id); }).map(function(x) { return String(x.category_id); });
-                                if (p.category_id && !p.category_ids.some(function(cid){ return String(cid) === String(p.category_id); })) {
-                                    p.category_ids.push(String(p.category_id));
+                            if (res && res.success && Array.isArray(res.products) && res.products.length > 0) {
+                                var newProds = res.products.map(function(p) {
+                                    try { p.gallery_images = (typeof p.gallery_images === 'string' ? JSON.parse(p.gallery_images) : p.gallery_images); } catch(e) { p.gallery_images = []; }
+                                    try { p.variants = (typeof p.variants === 'string' ? JSON.parse(p.variants) : p.variants); } catch(e) { p.variants = []; }
+                                    p.category_ids = pc.filter(function(x) { return String(x.product_id) === String(p.id); }).map(function(x) { return String(x.category_id); });
+                                    if (p.category_id && !p.category_ids.some(function(cid){ return String(cid) === String(p.category_id); })) {
+                                        p.category_ids.push(String(p.category_id));
+                                    }
+                                    return p;
+                                });
+
+                                var existingMap = {};
+                                allProducts.forEach(function(x) { existingMap[String(x.id)] = true; });
+                                var freshToAdd = newProds.filter(function(p) { return !existingMap[String(p.id)]; });
+
+                                if (freshToAdd.length > 0) {
+                                    allProducts = allProducts.concat(freshToAdd);
+                                    if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
+                                        window.BRAND.indexProducts(freshToAdd);
+                                    }
+                                    renderCategories();
+                                    applyFilters();
                                 }
-                                return p;
-                            });
 
-                            var existingMap = {};
-                            allProducts.forEach(function(x) { existingMap[String(x.id)] = true; });
-                            var freshToAdd = newProds.filter(function(p) { return !existingMap[String(p.id)]; });
-
-                            if (freshToAdd.length > 0) {
-                                allProducts = allProducts.concat(freshToAdd);
-                                if (window.BRAND && typeof window.BRAND.indexProducts === 'function') {
-                                    window.BRAND.indexProducts(freshToAdd);
+                                if (!res.has_more) {
+                                    stopLoading = true;
+                                    break;
                                 }
-                                renderCategories();
-                                applyFilters();
-                            }
-
-                            if (res.has_more && res.next_chunk) {
-                                if (!nextChunk) nextChunk = res.next_chunk;
                             } else {
-                                nextChunk = null;
+                                stopLoading = true;
+                                break;
                             }
-                        } else {
-                            nextChunk = null;
+                        } catch(err) {
+                            console.warn('Shop chunk ' + myChunk + ' load error:', err);
+                            break;
                         }
-                    } catch(err) {
-                        console.warn('Shop chunk load error:', err);
-                        if (!nextChunk) nextChunk = myChunk;
-                        return;
-                    }
                     }
                 }
 
-                // ৭টা লেন একসাথে চালু
-                for (var _li = 0; _li < LANES; _li++) runShopLane();
+                // ৭টা লেন সত্যিকারের প্যারালালে চালু
+                var maxLanes = totalChunks > 0 ? Math.min(LANES, totalChunks) : LANES;
+                for (var _li = 0; _li < maxLanes; _li++) runShopLane();
 
-                // Keep scroll trigger as fallback
+                // Keep scroll trigger as fallback if network dropped earlier
                 window.addEventListener('scroll', function() {
-                    if (nextChunk) {
+                    if (!stopLoading && (totalChunks === 0 || cursor <= totalChunks)) {
                         if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 600) {
                             runShopLane();
                         }

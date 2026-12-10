@@ -477,12 +477,11 @@
                 if (window.__pubDataMeta && window.__pubDataMeta.has_more) {
                     (function streamBackgroundChunks() {
 
-                        // ── ৭ লেনের চাঙ্ক স্ট্রিমার ────────────────────────────
-                        // আগে: একটার পর একটা (৮০ms বিরতি) → ৫০ চাঙ্কে ৩০-৪০ সেকেন্ড
-                        // এখন: ৭টা সমান্তরাল, একটা শেষ হলে পরেরটা ঢোকে
-                        //      → ৫০ চাঙ্কে ~৬-৮ সেকেন্ড, ফাংশনও ওভারলোড হয় না
+                        // ── ৭ লেনের আসল প্যারালাল চাঙ্ক স্ট্রিমার ──────────────────
                         var LANES = 7;
-                        var nextChunk = window.__pubDataMeta.next_chunk || 1;
+                        var totalChunks = Number(window.__pubDataMeta.total_chunks) || 0;
+                        var cursor = Number(window.__pubDataMeta.next_chunk) || 1;
+                        var stopLoading = false;
                         var activeLanes = 0;
 
                         function applyChunkProducts(res) {
@@ -541,32 +540,39 @@
 
                         async function runLane() {
                             activeLanes++;
-                            while (nextChunk) {
-                                var myChunk = nextChunk;
-                                nextChunk = null;          // এই নম্বরটা আমি নিলাম
+                            try {
+                                while (!stopLoading) {
+                                    if (totalChunks > 0 && cursor > totalChunks) break;
+                                    var myChunk = cursor++;
+                                    var chunkPath = "/api/public-data?chunk=" + myChunk;
+                                    var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
 
-                                var chunkPath = "/api/public-data?chunk=" + myChunk;
-                                var chunkUrl = window.BRAND ? window.BRAND.api(chunkPath) : chunkPath;
-
-                                try {
-                                    var res = await fetch(chunkUrl).then(function (r) { return r.json(); });
-                                    applyChunkProducts(res);
-                                    if (res && res.has_more && res.next_chunk) {
-                                        nextChunk = res.next_chunk;
+                                    try {
+                                        var res = await fetch(chunkUrl).then(function (r) { return r.json(); });
+                                        if (res && res.success && Array.isArray(res.products) && res.products.length > 0) {
+                                            applyChunkProducts(res);
+                                            if (!res.has_more) {
+                                                stopLoading = true;
+                                                break;
+                                            }
+                                        } else {
+                                            stopLoading = true;
+                                            break;
+                                        }
+                                    } catch (err) {
+                                        console.warn('Chunk ' + myChunk + ' failed:', err);
+                                        break;
                                     }
-                                } catch (err) {
-                                    console.warn('Chunk ' + myChunk + ' failed:', err);
-                                    // ব্যর্থ চাঙ্ক আবার চেষ্টা করি (সাইট ভাঙবে না)
-                                    if (!nextChunk) nextChunk = myChunk;
-                                    break;
                                 }
+                            } finally {
+                                activeLanes--;
                             }
-                            activeLanes--;
                         }
 
-                        // ৭টা লেন একসাথে চালু
+                        // ৭টা লেন সত্যিকারের প্যারালালে চালু
+                        var maxLanes = totalChunks > 0 ? Math.min(LANES, totalChunks) : LANES;
                         var lanePromises = [];
-                        for (var li = 0; li < LANES; li++) lanePromises.push(runLane());
+                        for (var li = 0; li < maxLanes; li++) lanePromises.push(runLane());
 
                         Promise.all(lanePromises).then(function () {
                             console.log('[chunks] সব চাঙ্ক লোড হয়েছে');

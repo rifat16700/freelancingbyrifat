@@ -123,10 +123,70 @@ export async function onRequestGet(context) {
             }), { headers: noCache ? NO_CACHE_HEADERS : CACHE_HEADERS });
         }
 
+        // ── 2. ⚡ আসল SQL চাঙ্কিং (?chunk=1, ?chunk=2, ...) — পূর্ণ ক্যাটালগের আগেই রিটার্ন! ──
+        // আগে পূর্ণ products টেবিল টেনে তারপর chunkParam চেক হচ্ছিল, তাই D1 রিড কমেনি।
+        // এখন শুধু LIMIT 101 OFFSET ... + হালকা ক্যাটাগরি/ব্র্যান্ড ম্যাপ পড়ে সঙ্গে সঙ্গে রিটার্ন করে।
+        if (chunkParam) {
+            const chunkNum = Math.max(1, parseInt(chunkParam, 10) || 1);
+            const offset = INITIAL_PRODUCT_COUNT + (chunkNum - 1) * CHUNK_SIZE;
+
+            const pChunkQuery = activeBrand
+                ? env.DB.prepare(
+                    `SELECT * FROM products
+                     WHERE is_active = 1 AND (brand_id = ? OR brand_id IS NULL OR brand_id = '')
+                     ORDER BY is_featured DESC, created_at DESC
+                     LIMIT ? OFFSET ?`
+                ).bind(String(activeBrand.id), CHUNK_SIZE + 1, offset)
+                : env.DB.prepare(
+                    `SELECT * FROM products
+                     WHERE is_active = 1
+                     ORDER BY is_featured DESC, created_at DESC
+                     LIMIT ? OFFSET ?`
+                ).bind(CHUNK_SIZE + 1, offset);
+
+            const [chunkRes, catRes, pcRes, allBrandsChunk, settingsNameRes] = await Promise.all([
+                pChunkQuery.all().catch(() => ({ results: [] })),
+                env.DB.prepare("SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order").all().catch(() => ({ results: [] })),
+                env.DB.prepare("SELECT * FROM product_categories").all().catch(() => ({ results: [] })),
+                getAllActiveBrands(env),
+                env.DB.prepare("SELECT store_name FROM settings WHERE id = 1 LIMIT 1").first().catch(() => null)
+            ]);
+
+            const chunkRows = chunkRes.results || [];
+            const hasExtra = chunkRows.length > CHUNK_SIZE;
+            const rawSlice = hasExtra ? chunkRows.slice(0, CHUNK_SIZE) : chunkRows;
+
+            const brandMapChunk = new Map(allBrandsChunk.map(b => [b.id, b]));
+            const chunkCatalog = filterCatalogForBrandContext({
+                allCategories: catRes.results || [],
+                allProducts: rawSlice,
+                productCategories: pcRes.results || [],
+                activeBrand,
+                brandMap: brandMapChunk,
+                mainStoreName: (settingsNameRes && settingsNameRes.store_name) || 'Ranonex'
+            });
+
+            return new Response(JSON.stringify({
+                success: true,
+                chunk: chunkNum,
+                count: chunkCatalog.products.length,
+                has_more: hasExtra,
+                next_chunk: hasExtra ? (chunkNum + 1) : null,
+                products: chunkCatalog.products
+            }), { headers: noCache ? NO_CACHE_HEADERS : CACHE_HEADERS });
+        }
+
         const pSettings = env.DB.prepare("SELECT * FROM settings WHERE id = 1");
         const pProductCategories = env.DB.prepare("SELECT * FROM product_categories");
         const pCategories = env.DB.prepare("SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order");
-        const pProducts = env.DB.prepare("SELECT * FROM products WHERE is_active = 1 ORDER BY is_featured DESC, created_at DESC");
+        // মেইন সাইটের ১ম লোডে মাত্র ২০টা রো + index-only COUNT(*) পড়ি (৫,০০০ রো পড়ি না)
+        const fastInitialOnly = (!loadAll && !activeBrand);
+        const pProducts = fastInitialOnly
+            ? env.DB.prepare("SELECT * FROM products WHERE is_active = 1 ORDER BY is_featured DESC, created_at DESC LIMIT ?").bind(INITIAL_PRODUCT_COUNT + 1)
+            : env.DB.prepare("SELECT * FROM products WHERE is_active = 1 ORDER BY is_featured DESC, created_at DESC");
+        const pCount = fastInitialOnly
+            ? env.DB.prepare("SELECT COUNT(*) AS cnt FROM products WHERE is_active = 1").first().catch(() => ({ cnt: 0 }))
+            : Promise.resolve(null);
         const pPromos = env.DB.prepare("SELECT id, code, discount, disc_type, disc_val, max_cap, min_spend, del_reward, del_disc_amount, del_disc_cap, applicable_products, applicable_categories, applicable_districts, applicable_payments, usage_limit, expires_at, brand_id FROM promos WHERE is_active = 1 AND LOWER(COALESCE(type, 'public')) = 'public' AND COALESCE(is_repeated_config, 0) = 0 ORDER BY id DESC LIMIT 20");
 
         let pBanners, pSections;
@@ -138,11 +198,12 @@ export async function onRequestGet(context) {
             pSections = env.DB.prepare("SELECT * FROM home_sections WHERE is_active = 1 AND (brand_id IS NULL OR brand_id = '') ORDER BY sort_order");
         }
 
-        const [rawSettingsRes, banners, categories, products, home_sections, product_categories, allBrands, promosRes] = await Promise.all([
+        const [rawSettingsRes, banners, categories, products, countRes, home_sections, product_categories, allBrands, promosRes] = await Promise.all([
             pSettings.all(),
             pBanners.all().catch(() => ({ results: [] })),
             pCategories.all().catch(() => ({ results: [] })),
             pProducts.all().catch(() => ({ results: [] })),
+            pCount,
             pSections.all().catch(() => ({ results: [] })),
             pProductCategories.all().catch(() => ({ results: [] })),
             getAllActiveBrands(env),
@@ -180,62 +241,11 @@ export async function onRequestGet(context) {
         }
 
         const allProductsRaw = products.results || [];
-        // ── ⚡ চাঙ্ক রিকোয়েস্ট: এখানেই শেষ, পুরো ক্যাটালগ আর পার্স হয় না ──
-        // 2. চাঙ্ক endpoint (?chunk=1, ?chunk=2, ...)
-        //
-        //    ⚡ এখানেই মূল অপ্টিমাইজেশন: চাঙ্ক চাইলে আর পুরো ক্যাটালগ টেনে
-        //    স্লাইস কাটা হয় না — D1-তেই LIMIT/OFFSET দিয়ে শুধু দরকারি ১০০টা
-        //    আনা হয়। ইনডেক্স (idx_products_active_sort) থাকায় SQLite সোজা
-        //    OFFSET-এ লাফ দিতে পারে, পুরো টেবিল স্ক্যান করে না।
-        //
-        //    আগে:  ১০০ চাঙ্ক × ৫,০০০ রো = ৫,০০,০০০ রো/রিফ্রেশ
-        //    এখন:  ১০০ চাঙ্ক × ১০০ রো   =  ১০,০০০ রো/রিফ্রেশ  (৫০ গুণ কম)
-        if (chunkParam) {
-            const chunkNum = Math.max(1, parseInt(chunkParam, 10) || 1);
-            const offset = INITIAL_PRODUCT_COUNT + (chunkNum - 1) * CHUNK_SIZE;
-
-            // ব্র্যান্ড ফিল্টার থাকলে SQL-এও brand_id বসাতে হবে, নাহলে
-            // ব্র্যান্ড-স্পেসিফিক চাঙ্কে অন্য ব্র্যান্ডের প্রোডাক্ট ঢুকে যাবে।
-            let chunkRows;
-            if (activeBrand) {
-                chunkRows = await env.DB.prepare(
-                    `SELECT * FROM products
-                     WHERE is_active = 1 AND (brand_id = ? OR brand_id IS NULL OR brand_id = '')
-                     ORDER BY is_featured DESC, created_at DESC
-                     LIMIT ? OFFSET ?`
-                ).bind(String(activeBrand.id), CHUNK_SIZE + 1, offset).all()
-                    .then(r => r.results || []).catch(() => null);
-            } else {
-                chunkRows = await env.DB.prepare(
-                    `SELECT * FROM products
-                     WHERE is_active = 1
-                     ORDER BY is_featured DESC, created_at DESC
-                     LIMIT ? OFFSET ?`
-                ).bind(CHUNK_SIZE + 1, offset).all()
-                    .then(r => r.results || []).catch(() => null);
-            }
-
-
-            if (chunkRows) {
-                // +১ করে এনেছি — "আরও আছে কি না" জানতে
-                const hasExtra = chunkRows.length > CHUNK_SIZE;
-                const chunkProducts = hasExtra ? chunkRows.slice(0, CHUNK_SIZE) : chunkRows;
-
-                return new Response(JSON.stringify({
-                    success: true,
-                    chunk: chunkNum,
-                    count: chunkProducts.length,
-                    has_more: hasExtra,
-                    next_chunk: hasExtra ? (chunkNum + 1) : null,
-                    products: chunkProducts
-                }), { headers: noCache ? NO_CACHE_HEADERS : CACHE_HEADERS });
-            }
-            // SQL ব্যর্থ হলে নিচের সাধারণ পথে এগোবে (পুরনো আচরণ, সাইট ভাঙবে না)
-        }
+        const rawInitialSlice = fastInitialOnly ? allProductsRaw.slice(0, INITIAL_PRODUCT_COUNT) : allProductsRaw;
 
         const catalog = filterCatalogForBrandContext({
             allCategories: categories.results || [],
-            allProducts: allProductsRaw,
+            allProducts: rawInitialSlice,
             productCategories: product_categories.results || [],
             activeBrand,
             brandMap,
@@ -245,12 +255,14 @@ export async function onRequestGet(context) {
         const allProducts = catalog.products;
         const filteredCategories = catalog.categories;
 
-
         // 3. Master JSON load -> First 20 products ONLY for instant 1st impression!
-        const initialProducts = loadAll ? allProducts : allProducts.slice(0, INITIAL_PRODUCT_COUNT);
-        const remainingCount  = Math.max(0, allProducts.length - initialProducts.length);
-        const hasMore         = !loadAll && (remainingCount > 0);
-        const totalChunks     = Math.ceil(remainingCount / CHUNK_SIZE);
+        const initialProducts = (loadAll || fastInitialOnly) ? allProducts : allProducts.slice(0, INITIAL_PRODUCT_COUNT);
+        const totalProductsCount = fastInitialOnly
+            ? Math.max(initialProducts.length, Number((countRes && countRes.cnt) || 0))
+            : allProducts.length;
+        const remainingCount  = Math.max(0, totalProductsCount - (fastInitialOnly ? rawInitialSlice.length : initialProducts.length));
+        const hasMore         = fastInitialOnly ? (allProductsRaw.length > INITIAL_PRODUCT_COUNT) : (!loadAll && remainingCount > 0);
+        const totalChunks     = hasMore ? Math.max(1, Math.ceil(remainingCount / CHUNK_SIZE)) : 0;
 
         const data = {
             settings: mergedSettings,
@@ -266,7 +278,7 @@ export async function onRequestGet(context) {
             products: initialProducts,
             initial_count: initialProducts.length,
             chunk_size: CHUNK_SIZE,
-            total_products: allProducts.length,
+            total_products: totalProductsCount,
             has_more: hasMore,
             next_chunk: hasMore ? 1 : null,
             total_chunks: totalChunks,
