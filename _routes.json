@@ -4,6 +4,8 @@
   "exclude": [
     "/benchmark-report",
     "/benchmark-report/*",
+    "/audio",
+    "/audio/*",
     "/assets/*",
     "/3d/*",
     "/favicon.ico",

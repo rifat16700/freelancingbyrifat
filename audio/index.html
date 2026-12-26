@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Premium Pakistani Gija Cotton Panjabi — Special Offer</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 18px 12px 36px;
+      background: #f8f3f4;
+    }
+  </style>
+<style>
+  @keyframes gpFadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes gpPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45); }
+    50% { transform: scale(1.06); box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); }
+  }
+  @keyframes gpBadgeGlow {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+
+  .gp-wrap, .gp-wrap * {
+    box-sizing: border-box;
+  }
+  .gp-wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    font-family: 'Segoe UI', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+    color: #271f22;
+    line-height: 1.65;
+    font-size: 15px;
+    animation: gpFadeUp 0.55s ease both;
+  }
+
+  /* Hero Special Offer */
+  .gp-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 28px 24px;
+    background: linear-gradient(135deg, #240710 0%, #580d20 52%, #800020 100%);
+    color: #ffffff;
+    box-shadow: 0 16px 34px rgba(128, 0, 32, 0.2);
+    margin-bottom: 18px;
+  }
+  .gp-hero::after {
+    content: "";
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 224, 180, 0.22) 0%, rgba(255, 255, 255, 0) 70%);
+    pointer-events: none;
+  }
+  .gp-hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .gp-offer-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #fce7b2;
+  }
+  .gp-off-pill {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: #fff6de;
+    animation: gpBadgeGlow 2.4s ease-in-out infinite;
+  }
+  .gp-price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px 16px;
+    margin-bottom: 14px;
+  }
+  .gp-price-now {
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+  }
+  .gp-price-old {
+    font-size: 17px;
+    color: rgba(255, 255, 255, 0.65);
+    text-decoration: line-through;
+    font-weight: 500;
+  }
+  .gp-price-save {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #240710;
+    background: #fce7b2;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .gp-intro {
+    margin: 0;
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.92);
+    max-width: 68ch;
+  }
+
+  /* Generic Section Card */
+  .gp-card {
+    background: #fffdfb;
+    border: 1px solid #efe3e6;
+    border-radius: 18px;
+    padding: 22px 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 6px 20px rgba(45, 16, 26, 0.04);
+  }
+  .gp-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .gp-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: #3a0d19;
+    letter-spacing: -0.01em;
+  }
+  .gp-heading-dot {
+    width: 8px;
+    height: 20px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #a61c3c, #5c0d20);
+    flex-shrink: 0;
+  }
+
+  /* Key Highlights Grid */
+  .gp-highlights {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .gp-feat {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px;
+    border-radius: 14px;
+    background: #faf5f6;
+    border: 1px solid #f0e3e6;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .gp-feat:hover {
+    transform: translateY(-2px);
+    border-color: #d7aeb8;
+  }
+  .gp-feat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #800020;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .gp-feat-title {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #2f0b15;
+    margin-bottom: 2px;
+  }
+  .gp-feat-desc {
+    display: block;
+    font-size: 13.5px;
+    color: #5b4d52;
+    line-height: 1.5;
+  }
+
+  /* Specifications Table */
+  .gp-spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #eee0e3;
+  }
+  .gp-spec-table tr:not(:last-child) td,
+  .gp-spec-table tr:not(:last-child) th {
+    border-bottom: 1px solid #eee0e3;
+  }
+  .gp-spec-table th {
+    width: 34%;
+    text-align: left;
+    padding: 13px 14px;
+    background: #faf4f5;
+    color: #4f1625;
+    font-weight: 700;
+    font-size: 14px;
+    vertical-align: top;
+  }
+  .gp-spec-table td {
+    padding: 13px 14px;
+    background: #ffffff;
+    color: #2c2225;
+    font-size: 14px;
+    vertical-align: top;
+  }
+  .gp-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .gp-color-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px 4px 6px;
+    border-radius: 999px;
+    background: #faf7f8;
+    border: 1px solid #e6d7db;
+    font-size: 13px;
+    font-weight: 500;
+    color: #32272a;
+  }
+  .gp-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    flex-shrink: 0;
+  }
+  .gp-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .gp-size-pill {
+    display: inline-block;
+    min-width: 44px;
+    text-align: center;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background: #3a0d19;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13.5px;
+    letter-spacing: 0.03em;
+  }
+  .gp-disc-text {
+    font-weight: 800;
+    color: #800020;
+    font-size: 15px;
+  }
+  .gp-save-inline {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fef0d1;
+    color: #7c4a03;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* Customer Video Review Section */
+  .gp-review-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: #ecfdf3;
+    color: #067647;
+    border: 1px solid #abefc6;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .gp-review-sub {
+    margin: -6px 0 14px;
+    font-size: 13.5px;
+    color: #635358;
+  }
+  .gp-video-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .gp-video-player {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(135deg, #1b070e 0%, #4a0d1d 55%, #7c1830 100%);
+    cursor: pointer;
+    box-shadow: 0 12px 28px rgba(36, 7, 16, 0.22);
+    border: 1px solid rgba(128, 0, 32, 0.18);
+  }
+  .gp-video-thumb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.35s ease;
+  }
+  .gp-video-player:hover .gp-video-thumb {
+    transform: scale(1.03);
+  }
+  .gp-video-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(16, 5, 10, 0.2) 0%, rgba(16, 5, 10, 0.28) 45%, rgba(16, 5, 10, 0.78) 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    text-align: center;
+  }
+  .gp-play-btn {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: rgba(128, 0, 32, 0.88);
+    border: 2px solid rgba(255, 255, 255, 0.88);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: gpPulse 2.1s infinite;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .gp-video-player:hover .gp-play-btn {
+    background: #9f0b30;
+    transform: scale(1.08);
+  }
+  .gp-video-meta {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+  }
+  .gp-video-title {
+    display: block;
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 700;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  }
+  .gp-video-stars {
+    color: #fbbf24;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+  .gp-video-yt-tag {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .gp-video-player iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    background: #000000;
+  }
+
+  /* Delivery Box */
+  .gp-delivery-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .gp-del-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: #faf5f6;
+    border: 1px solid #eedee2;
+  }
+  .gp-del-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #4b3a3f;
+  }
+  .gp-del-price {
+    font-size: 16px;
+    font-weight: 800;
+    color: #800020;
+    white-space: nowrap;
+  }
+
+  /* Direct Order CTA */
+  .gp-cta {
+    background: linear-gradient(135deg, #fff8f9 0%, #f9ecee 100%);
+    border: 1px solid #e8cdd3;
+    border-radius: 18px;
+    padding: 22px 20px;
+    text-align: center;
+  }
+  .gp-cta-title {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #3a0d19;
+  }
+  .gp-cta-num {
+    margin: 0 0 16px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #800020;
+    letter-spacing: 0.03em;
+  }
+  .gp-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .gp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: 12px;
+    font-size: 14.5px;
+    font-weight: 700;
+    text-decoration: none !important;
+    color: #ffffff !important;
+    min-width: 195px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .gp-btn:hover {
+    transform: translateY(-2px);
+    opacity: 0.94;
+  }
+  .gp-btn-call {
+    background: linear-gradient(135deg, #800020, #540b1e);
+    box-shadow: 0 8px 18px rgba(128, 0, 32, 0.25);
+  }
+  .gp-btn-wa {
+    background: linear-gradient(135deg, #16a34a, #128c7e);
+    box-shadow: 0 8px 18px rgba(18, 140, 126, 0.25);
+  }
+  .gp-cta-note {
+    margin: 0;
+    font-size: 13.5px;
+    color: #5e4b51;
+    font-weight: 500;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .gp-hero { padding: 22px 18px; }
+    .gp-price-now { font-size: 29px; }
+    .gp-card, .gp-cta { padding: 18px 15px; }
+    .gp-highlights, .gp-delivery-grid { grid-template-columns: 1fr; }
+    .gp-spec-table th { width: 38%; padding: 11px 10px; font-size: 13px; }
+    .gp-spec-table td { padding: 11px 10px; font-size: 13px; }
+    .gp-btn { width: 100%; }
+    .gp-play-btn { width: 58px; height: 58px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="gp-wrap">
+
+  <!-- Special Offer Hero -->
+  <div class="gp-hero">
+    <div class="gp-hero-top">
+      <span class="gp-offer-label">Special Offer</span>
+      <span class="gp-off-pill">34% OFF</span>
+    </div>
+    <div class="gp-price-row">
+      <span class="gp-price-now">1,650 BDT</span>
+      <span class="gp-price-old">2,500 BDT</span>
+      <span class="gp-price-save">Save 850 BDT</span>
+    </div>
+    <p class="gp-intro">
+      Crafted from premium Pakistani Gija Cotton, designed with a smooth finish and an effortlessly comfortable feel. Available in five sophisticated shades — making it a versatile choice for both festive celebrations and elegant everyday wear.
+    </p>
+  </div>
+
+  <!-- Key Highlights -->
+  <div class="gp-card">
+    <div class="gp-section-head">
+      <h3 class="gp-heading"><span class="gp-heading-dot"></span>Key Highlights</h3>
+    </div>
+    <div class="gp-highlights">
+      <div class="gp-feat">
+        <div class="gp-feat-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+        </div>
+        <div>
+          <span class="gp-feat-title">Premium Fabric</span>
+          <span class="gp-feat-desc">Authentic Pakistani Gija Cotton with a smooth, skin-friendly finish.</span>
+        </div>
+      </div>
+      <div class="gp-feat">
+        <div class="gp-feat-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8h6.1l-4.9 3.6 1.9 5.8L12 14.6 7 18.2l1.9-5.8L4 8.8h6.1Z"/></svg>
+        </div>
+        <div>
+          <span class="gp-feat-title">Versatile Styling</span>
+          <span class="gp-feat-desc">Ideal for festive occasions, family gatherings, and refined everyday wear.</span>
+        </div>
+      </div>
+      <div class="gp-feat">
+        <div class="gp-feat-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+        </div>
+        <div>
+          <span class="gp-feat-title">All-Day Comfort</span>
+          <span class="gp-feat-desc">Lightweight and breathable fabric tailored for lasting comfort.</span>
+        </div>
+      </div>
+      <div class="gp-feat">
+        <div class="gp-feat-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2Z"/></svg>
+        </div>
+        <div>
+          <span class="gp-feat-title">Sophisticated Colors</span>
+          <span class="gp-feat-desc">Five rich, timeless shades to suit your style.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Specifications -->
+  <div class="gp-card">
+    <div class="gp-section-head">
+      <h3 class="gp-heading"><span class="gp-heading-dot"></span>Product Specifications</h3>
+    </div>
+    <table class="gp-spec-table">
+      <tbody>
+        <tr>
+          <th>Fabric</th>
+          <td><strong>Pakistani Gija Cotton</strong></td>
+        </tr>
+        <tr>
+          <th>Available Colors</th>
+          <td>
+            <div class="gp-colors">
+              <span class="gp-color-chip"><span class="gp-swatch" style="background:#faf9f6;"></span>সাদা কালার (White)</span>
+              <span class="gp-color-chip"><span class="gp-swatch" style="background:#e4cca8;"></span>ক্রিম / বিস্কুট কালার</span>
+              <span class="gp-color-chip"><span class="gp-swatch" style="background:#2f9e9a;"></span>সি গ্রিন / ফিরোজা নীল</span>
+              <span class="gp-color-chip"><span class="gp-swatch" style="background:#8b5c87;"></span>হালকা বেগুনি / জাম কালার</span>
+              <span class="gp-color-chip"><span class="gp-swatch" style="background:#7d838c;"></span>ছাই / অ্যাশ কালার</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>Available Sizes</th>
+          <td>
+            <div class="gp-sizes">
+              <span class="gp-size-pill">40</span>
+              <span class="gp-size-pill">42</span>
+              <span class="gp-size-pill">44</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <th>Regular Price</th>
+          <td><span style="text-decoration:line-through;color:#7d6b70;">2,500 BDT</span></td>
+        </tr>
+        <tr>
+          <th>Discount Price</th>
+          <td>
+            <span class="gp-disc-text">1,650 BDT</span>
+            <span class="gp-save-inline">Save 34% (850 BDT)</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Customer Video Review Section (Click-to-Play YouTube Embed) -->
+  <div class="gp-card">
+    <div class="gp-section-head">
+      <h3 class="gp-heading"><span class="gp-heading-dot"></span>Customer Video Review</h3>
+      <span class="gp-review-badge">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        Verified Feedback
+      </span>
+    </div>
+    <p class="gp-review-sub">কাস্টমারের বাস্তব রিভিউ, কাপড়ের মান ও ফিটিং দেখতে প্লে বাটনে ক্লিক করুন:</p>
+
+    <div class="gp-video-grid">
+      <div
+        class="gp-video-player"
+        data-yt="6bWLbExPFi4"
+        role="button"
+        tabindex="0"
+        aria-label="Play customer review video"
+        onclick="var r=(this.getAttribute('data-yt')||'').trim();var m=r.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([A-Za-z0-9_-]{11})/);var id=m?m[1]:r;if(!id)return;this.onclick=null;this.innerHTML='<iframe src=&quot;https://www.youtube.com/embed/'+encodeURIComponent(id)+'?autoplay=1&amp;rel=0&amp;playsinline=1&quot; title=&quot;Customer Review Video&quot; allow=&quot;accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share&quot; referrerpolicy=&quot;strict-origin-when-cross-origin&quot; allowfullscreen></iframe>';"
+      >
+        <img
+          class="gp-video-thumb"
+          src="https://img.youtube.com/vi/6bWLbExPFi4/maxresdefault.jpg"
+          alt="Customer review video thumbnail"
+          loading="lazy"
+          onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='https://img.youtube.com/vi/6bWLbExPFi4/hqdefault.jpg';}else{this.style.display='none';}"
+        />
+        <div class="gp-video-scrim">
+          <div class="gp-play-btn" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="#ffffff" style="margin-left:3px;"><path d="M8 5v14l11-7z"/></svg>
+          </div>
+          <div class="gp-video-meta">
+            <div>
+              <span class="gp-video-title">Real Customer Review &bull; Fabric &amp; Fit Check</span>
+              <span class="gp-video-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+            </div>
+            <span class="gp-video-yt-tag">&#9654; Watch Video</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delivery Charges -->
+  <div class="gp-card">
+    <div class="gp-section-head">
+      <h3 class="gp-heading"><span class="gp-heading-dot"></span>Delivery Charges</h3>
+    </div>
+    <div class="gp-delivery-grid">
+      <div class="gp-del-box">
+        <span class="gp-del-label">&#128666; Inside Dhaka</span>
+        <span class="gp-del-price">80 BDT</span>
+      </div>
+      <div class="gp-del-box">
+        <span class="gp-del-label">&#128230; Outside Dhaka</span>
+        <span class="gp-del-price">130 BDT</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Direct Order CTA -->
+  <div class="gp-cta">
+    <p class="gp-cta-title">Direct Order / Call / WhatsApp</p>
+    <p class="gp-cta-num">01718-657030</p>
+    <div class="gp-btn-row">
+      <a class="gp-btn gp-btn-call" href="tel:+8801718657030">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        Call: 01718-657030
+      </a>
+      <a class="gp-btn gp-btn-wa" href="https://wa.me/8801718657030?text=Assalamu%20Alaikum%2C%20I%20want%20to%20order%20the%20Premium%20Pakistani%20Gija%20Cotton%20Panjabi%20(1%2C650%20BDT)." target="_blank" rel="noopener noreferrer">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2Zm5.8 14.21c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.91-1.26-4.81-4.2-4.96-4.4-.14-.2-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.15.12.32.02.51-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.14-.3.3-.13.59.17.29.76 1.26 1.64 2.04 1.13 1 2.08 1.31 2.37 1.46.29.15.46.12.63-.07.17-.2.72-.84.91-1.13.2-.29.39-.24.66-.14.26.1 1.68.79 1.97.94.29.15.48.22.55.34.07.12.07.7-.17 1.38Z"/></svg>
+        Order on WhatsApp
+      </a>
+    </div>
+    <p class="gp-cta-note">Click "Add to Cart" above or inbox us to place your order!</p>
+  </div>
+
+</div>
+</body>
+</html>
