@@ -1809,7 +1809,8 @@ function useStoreValue() {
 
   // ── Persist Settings, Repeat Promo Config, Theme & Tracking ──────────────
   const setSettings = useCallback(async (patch: Partial<Settings>): Promise<{ ok: boolean; error?: string }> => {
-    const next = { ...settingsRef.current, ...patch };
+    const prev = settingsRef.current;
+    const next = { ...prev, ...patch };
     if (patch.brandColors) {
       applyBrandColorsToDom(next.brandColors);
     }
@@ -2002,30 +2003,53 @@ function useStoreValue() {
       ]).catch((e) => toast(e?.message || "Tracking sync failed", "err"));
     }
 
-    if (
-      patch.repeatEnabled !== undefined ||
-      patch.repeatType !== undefined ||
-      patch.repeatValue !== undefined ||
-      patch.repeatCap !== undefined ||
-      patch.repeatDays !== undefined ||
-      patch.repeatMin !== undefined ||
-      patch.repeatFreeShip !== undefined
-    ) {
-      d1AdminQuery(
-        `INSERT OR REPLACE INTO promos (
+    // Only sync repeat-customer reward row when a repeat* value actually changed (avoids needless writes on unrelated saves).
+    const repeatChanged =
+      prev.repeatEnabled !== next.repeatEnabled ||
+      prev.repeatType !== next.repeatType ||
+      prev.repeatValue !== next.repeatValue ||
+      prev.repeatCap !== next.repeatCap ||
+      prev.repeatDays !== next.repeatDays ||
+      prev.repeatMin !== next.repeatMin ||
+      prev.repeatFreeShip !== next.repeatFreeShip;
+
+    if (repeatChanged) {
+      const repeatSql = `INSERT OR REPLACE INTO promos (
           id, code, type, is_active, is_repeated_config,
           rep_type, rep_value, rep_cap, rep_expiry_days, rep_min_spend, rep_del_reward
-        ) VALUES ('rep_cfg_1', '__REPEATED_CFG__', 'private', ?, 1, ?, ?, ?, ?, ?, ?)`,
-        [
-          next.repeatEnabled ? 1 : 0,
-          next.repeatType.toLowerCase(),
-          next.repeatValue,
-          next.repeatCap,
-          next.repeatDays,
-          next.repeatMin,
-          next.repeatFreeShip ? "free" : "none",
-        ]
-      ).catch((e) => toast(e?.message || "Repeat promo sync failed", "err"));
+        ) VALUES ('rep_cfg_1', '__REPEATED_CFG__', 'private', ?, 1, ?, ?, ?, ?, ?, ?)`;
+      const repeatParams = [
+        next.repeatEnabled ? 1 : 0,
+        next.repeatType.toLowerCase(),
+        next.repeatValue,
+        next.repeatCap,
+        next.repeatDays,
+        next.repeatMin,
+        next.repeatFreeShip ? "free" : "none",
+      ];
+      d1AdminQuery(repeatSql, repeatParams).catch(async (e) => {
+        const msg = String(e?.message || "");
+        // Legacy D1 databases may lack repeat-reward columns; auto-migrate once and retry cleanly.
+        if (/no column named/i.test(msg)) {
+          const alters = [
+            "ALTER TABLE promos ADD COLUMN is_repeated_config INTEGER DEFAULT 0",
+            "ALTER TABLE promos ADD COLUMN rep_type TEXT DEFAULT 'flat'",
+            "ALTER TABLE promos ADD COLUMN rep_value REAL DEFAULT 100",
+            "ALTER TABLE promos ADD COLUMN rep_cap REAL DEFAULT 0",
+            "ALTER TABLE promos ADD COLUMN rep_expiry_days INTEGER DEFAULT 30",
+            "ALTER TABLE promos ADD COLUMN rep_min_spend REAL DEFAULT 500",
+            "ALTER TABLE promos ADD COLUMN rep_del_reward TEXT DEFAULT 'none'",
+          ];
+          for (const sql of alters) {
+            await d1AdminQuery(sql, []).catch(() => {});
+          }
+          await d1AdminQuery(repeatSql, repeatParams).catch((retryErr) =>
+            toast(retryErr?.message || "Repeat promo sync failed", "err")
+          );
+          return;
+        }
+        toast(msg || "Repeat promo sync failed", "err");
+      });
     }
 
     return { ok: true };
