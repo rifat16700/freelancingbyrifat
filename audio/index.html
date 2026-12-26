@@ -3,889 +3,1165 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fish Audio Voice Studio &amp; Call Tester</title>
+  <title>Fish Audio Studio — Text to Speech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #07080f;
-      --card: rgba(255, 255, 255, 0.055);
-      --card-strong: rgba(255, 255, 255, 0.085);
-      --border: rgba(255, 255, 255, 0.12);
-      --highlight: rgba(255, 255, 255, 0.22);
-      --accent1: #4b50ff;
-      --accent2: #b453ff;
-      --pink: #ff5ca8;
-      --green: #2ed573;
-      --red: #ff4757;
-      --amber: #ffa502;
-      --text: #f6f7ff;
-      --muted: #98a2bd;
+      --bg: #0a0c12;
+      --surface: #12151f;
+      --surface-2: #171b28;
+      --surface-hover: #1e2334;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f5fa;
+      --muted: #8f98b2;
+      --accent: #6d5dfc;
+      --accent-2: #9b5cff;
+      --accent-soft: rgba(109, 93, 252, 0.14);
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 16px;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'Segoe UI', system-ui, sans-serif; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
+      font-family: 'Inter', 'Hind Siliguri', 'Segoe UI', system-ui, -apple-system, sans-serif;
       background:
-        radial-gradient(circle at 15% 10%, rgba(75, 80, 255, 0.24), transparent 38%),
-        radial-gradient(circle at 85% 12%, rgba(180, 83, 255, 0.22), transparent 36%),
-        radial-gradient(circle at 50% 95%, rgba(255, 92, 168, 0.10), transparent 40%),
+        radial-gradient(ellipse 65% 40% at 50% -10%, rgba(109, 93, 252, 0.16), transparent 70%),
         var(--bg);
       color: var(--text);
       min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      padding: 16px 12px 28px;
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app {
-      width: 100%;
-      max-width: 520px;
-      background: linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
-      backdrop-filter: blur(26px);
-      -webkit-backdrop-filter: blur(26px);
-      border: 1px solid var(--border);
-      border-top-color: var(--highlight);
-      border-radius: 28px;
-      padding: 16px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255,255,255,0.12);
+    .shell {
+      max-width: 860px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
     }
 
-    /* Top Bar */
-    .top-bar {
+    /* Header */
+    .topbar {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px;
     }
+
     .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .badge {
-      font-size: 0.72rem;
-      padding: 4px 10px;
-      border-radius: 99px;
-      background: rgba(180, 83, 255, 0.18);
-      border: 1px solid rgba(180, 83, 255, 0.42);
-      color: #e0c3ff;
-      font-weight: 600;
-    }
-    .status-chip {
-      font-size: 0.69rem;
-      padding: 3px 8px;
-      border-radius: 99px;
-      background: rgba(46, 213, 115, 0.12);
-      border: 1px solid rgba(46, 213, 115, 0.3);
-      color: #8bf5b5;
+      gap: 10px;
+      min-width: 0;
     }
 
-    /* Tabs */
-    .tabs {
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      background: rgba(0, 0, 0, 0.3);
-      padding: 5px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
+      place-items: center;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(109, 93, 252, 0.32);
     }
-    .tab-btn {
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+
+    .status-pill.ready .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+    }
+
+    .status-pill.ready {
+      color: #d7fbe5;
+      border-color: rgba(34, 197, 94, 0.28);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    /* Buttons */
+    button, select, input, textarea {
+      font-family: inherit;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+      height: 42px;
+      padding: 0 20px;
+      font-size: 14px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(109, 93, 252, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #796bff, #a86eff);
+      border-color: transparent;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    .btn-sm {
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .btn-icon {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 9px;
+    }
+
+    .btn-text {
       background: transparent;
       border: none;
       color: var(--muted);
-      padding: 8px 6px;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
-      transition: 0.2s;
+      padding: 4px 6px;
+      border-radius: 6px;
+      transition: color 0.15s ease, background 0.15s ease;
     }
-    .tab-btn.active {
-      background: linear-gradient(135deg, rgba(75,80,255,0.45), rgba(180,83,255,0.45));
+
+    .btn-text:hover:not(:disabled) {
       color: #fff;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+      background: rgba(255, 255, 255, 0.06);
     }
 
-    .tab-panel { display: none; flex-direction: column; gap: 11px; }
-    .tab-panel.active { display: flex; }
-
-    /* Cards & Sections */
-    .panel-card {
-      background: rgba(0, 0, 0, 0.26);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
+    .btn-text:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
     }
-    .card-title {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #d9deff;
-      display: flex;
+
+    .spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.32);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Inline Notice / Status Banner */
+    .notice {
+      display: none;
+      align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .notice.show { display: flex; }
+    .notice.ok { border-color: rgba(34, 197, 94, 0.3); background: rgba(34, 197, 94, 0.09); color: #bbf7d0; }
+    .notice.warn { border-color: rgba(245, 158, 11, 0.32); background: rgba(245, 158, 11, 0.09); color: #fde68a; }
+    .notice.err { border-color: rgba(239, 68, 68, 0.34); background: rgba(239, 68, 68, 0.1); color: #fecaca; }
+
+    /* Main Studio Card */
+    .studio-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38);
+    }
+
+    .editor-area {
+      padding: 20px 20px 12px;
+    }
+
+    .editor-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .editor-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    #textInput {
+      width: 100%;
+      min-height: 220px;
+      resize: vertical;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 16.5px;
+      line-height: 1.7;
+      letter-spacing: 0.005em;
+    }
+
+    #textInput::placeholder {
+      color: rgba(143, 152, 178, 0.55);
+    }
+
+    /* Tag Chips Bar */
+    .tags-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    .tags-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-right: 4px;
+      font-weight: 500;
+    }
+
+    .chip {
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: #d5dbf0;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .chip:hover {
+      background: var(--accent-soft);
+      border-color: rgba(109, 93, 252, 0.45);
+      color: #fff;
+    }
+
+    /* Bottom Control Bar (ElevenLabs style) */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .controls-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .voice-select-wrap {
+      display: flex;
       align-items: center;
       gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 10px;
+      height: 38px;
+      min-width: 195px;
+      max-width: 260px;
+      flex: 1;
     }
 
-    /* Caller Display */
-    .caller-area {
+    .voice-select-wrap svg {
+      color: var(--accent-2);
+      flex-shrink: 0;
+    }
+
+    #voiceSelect {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #voiceSelect option {
+      background: #141824;
+      color: #f3f5fa;
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 12.5px;
+      color: var(--muted);
+      min-width: 155px;
+    }
+
+    .speed-control b {
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+
+    input[type="range"]:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .char-meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Player Card */
+    .player-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      padding: 6px 0 2px;
-      gap: 6px;
+      gap: 10px;
     }
-    .avatar {
-      width: 78px;
-      height: 78px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent1), var(--accent2), var(--pink));
+
+    .player-main {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 2rem;
-      box-shadow: 0 0 28px rgba(180, 83, 255, 0.35);
-      transition: 0.25s;
-    }
-    .avatar.speaking { animation: speakPulse 0.5s infinite alternate ease-in-out; }
-    .avatar.listening { animation: listenPulse 1.3s infinite ease-in-out; }
-    .avatar.thinking { animation: thinkPulse 1s infinite ease-in-out; }
-
-    @keyframes speakPulse {
-      from { transform: scale(1); box-shadow: 0 0 22px rgba(180, 83, 255, 0.45); }
-      to { transform: scale(1.08); box-shadow: 0 0 46px rgba(255, 92, 168, 0.85); }
-    }
-    @keyframes listenPulse {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 18px rgba(46, 213, 115, 0.4); }
-      50% { transform: scale(1.06); box-shadow: 0 0 40px rgba(46, 213, 115, 0.8); }
-    }
-    @keyframes thinkPulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.65; transform: scale(0.97); }
+      gap: 12px;
     }
 
-    .caller-name { font-size: 1.05rem; font-weight: 700; }
-    .call-status { font-size: 0.78rem; color: var(--muted); }
+    .play-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #fff;
+      color: #0b0d14;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .play-btn:hover:not(:disabled) { transform: scale(1.04); }
+    .play-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .seek-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
 
     #waveCanvas {
       width: 100%;
-      height: 40px;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(255,255,255,0.06);
+      height: 28px;
+      display: block;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.025);
     }
 
-    /* Stats */
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-    }
-    .stat-box {
-      background: rgba(0,0,0,0.28);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 6px 4px;
-      text-align: center;
-    }
-    .stat-val { font-size: 0.84rem; font-weight: 700; color: #fff; }
-    .stat-lbl { font-size: 0.64rem; color: var(--muted); margin-top: 1px; }
-
-    /* Mode Switch */
-    .mode-row {
+    .seek-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .seg {
-      display: inline-flex;
-      background: rgba(0,0,0,0.3);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      gap: 3px;
-    }
-    .seg button {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 0.73rem;
-      padding: 4px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .seg button.active {
-      background: rgba(180, 83, 255, 0.35);
-      color: #fff;
+      gap: 10px;
     }
 
-    /* Chips & Presets */
-    .scroll-row {
-      display: flex;
-      gap: 5px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: thin;
+    #seekBar {
+      flex: 1;
     }
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-    }
-    .chip {
-      font-size: 0.71rem;
-      padding: 4px 8px;
-      border-radius: 8px;
-      background: rgba(255,255,255,0.065);
-      border: 1px solid var(--border);
-      color: var(--text);
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .chip:hover { background: rgba(180, 83, 255, 0.28); border-color: var(--accent2); }
-    .preset-btn {
+
+    .time-lbl {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      font-size: 0.71rem;
-      padding: 4px 9px;
-      border-radius: 99px;
-      background: rgba(75, 80, 255, 0.18);
-      border: 1px solid rgba(75, 80, 255, 0.4);
-      color: #cfd4ff;
-      cursor: pointer;
     }
-    .preset-btn:hover { background: rgba(75, 80, 255, 0.35); }
 
-    /* Form Controls */
-    label { font-size: 0.72rem; color: var(--muted); display: block; margin-bottom: 3px; }
-    input[type="text"], input[type="password"], input[type="number"], input[type="url"], select, textarea {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(0, 0, 0, 0.32);
-      color: var(--text);
-      font-size: 0.82rem;
-      outline: none;
-    }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
-    textarea {
-      min-height: 98px;
-      resize: vertical;
-      line-height: 1.48;
-    }
-    .meta-row {
+    .player-foot {
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
       align-items: center;
-      font-size: 0.7rem;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
       color: var(--muted);
-      gap: 6px;
     }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
-    .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 7px; }
+    .player-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
-    .slider-wrap { display: flex; flex-direction: column; gap: 3px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 0.71rem; color: var(--muted); }
-    .slider-head b { color: #fff; font-weight: 600; }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent2);
+    #playRate {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
       cursor: pointer;
     }
 
-    .check-row {
+    /* History Section */
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #e6e9f5;
       display: flex;
       align-items: center;
       gap: 7px;
-      font-size: 0.75rem;
-      color: #dbe0f5;
-      cursor: pointer;
     }
-    .check-row input { width: auto; accent-color: var(--accent2); }
 
-    /* Buttons */
-    .btn {
-      padding: 10px 8px;
-      border: none;
-      border-radius: 12px;
+    .count-badge {
+      font-size: 11px;
       font-weight: 600;
-      font-size: 0.8rem;
-      color: #fff;
-      cursor: pointer;
-      transition: 0.18s;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      gap: 5px;
-    }
-    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
-    .btn-sm { padding: 6px 9px; font-size: 0.72rem; border-radius: 9px; }
-    .btn-call { background: linear-gradient(135deg, #2ed573, #17c0eb); }
-    .btn-end { background: var(--red); }
-    .btn-speak { background: linear-gradient(135deg, var(--accent1), var(--accent2)); }
-    .btn-ghost { background: rgba(255,255,255,0.09); border: 1px solid var(--border); color: var(--text); }
-    .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
-    .btn-mic { background: rgba(255,255,255,0.11); border: 1px solid var(--border); }
-    .btn-mic.active { background: var(--green); color: #05160c; }
-    .btn-stop { background: rgba(255, 71, 87, 0.25); border: 1px solid rgba(255, 71, 87, 0.5); color: #ffadb5; }
-
-    .link-btn {
-      background: none;
-      border: none;
-      color: #c7a0ff;
-      cursor: pointer;
-      font-size: 0.73rem;
-      text-decoration: underline;
-    }
-    .link-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-    /* Custom Player */
-    .player-wrap {
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 9px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .player-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .time-lbl { font-size: 0.69rem; color: var(--muted); white-space: nowrap; }
-
-    /* Lists */
-    .list-box {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 220px;
-      overflow-y: auto;
-    }
-    .item-row {
-      background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.09);
-      border-radius: 10px;
-      padding: 7px 9px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.74rem;
-    }
-    .item-info { min-width: 0; flex: 1; }
-    .item-title { font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .item-sub { font-size: 0.67rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .item-actions { display: flex; gap: 4px; flex-shrink: 0; }
-
-    .json-box {
-      font-family: 'Cascadia Code', Consolas, monospace;
-      font-size: 0.69rem;
-      min-height: 115px;
-      white-space: pre;
-      overflow: auto;
-    }
-
-    .progress-bg {
-      width: 100%;
-      height: 6px;
-      background: rgba(255,255,255,0.09);
-      border-radius: 99px;
-      overflow: hidden;
-    }
-    .progress-fill {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, var(--accent1), var(--accent2), var(--pink));
-      transition: width 0.2s;
-    }
-
-    /* Log */
-    .log {
-      font-size: 0.71rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
       color: var(--muted);
-      background: rgba(0,0,0,0.34);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 11px;
-      padding: 7px 9px;
-      max-height: 82px;
-      overflow-y: auto;
+    }
+
+    .history-list {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 7px;
+      max-height: 280px;
+      overflow-y: auto;
     }
-    .log .err { color: #ff7b8e; }
-    .log .ok { color: #7bed9f; }
-    .log .warn { color: #ffd166; }
 
-    .hint { font-size: 0.68rem; color: var(--muted); line-height: 1.4; }
-    .warn-text { color: #ffd166; }
+    .empty-state {
+      text-align: center;
+      padding: 20px 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
 
-    @media (max-width: 440px) {
-      .stats { grid-template-columns: repeat(2, 1fr); }
-      .grid-4 { grid-template-columns: 1fr 1fr; }
+    .clip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .clip-row.playing {
+      border-color: rgba(109, 93, 252, 0.5);
+      background: rgba(109, 93, 252, 0.09);
+    }
+
+    .clip-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .clip-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .clip-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .clip-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Settings Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 470px;
+      background: #131722;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      animation: modalIn 0.16s ease;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .modal-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: calc(100vh - 120px);
+      overflow-y: auto;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #dbe0f2;
+    }
+
+    .field-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .input-group {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0c0f17;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    .input-group .input {
+      padding-right: 42px;
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .eye-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+    }
+
+    .profile-save-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .profile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .profile-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .profile-row.active {
+      border-color: rgba(109, 93, 252, 0.5);
+      background: var(--accent-soft);
+    }
+
+    .profile-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .profile-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .profile-id {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .saved-badge {
+      font-size: 11px;
+      color: #86efac;
+      font-weight: 500;
+    }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      body { padding: 14px 12px 40px; }
+      .editor-area { padding: 16px 15px 10px; }
+      .tags-bar { padding: 10px 15px; }
+      .control-bar { padding: 12px 15px; }
+      .voice-select-wrap { min-width: 100%; max-width: none; }
+      .controls-right { width: 100%; justify-content: space-between; }
+      .btn-primary { flex: 1; }
+      .brand-sub { display: none; }
+      .status-pill span.lbl { display: none; }
+      .status-pill { padding: 7px; }
+      .player-card, .history-card { padding: 13px 14px; }
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <div class="top-bar">
+  <div class="shell">
+    <!-- Top Bar -->
+    <header class="topbar">
       <div class="brand">
-        <span class="badge" id="modelBadge">s3-pro-free</span>
-        <span class="status-chip" id="statusChip">Studio Ready</span>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v18"/><path d="M8 7v10"/><path d="M16 7v10"/><path d="M4 11v2"/><path d="M20 11v2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Fish Audio Studio</div>
+          <div class="brand-sub">সহজ টেক্সট-টু-স্পিচ জেনারেটর</div>
+        </div>
       </div>
-      <span class="hint">Fish Audio Studio</span>
+
+      <div class="topbar-right">
+        <div class="status-pill" id="keyStatusPill" title="API Key Status">
+          <span class="status-dot"></span>
+          <span class="lbl" id="keyStatusText">Set API Key</span>
+        </div>
+        <button class="btn" id="openSettingsBtn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          সেটিংস
+        </button>
+      </div>
+    </header>
+
+    <!-- Status Notice Banner -->
+    <div class="notice" id="noticeBar" role="status" aria-live="polite">
+      <span id="noticeText"></span>
+      <button class="btn-text" id="noticeCloseBtn" type="button">✕</button>
     </div>
 
-    <!-- Navigation Tabs -->
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="live">📞 কল ও লাইভ</button>
-      <button class="tab-btn" data-tab="batch">🧩 ব্যাচ ও JSON</button>
-      <button class="tab-btn" data-tab="settings">⚙️ সেটিংস</button>
-    </div>
-
-    <!-- TAB 1: LIVE / CALL -->
-    <div class="tab-panel active" id="tab-live">
-      <div class="caller-area">
-        <div class="avatar" id="avatar">📞</div>
-        <div class="caller-name" id="callerName">My Cloned Voice</div>
-        <div class="call-status" id="callStatus">কল ডিসকানেক্টেড • 00:00</div>
-        <canvas id="waveCanvas" width="460" height="44"></canvas>
-      </div>
-
-      <div class="stats">
-        <div class="stat-box"><div class="stat-val" id="reqCount">0</div><div class="stat-lbl">সাকসেস</div></div>
-        <div class="stat-box"><div class="stat-val" id="latencyVal">--</div><div class="stat-lbl">রেসপন্স</div></div>
-        <div class="stat-box"><div class="stat-val" id="sizeVal">--</div><div class="stat-lbl">সাইজ</div></div>
-        <div class="stat-box"><div class="stat-val" id="durVal">--</div><div class="stat-lbl">ডুরেশন</div></div>
-      </div>
-
-      <!-- Mode Switch -->
-      <div class="mode-row">
-        <div class="seg">
-          <button id="modeEcho" class="active">🔊 Echo (TTS)</button>
-          <button id="modeAI">🤖 AI Reply</button>
+    <!-- Main Text-to-Speech Workspace -->
+    <main class="studio-card">
+      <div class="editor-area">
+        <div class="editor-header">
+          <span class="editor-label">স্ক্রিপ্ট লিখুন (বাংলা / English / हिन्दी / اردو)</span>
+          <button class="btn-text" id="clearTextBtn" type="button">ক্লিয়ার</button>
         </div>
-        <button class="link-btn" id="aiResetBtn" style="display:none;">চ্যাট রিসেট</button>
+        <textarea
+          id="textInput"
+          placeholder="এখানে আপনার লেখা পেস্ট করুন বা টাইপ করুন... যেমন: [excited] আসসালামু আলাইকুম! আজকে আমরা দেখব অসাধারণ একটি নতুন প্রোডাক্ট।"
+        ></textarea>
       </div>
 
-      <!-- Tone Presets (changes sliders without wiping text!) -->
-      <div class="scroll-row" id="presetRow">
-        <button class="preset-btn" data-speed="1.15" data-vol="3" data-temp="0.85" data-lat="normal">🔥 Aggressive Reel</button>
-        <button class="preset-btn" data-speed="1.12" data-vol="2" data-temp="0.65" data-lat="normal">⚡ 10% Firm Short</button>
-        <button class="preset-btn" data-speed="0.96" data-vol="0" data-temp="0.75" data-lat="normal">🌙 Emotional Soft</button>
-        <button class="preset-btn" data-speed="1.02" data-vol="0" data-temp="0.70" data-lat="balanced">📞 Natural Call</button>
+      <!-- Compact Emotion & Pause Tags -->
+      <div class="tags-bar" aria-label="Emotion and pause tags">
+        <span class="tags-label">টোন:</span>
+        <button class="chip" type="button" data-tag="[excited] ">Excited</button>
+        <button class="chip" type="button" data-tag="[calm] ">Calm</button>
+        <button class="chip" type="button" data-tag="[serious] ">Serious</button>
+        <button class="chip" type="button" data-tag="[firm] ">Firm</button>
+        <button class="chip" type="button" data-tag="[angry] ">Angry</button>
+        <button class="chip" type="button" data-tag="[sad] ">Sad</button>
+        <button class="chip" type="button" data-tag="[whispering] ">Whisper</button>
+        <button class="chip" type="button" data-tag="[laughing] ">Laugh</button>
+        <button class="chip" type="button" data-tag="[sigh] ">Sigh</button>
+        <button class="chip" type="button" data-tag="[break] ">Break</button>
+        <button class="chip" type="button" data-tag="[long-break] ">Long Break</button>
       </div>
 
-      <!-- Emotion & Pause Tags -->
-      <div class="chips" id="chipRow">
-        <button class="chip" data-tag="[angry] ">😠 Angry</button>
-        <button class="chip" data-tag="[shouting] ">📢 Shout</button>
-        <button class="chip" data-tag="[excited] ">🤩 Excited</button>
-        <button class="chip" data-tag="[serious] ">😐 Serious</button>
-        <button class="chip" data-tag="[firm] ">💪 Firm</button>
-        <button class="chip" data-tag="[calm] ">😌 Calm</button>
-        <button class="chip" data-tag="[whispering] ">🤫 Whisper</button>
-        <button class="chip" data-tag="[laughing] ">😂 Laugh</button>
-        <button class="chip" data-tag="[sad] ">😢 Sad</button>
-        <button class="chip" data-tag="[sigh] ">😮‍💨 Sigh</button>
-        <button class="chip" data-tag="[surprised] ">😲 Surprise</button>
-        <button class="chip" data-tag="[break] ">⏸️ Break</button>
-        <button class="chip" data-tag="[long-break] ">⏸ Long</button>
-        <button class="chip" data-tag="[pause] ">· Pause</button>
-      </div>
+      <!-- Bottom Control Bar -->
+      <div class="control-bar">
+        <div class="controls-left">
+          <div class="voice-select-wrap" title="সক্রিয় ভয়েস সিলেক্ট করুন">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+            <select id="voiceSelect" aria-label="Voice selector"></select>
+          </div>
 
-      <!-- Text Input -->
-      <div>
-        <textarea id="textInput" placeholder="এখানে বাংলা / हिन्दी / اردو / English টেক্সট লিখুন বা মাইকে বলুন..."></textarea>
-        <div class="meta-row">
-          <span id="charStats">0 ক্যারেক্টার • 0 শব্দ • ~0s</span>
-          <button class="link-btn" id="clearTextBtn">ক্লিয়ার</button>
+          <div class="speed-control">
+            <span>স্পিড</span>
+            <input type="range" id="speedSlider" min="0.6" max="1.6" step="0.05" value="1.0" />
+            <b id="speedValue">1.00x</b>
+          </div>
+        </div>
+
+        <div class="controls-right">
+          <span class="char-meta" id="charStats">0 ক্যারেক্টার • ~0s</span>
+          <button class="btn btn-danger" id="stopBtn" type="button" style="display:none;">থামান</button>
+          <button class="btn btn-primary" id="generateBtn" type="button">
+            <span id="generateBtnIcon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>
+            </span>
+            <span id="generateBtnText">অডিও জেনারেট করুন</span>
+          </button>
         </div>
       </div>
+    </main>
 
-      <!-- Quick Speed & Volume -->
-      <div class="grid-2">
-        <div class="slider-wrap">
-          <div class="slider-head"><span>স্পিড</span><b id="quickSpeedVal">1.00x</b></div>
-          <input type="range" id="quickSpeed" min="0.6" max="1.6" step="0.05" value="1.0" />
-        </div>
-        <div class="slider-wrap">
-          <div class="slider-head"><span>ভলিউম</span><b id="quickVolVal">0 dB</b></div>
-          <input type="range" id="quickVol" min="-6" max="6" step="1" value="0" />
-        </div>
-      </div>
+    <!-- Integrated Audio Player -->
+    <section class="player-card" aria-label="Audio player">
+      <div class="player-main">
+        <button class="play-btn" id="playPauseBtn" type="button" disabled aria-label="Play or pause">
+          <svg id="playIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px;"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="pauseIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        </button>
 
-      <!-- Action Bar -->
-      <div class="grid-4">
-        <button class="btn btn-call" id="callBtn">📞 কল শুরু</button>
-        <button class="btn btn-mic" id="micBtn" disabled>🎙️ বলুন</button>
-        <button class="btn btn-speak" id="speakBtn">🔊 শোনান</button>
-        <button class="btn btn-stop" id="stopGenBtn" disabled>⏹</button>
-      </div>
-
-      <!-- Custom Audio Player -->
-      <div class="player-wrap">
-        <div class="player-row">
-          <button class="btn btn-ghost btn-sm" id="playPauseBtn" disabled>▶️</button>
-          <input type="range" id="seekBar" min="0" max="100" step="0.1" value="0" disabled />
-          <span class="time-lbl"><span id="curTime">0:00</span> / <span id="totTime">0:00</span></span>
-        </div>
-        <div class="meta-row">
-          <span id="lastAudioInfo">এখনো কোনো অডিও তৈরি হয়নি</span>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <select id="playRate" style="width:auto; padding:3px 6px; font-size:0.7rem;">
-              <option value="0.85">0.85x</option>
-              <option value="1" selected>1.0x</option>
-              <option value="1.15">1.15x</option>
-              <option value="1.3">1.3x</option>
-            </select>
-            <button class="link-btn" id="jsonCurrentBtn" disabled>JSON</button>
-            <button class="link-btn" id="dlCurrentBtn" disabled>ডাউনলোড</button>
+        <div class="seek-area">
+          <canvas id="waveCanvas" width="680" height="32"></canvas>
+          <div class="seek-row">
+            <span class="time-lbl" id="curTime">0:00</span>
+            <input type="range" id="seekBar" min="0" max="100" step="0.1" value="0" disabled />
+            <span class="time-lbl" id="totTime">0:00</span>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- TAB 2: BATCH, HISTORY & JSON -->
-    <div class="tab-panel" id="tab-batch">
-      <div class="panel-card">
-        <div class="card-title">
-          <span>অটো-স্প্লিট ও ব্যাচ জেনারেটর</span>
-          <span class="hint">লাইভ ট্যাবের লেখা ব্যবহার করবে</span>
-        </div>
-        <div class="grid-2">
-          <div>
-            <label>প্রতি পার্টে সর্বোচ্চ ক্যারেক্টার</label>
-            <input type="number" id="batchMaxChars" min="150" max="2000" value="600" />
-          </div>
-          <div>
-            <label>রিকোয়েস্ট গ্যাপ (ms) — 429 এড়াতে</label>
-            <input type="number" id="batchGapMs" min="0" max="15000" step="250" value="1500" />
-          </div>
-        </div>
-        <div class="grid-3">
-          <button class="btn btn-ghost btn-sm" id="batchSplitBtn">✂️ স্প্লিট</button>
-          <button class="btn btn-speak btn-sm" id="batchRunBtn">🚀 সব জেনারেট</button>
-          <button class="btn btn-stop btn-sm" id="batchStopBtn" disabled>⏹ থামান</button>
-        </div>
-        <div class="progress-bg"><div class="progress-fill" id="batchProgress"></div></div>
-        <div class="list-box" id="batchPreview">
-          <div class="hint">বড় স্ক্রিপ্ট লিখে "স্প্লিট" চাপলে এখানে পার্টগুলো দেখাবে।</div>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <div class="card-title">
-          <span>সেশন টেক হিস্ট্রি (<span id="takesCount">0</span>)</span>
-          <div style="display:flex; gap:8px;">
-            <button class="link-btn" id="mergeWavBtn" disabled>WAV মার্জ</button>
-            <button class="link-btn" id="dlAllBtn" disabled>সব ডাউনলোড</button>
-            <button class="link-btn" id="clearTakesBtn">মুছুন</button>
-          </div>
-        </div>
-        <div class="list-box" id="takesList">
-          <div class="hint">জেনারেট করা প্রতিটি ক্লিপ এখানে জমা থাকবে (পেজ রিলোড করলে মুছে যাবে)।</div>
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <div class="card-title">
-          <span>Remotion Timing JSON (Estimated)</span>
-          <div style="display:flex; gap:8px;">
-            <button class="link-btn" id="copyJsonBtn" disabled>কপি</button>
-            <button class="link-btn" id="dlJsonBtn" disabled>ডাউনলোড JSON</button>
-          </div>
-        </div>
-        <textarea class="json-box" id="jsonBox" readonly placeholder="কোনো অডিওর 'JSON' বাটনে চাপলে এখানে আনুমানিক মিলিসেকেন্ড টাইমস্ট্যাম্প তৈরি হবে..."></textarea>
-        <div class="hint" id="jsonHint">সতর্কতা: এটি মোট অডিও ডুরেশন ও শব্দের দৈর্ঘ্য ধরে বানানো আনুমানিক টাইমিং—প্রকৃত forced alignment নয়।</div>
-      </div>
-    </div>
-
-    <!-- TAB 3: SETTINGS -->
-    <div class="tab-panel" id="tab-settings">
-      <div class="panel-card">
-        <div class="card-title">Fish Audio API কনফিগারেশন</div>
-        <div>
-          <label>Fish Audio API Key</label>
-          <input type="password" id="apiKey" placeholder="sk-fish-xxxxxxxx" />
-        </div>
-        <div class="grid-2">
-          <div>
-            <label>Model হেডার</label>
-            <input type="text" id="modelName" value="s3-pro-free" placeholder="s3-pro-free" />
-          </div>
-          <div>
-            <label>টাইমআউট (সেকেন্ড)</label>
-            <input type="number" id="timeoutSec" min="10" max="180" value="45" />
-          </div>
-        </div>
-        <div>
-          <label>CORS Proxy URL (অপশনাল — যেমন Cloudflare Worker)</label>
-          <input type="url" id="proxyUrl" placeholder="https://your-worker.workers.dev" />
-        </div>
-      </div>
-
-      <div class="panel-card">
-        <div class="card-title">ক্লোন করা ভয়েস প্রোফাইল (reference_id)</div>
-        <div>
-          <label>বর্তমান Voice Model ID (খালি রাখলে ডিফল্ট ভয়েস)</label>
-          <input type="text" id="voiceId" placeholder="reference_id পেস্ট করুন" />
-        </div>
-        <div class="grid-2" style="grid-template-columns: 1fr auto;">
-          <input type="text" id="profileName" placeholder="প্রোফাইল নাম (যেমন: Main Bangla)" />
-          <button class="btn btn-ghost btn-sm" id="addProfileBtn">➕ সেভ</button>
-        </div>
-        <div class="list-box" id="profilesList" style="max-height:110px;"></div>
-      </div>
-
-      <div class="panel-card">
-        <div class="card-title">মাইক ও ভাষা</div>
-        <div>
-          <label>মাইকের ভাষা (Speech Recognition)</label>
-          <select id="micLang">
-            <option value="bn-BD">বাংলা (Bangladesh - bn-BD)</option>
-            <option value="bn-IN">বাংলা (India - bn-IN)</option>
-            <option value="ur-PK">اردو (Pakistan - ur-PK)</option>
-            <option value="ur-IN">اردو (India - ur-IN)</option>
-            <option value="hi-IN">हिन्दी (India - hi-IN)</option>
-            <option value="en-US">English (US - en-US)</option>
+      <div class="player-foot">
+        <span id="currentClipLabel">এখনো কোনো অডিও তৈরি হয়নি</span>
+        <div class="player-actions">
+          <select id="playRate" title="Playback speed" aria-label="Playback speed">
+            <option value="0.85">0.85x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.15">1.15x</option>
+            <option value="1.3">1.3x</option>
           </select>
-        </div>
-        <label class="check-row"><input type="checkbox" id="autoSendMic" checked /> মাইকে কথা বলা শেষ হলে অটো-জেনারেট করুন</label>
-        <label class="check-row"><input type="checkbox" id="handsFree" /> Hands-Free লুপ (ভয়েস শেষ হলে আবার মাইক চালু)</label>
-      </div>
-
-      <div class="panel-card">
-        <div class="card-title">ভয়েস ও অ্যাডভান্সড API প্যারামিটার</div>
-        <label class="check-row"><input type="checkbox" id="sendAdvanced" checked /> অ্যাডভান্সড প্যারামিটার পাঠান (speed, volume, temp...)</label>
-        <label class="check-row"><input type="checkbox" id="autoFallback" checked /> মডেল রিজেক্ট করলে (400/422) বেসিক পেলোডে অটো-রিট্রাই</label>
-
-        <div class="grid-2">
-          <div class="slider-wrap">
-            <div class="slider-head"><span>Speed</span><b id="speedVal">1.00</b></div>
-            <input type="range" id="speed" min="0.5" max="2.0" step="0.05" value="1.0" />
-          </div>
-          <div class="slider-wrap">
-            <div class="slider-head"><span>Volume (dB)</span><b id="volumeVal">0</b></div>
-            <input type="range" id="volume" min="-10" max="10" step="1" value="0" />
-          </div>
-          <div class="slider-wrap">
-            <div class="slider-head"><span>Temperature</span><b id="tempVal">0.70</b></div>
-            <input type="range" id="temperature" min="0.1" max="1.0" step="0.05" value="0.7" />
-          </div>
-          <div class="slider-wrap">
-            <div class="slider-head"><span>Top-P</span><b id="topPVal">0.70</b></div>
-            <input type="range" id="topP" min="0.1" max="1.0" step="0.05" value="0.7" />
-          </div>
-        </div>
-
-        <div class="slider-wrap">
-          <div class="slider-head"><span>Chunk Length</span><b id="chunkLenVal">200</b></div>
-          <input type="range" id="chunkLen" min="100" max="300" step="10" value="200" />
-        </div>
-
-        <div class="grid-3">
-          <div>
-            <label>ফরম্যাট</label>
-            <select id="audioFormat">
-              <option value="mp3" selected>mp3</option>
-              <option value="wav">wav</option>
-              <option value="opus">opus</option>
-            </select>
-          </div>
-          <div>
-            <label>MP3 Bitrate</label>
-            <select id="mp3Bitrate">
-              <option value="64">64 kbps</option>
-              <option value="128" selected>128 kbps</option>
-              <option value="192">192 kbps</option>
-            </select>
-          </div>
-          <div>
-            <label>Latency</label>
-            <select id="latency">
-              <option value="normal" selected>normal</option>
-              <option value="balanced">balanced</option>
-            </select>
-          </div>
-        </div>
-        <label class="check-row"><input type="checkbox" id="normalize" checked /> টেক্সট Normalize (সংখ্যা/তারিখ কথায় রূপান্তর)</label>
-      </div>
-
-      <div class="panel-card">
-        <div class="card-title">অপশনাল AI Auto-Reply (OpenAI-compatible)</div>
-        <div class="hint warn-text">নোট: লোকাল টেস্টিংয়ের জন্যই শুধু এখানে API Key ব্যবহার করবেন।</div>
-        <div>
-          <label>Chat Completions Endpoint URL</label>
-          <input type="url" id="llmUrl" placeholder="https://api.example.com/openai/v1/chat/completions" />
-        </div>
-        <div class="grid-2">
-          <div>
-            <label>LLM API Key</label>
-            <input type="password" id="llmKey" placeholder="sk-..." />
-          </div>
-          <div>
-            <label>Model ID</label>
-            <input type="text" id="llmModel" placeholder="মডেল নাম লিখুন" />
-          </div>
-        </div>
-        <div>
-          <label>System Prompt</label>
-          <textarea id="llmSysPrompt" style="min-height:68px;">তুমি একজন বন্ধুত্বপূর্ণ ভয়েস অ্যাসিস্ট্যান্ট। সবসময় ১-২ লাইনে সংক্ষিপ্ত ও স্বাভাবিক বাংলায় উত্তর দাও। প্রয়োজনমতো শুরুতে [excited], [serious], [calm], [laughing] বা [sigh] ট্যাগ দাও।</textarea>
+          <button class="btn btn-sm" id="downloadCurrentBtn" type="button" disabled>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            Download MP3
+          </button>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Bottom Log Bar -->
-    <div style="display:flex; flex-direction:column; gap:4px;">
-      <div class="meta-row">
-        <span>সিস্টেম লগ</span>
-        <button class="link-btn" id="clearLogBtn">লগ ক্লিয়ার</button>
+    <!-- Session History -->
+    <section class="history-card" aria-label="Session history">
+      <div class="section-head">
+        <div class="section-title">
+          সেশন হিস্ট্রি <span class="count-badge" id="historyCount">0</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button class="btn btn-sm" id="mergeWavBtn" type="button" disabled>WAV মার্জ</button>
+          <button class="btn-text" id="clearHistoryBtn" type="button" disabled>সব মুছুন</button>
+        </div>
       </div>
-      <div class="log" id="logBox">
-        <div>সেটিংস ট্যাবে API Key ও Voice ID দিয়ে শুরু করুন।</div>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">জেনারেট করা প্রতিটি অডিও ক্লিপ এখানে দেখাবে।</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings Modal: Strictly 2 Input Boxes + Saved Voice Profiles -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="settingsTitle">সেটিংস</div>
+        <button class="btn btn-icon btn-sm" id="closeSettingsBtn" type="button" aria-label="Close settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Box 1: API Key -->
+        <div class="field">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label for="apiKeyInput">1. Fish Audio API Key</label>
+            <span class="saved-badge" id="apiSavedMsg" style="display:none;">✓ লোকালি সেভ হয়েছে</span>
+          </div>
+          <div class="input-group">
+            <input type="password" class="input" id="apiKeyInput" placeholder="sk-fish-xxxxxxxx" autocomplete="off" />
+            <button class="eye-btn" id="toggleKeyBtn" type="button" title="Show/Hide API Key" aria-label="Toggle API Key visibility">
+              <svg id="eyeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <span class="field-hint">স্বয়ংক্রিয়ভাবে আপনার ব্রাউজারে (localStorage) সেভ থাকে।</span>
+        </div>
+
+        <!-- Box 2: Voice Reference ID -->
+        <div class="field">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label for="voiceIdInput">2. Voice Reference ID (reference_id)</label>
+            <span class="saved-badge" id="voiceSavedMsg" style="display:none;">✓ লোকালি সেভ হয়েছে</span>
+          </div>
+          <input type="text" class="input" id="voiceIdInput" placeholder="ভয়েস রেফারেন্স আইডি পেস্ট করুন (খালি রাখলে ডিফল্ট ভয়েস)" autocomplete="off" />
+          <span class="field-hint">প্রোফাইল সেভ না করলেও এই ID-টি সরাসরি লোকাল ডাটাবেজে সেভ থাকবে।</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Saved Voice Profiles (Local Storage) -->
+        <div class="field">
+          <label for="profileNameInput">সেভ করা ভয়েস প্রোফাইলসমূহ</label>
+          <div class="profile-save-row">
+            <input type="text" class="input" id="profileNameInput" placeholder="প্রোফাইলের নাম (যেমন: Main Bangla)" />
+            <button class="btn" id="saveProfileBtn" type="button" style="height:40px;">সেভ করুন</button>
+          </div>
+          <span class="field-hint">উপরের Reference ID-টি একটি নাম দিয়ে প্রোফাইল হিসেবে সেভ করে রাখুন।</span>
+        </div>
+
+        <div class="profile-list" id="profilesList"></div>
       </div>
     </div>
   </div>
 
-  <audio id="playerEl" preload="metadata"></audio>
+  <audio id="audioEl" preload="metadata"></audio>
 
   <script>
     const $ = id => document.getElementById(id);
-    const player = $('playerEl');
+    const audioEl = $('audioEl');
+
+    // Backward-compatible localStorage keys (preserves existing saved user data)
+    const KEYS = {
+      apiKey: 'fish_studio_apiKey',
+      apiKeyLegacy: 'fish_test_apiKey',
+      voiceId: 'fish_studio_voiceId',
+      voiceIdLegacy: 'fish_test_voiceId',
+      profiles: 'fish_studio_profiles',
+      speed: 'fish_studio_speed',
+      model: 'fish_studio_modelName',
+      proxy: 'fish_studio_proxyUrl'
+    };
 
     const els = {
-      modelBadge: $('modelBadge'), statusChip: $('statusChip'),
-      avatar: $('avatar'), callerName: $('callerName'), callStatus: $('callStatus'),
+      keyStatusPill: $('keyStatusPill'),
+      keyStatusText: $('keyStatusText'),
+      openSettingsBtn: $('openSettingsBtn'),
+      noticeBar: $('noticeBar'),
+      noticeText: $('noticeText'),
+      noticeCloseBtn: $('noticeCloseBtn'),
+      textInput: $('textInput'),
+      clearTextBtn: $('clearTextBtn'),
+      voiceSelect: $('voiceSelect'),
+      speedSlider: $('speedSlider'),
+      speedValue: $('speedValue'),
+      charStats: $('charStats'),
+      generateBtn: $('generateBtn'),
+      generateBtnIcon: $('generateBtnIcon'),
+      generateBtnText: $('generateBtnText'),
+      stopBtn: $('stopBtn'),
+      playPauseBtn: $('playPauseBtn'),
+      playIcon: $('playIcon'),
+      pauseIcon: $('pauseIcon'),
       waveCanvas: $('waveCanvas'),
-      reqCount: $('reqCount'), latencyVal: $('latencyVal'), sizeVal: $('sizeVal'), durVal: $('durVal'),
-      modeEcho: $('modeEcho'), modeAI: $('modeAI'), aiResetBtn: $('aiResetBtn'),
-      textInput: $('textInput'), charStats: $('charStats'), clearTextBtn: $('clearTextBtn'),
-      quickSpeed: $('quickSpeed'), quickSpeedVal: $('quickSpeedVal'),
-      quickVol: $('quickVol'), quickVolVal: $('quickVolVal'),
-      callBtn: $('callBtn'), micBtn: $('micBtn'), speakBtn: $('speakBtn'), stopGenBtn: $('stopGenBtn'),
-      playPauseBtn: $('playPauseBtn'), seekBar: $('seekBar'), curTime: $('curTime'), totTime: $('totTime'),
-      playRate: $('playRate'), lastAudioInfo: $('lastAudioInfo'),
-      dlCurrentBtn: $('dlCurrentBtn'), jsonCurrentBtn: $('jsonCurrentBtn'),
-      batchMaxChars: $('batchMaxChars'), batchGapMs: $('batchGapMs'),
-      batchSplitBtn: $('batchSplitBtn'), batchRunBtn: $('batchRunBtn'), batchStopBtn: $('batchStopBtn'),
-      batchProgress: $('batchProgress'), batchPreview: $('batchPreview'),
-      takesCount: $('takesCount'), mergeWavBtn: $('mergeWavBtn'), dlAllBtn: $('dlAllBtn'),
-      clearTakesBtn: $('clearTakesBtn'), takesList: $('takesList'),
-      jsonBox: $('jsonBox'), copyJsonBtn: $('copyJsonBtn'), dlJsonBtn: $('dlJsonBtn'),
-      apiKey: $('apiKey'), voiceId: $('voiceId'), modelName: $('modelName'),
-      proxyUrl: $('proxyUrl'), timeoutSec: $('timeoutSec'),
-      profileName: $('profileName'), addProfileBtn: $('addProfileBtn'), profilesList: $('profilesList'),
-      micLang: $('micLang'), autoSendMic: $('autoSendMic'), handsFree: $('handsFree'),
-      sendAdvanced: $('sendAdvanced'), autoFallback: $('autoFallback'),
-      speed: $('speed'), speedVal: $('speedVal'), volume: $('volume'), volumeVal: $('volumeVal'),
-      temperature: $('temperature'), tempVal: $('tempVal'), topP: $('topP'), topPVal: $('topPVal'),
-      chunkLen: $('chunkLen'), chunkLenVal: $('chunkLenVal'),
-      audioFormat: $('audioFormat'), mp3Bitrate: $('mp3Bitrate'), latency: $('latency'), normalize: $('normalize'),
-      llmUrl: $('llmUrl'), llmKey: $('llmKey'), llmModel: $('llmModel'), llmSysPrompt: $('llmSysPrompt'),
-      logBox: $('logBox'), clearLogBtn: $('clearLogBtn')
+      curTime: $('curTime'),
+      totTime: $('totTime'),
+      seekBar: $('seekBar'),
+      playRate: $('playRate'),
+      currentClipLabel: $('currentClipLabel'),
+      downloadCurrentBtn: $('downloadCurrentBtn'),
+      historyCount: $('historyCount'),
+      mergeWavBtn: $('mergeWavBtn'),
+      clearHistoryBtn: $('clearHistoryBtn'),
+      historyList: $('historyList'),
+      settingsModal: $('settingsModal'),
+      closeSettingsBtn: $('closeSettingsBtn'),
+      apiKeyInput: $('apiKeyInput'),
+      apiSavedMsg: $('apiSavedMsg'),
+      toggleKeyBtn: $('toggleKeyBtn'),
+      voiceIdInput: $('voiceIdInput'),
+      voiceSavedMsg: $('voiceSavedMsg'),
+      profileNameInput: $('profileNameInput'),
+      saveProfileBtn: $('saveProfileBtn'),
+      profilesList: $('profilesList')
     };
 
     // State
-    let inCall = false, isGenerating = false, batchRunning = false, stopBatchFlag = false;
-    let aiMode = false, chatHistory = [], seconds = 0, timer = null, loopTimer = null;
-    let totalRequests = 0, abortCtrl = null, recognition = null, micActive = false;
-    let currentTakeId = null, batchChunks = [], takes = [], nextTakeId = 1;
-    let lastMicTriggered = false, currentJsonStr = '';
-
-    // Audio Visualizer
+    let abortCtrl = null;
+    let isGenerating = false;
+    let clips = [];
+    let currentClipId = null;
+    let nextClipId = 1;
     let audioCtx = null, analyser = null, srcNode = null, rafId = null;
+    let noticeTimer = null;
+    let savedTimers = {};
 
-    // Tabs
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-        btn.classList.add('active');
-        $('tab-' + btn.dataset.tab).classList.add('active');
-      };
-    });
-
-    // Persistence (keeps backward compatibility with old 'fish_test_*' keys!)
-    const textKeys = ['apiKey', 'voiceId', 'micLang', 'proxyUrl', 'modelName', 'timeoutSec', 'batchMaxChars', 'batchGapMs', 'audioFormat', 'mp3Bitrate', 'latency', 'llmUrl', 'llmKey', 'llmModel', 'llmSysPrompt'];
-    const numKeys = ['speed', 'volume', 'temperature', 'topP', 'chunkLen'];
-    const boolKeys = ['autoSendMic', 'handsFree', 'sendAdvanced', 'autoFallback', 'normalize'];
-
-    textKeys.forEach(k => {
-      const saved = localStorage.getItem('fish_studio_' + k) ?? localStorage.getItem('fish_test_' + k);
-      if (saved !== null) els[k].value = saved;
-      els[k].addEventListener('input', () => {
-        localStorage.setItem('fish_studio_' + k, els[k].value);
-        if (k === 'modelName') els.modelBadge.textContent = els.modelName.value.trim() || 's3-pro-free';
-      });
-    });
-    numKeys.forEach(k => {
-      const saved = localStorage.getItem('fish_studio_' + k);
-      if (saved !== null) els[k].value = saved;
-      els[k].addEventListener('input', () => {
-        localStorage.setItem('fish_studio_' + k, els[k].value);
-        syncSliderLabels(k);
-        updateTextStats();
-      });
-    });
-    boolKeys.forEach(k => {
-      const saved = localStorage.getItem('fish_studio_' + k);
-      if (saved !== null) els[k].checked = saved === 'true';
-      els[k].addEventListener('change', () => localStorage.setItem('fish_studio_' + k, String(els[k].checked)));
-    });
-
-    els.modelBadge.textContent = els.modelName.value.trim() || 's3-pro-free';
-
-    function syncSliderLabels(changedKey) {
-      if (changedKey === 'quickSpeed') {
-        const v = Math.min(2.0, Math.max(0.5, parseFloat(els.quickSpeed.value)));
-        els.speed.value = v;
-        localStorage.setItem('fish_studio_speed', String(v));
-      }
-      if (changedKey === 'quickVol') {
-        const v = Math.min(10, Math.max(-10, parseFloat(els.quickVol.value)));
-        els.volume.value = v;
-        localStorage.setItem('fish_studio_volume', String(v));
-      }
-      const sp = parseFloat(els.speed.value);
-      const vl = parseFloat(els.volume.value);
-      els.speedVal.textContent = sp.toFixed(2);
-      els.quickSpeed.value = Math.min(1.6, Math.max(0.6, sp));
-      els.quickSpeedVal.textContent = sp.toFixed(2) + 'x';
-      els.volumeVal.textContent = String(vl);
-      els.quickVol.value = Math.min(6, Math.max(-6, vl));
-      els.quickVolVal.textContent = (vl > 0 ? '+' : '') + vl + ' dB';
-      els.tempVal.textContent = parseFloat(els.temperature.value).toFixed(2);
-      els.topPVal.textContent = parseFloat(els.topP.value).toFixed(2);
-      els.chunkLenVal.textContent = els.chunkLen.value;
-    }
-    els.quickSpeed.addEventListener('input', () => { syncSliderLabels('quickSpeed'); updateTextStats(); });
-    els.quickVol.addEventListener('input', () => syncSliderLabels('quickVol'));
-    syncSliderLabels();
+    const defaultSparkleIcon = els.generateBtnIcon.innerHTML;
 
     // Helpers
-    function log(msg, cls = '') {
-      const d = document.createElement('div');
-      if (cls) d.className = cls;
-      d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
-      els.logBox.prepend(d);
+    function readStorage(primary, fallback) {
+      try {
+        const v = localStorage.getItem(primary);
+        if (v !== null) return v;
+        if (fallback) {
+          const old = localStorage.getItem(fallback);
+          if (old !== null) return old;
+        }
+      } catch {}
+      return '';
     }
-    els.clearLogBtn.onclick = () => { els.logBox.innerHTML = ''; };
+
+    function writeStorage(key, value) {
+      try { localStorage.setItem(key, value); } catch {}
+    }
+
+    function flashSaved(el, id) {
+      el.style.display = 'inline';
+      clearTimeout(savedTimers[id]);
+      savedTimers[id] = setTimeout(() => { el.style.display = 'none'; }, 1600);
+    }
+
+    function showNotice(msg, kind = 'ok', autoHideMs = 4500) {
+      els.noticeText.textContent = msg;
+      els.noticeBar.className = `notice show ${kind}`;
+      clearTimeout(noticeTimer);
+      if (autoHideMs > 0) {
+        noticeTimer = setTimeout(() => { els.noticeBar.classList.remove('show'); }, autoHideMs);
+      }
+    }
+    els.noticeCloseBtn.onclick = () => els.noticeBar.classList.remove('show');
 
     function fmtTime(s) {
       if (!Number.isFinite(s) || s < 0) return '0:00';
@@ -896,140 +1172,229 @@
       return str.replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
+    function updateKeyStatus() {
+      const hasKey = Boolean(els.apiKeyInput.value.trim());
+      els.keyStatusPill.classList.toggle('ready', hasKey);
+      els.keyStatusText.textContent = hasKey ? 'API Key Ready' : 'Set API Key';
+    }
+
     function updateTextStats() {
       const raw = els.textInput.value;
       const clean = stripTags(raw);
-      const words = clean ? clean.split(/\s+/).filter(Boolean).length : 0;
-      const speed = Math.max(0.5, parseFloat(els.speed.value) || 1);
+      const speed = Math.max(0.5, parseFloat(els.speedSlider.value) || 1);
       const estSec = clean.length ? Math.max(1, Math.round(clean.length / (13 * speed))) : 0;
-      els.charStats.textContent = `${raw.length} ক্যারেক্টার (${clean.length} স্পিচ) • ${words} শব্দ • ~${estSec}s`;
+      els.charStats.textContent = `${raw.length} ক্যারেক্টার • ~${estSec}s`;
     }
-    els.textInput.addEventListener('input', updateTextStats);
-    els.clearTextBtn.onclick = () => { els.textInput.value = ''; updateTextStats(); };
+
+    // Load saved values immediately
+    els.apiKeyInput.value = readStorage(KEYS.apiKey, KEYS.apiKeyLegacy);
+    els.voiceIdInput.value = readStorage(KEYS.voiceId, KEYS.voiceIdLegacy);
+    const savedSpeed = parseFloat(readStorage(KEYS.speed));
+    if (Number.isFinite(savedSpeed) && savedSpeed >= 0.6 && savedSpeed <= 1.6) {
+      els.speedSlider.value = String(savedSpeed);
+    }
+    els.speedValue.textContent = parseFloat(els.speedSlider.value).toFixed(2) + 'x';
+    updateKeyStatus();
     updateTextStats();
 
-    // Mode switch
-    els.modeEcho.onclick = () => {
-      aiMode = false;
-      els.modeEcho.classList.add('active');
-      els.modeAI.classList.remove('active');
-      els.aiResetBtn.style.display = 'none';
-      els.callerName.textContent = 'My Cloned Voice';
-    };
-    els.modeAI.onclick = () => {
-      aiMode = true;
-      els.modeAI.classList.add('active');
-      els.modeEcho.classList.remove('active');
-      els.aiResetBtn.style.display = 'inline';
-      els.callerName.textContent = 'AI Voice Assistant';
-      if (!els.llmUrl.value.trim() || !els.llmKey.value.trim() || !els.llmModel.value.trim()) {
-        log('AI Reply মোডের জন্য সেটিংস ট্যাবে LLM URL, Key ও Model দিন।', 'warn');
-      }
-    };
-    els.aiResetBtn.onclick = () => { chatHistory = []; log('AI চ্যাট হিস্ট্রি রিসেট হয়েছে।', 'ok'); };
-
-    // Tone Presets (adjust sliders only, keep text safe)
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.onclick = () => {
-        els.speed.value = btn.dataset.speed;
-        els.volume.value = btn.dataset.vol;
-        els.temperature.value = btn.dataset.temp;
-        els.latency.value = btn.dataset.lat;
-        ['speed', 'volume', 'temperature', 'latency'].forEach(k => localStorage.setItem('fish_studio_' + k, els[k].value));
-        syncSliderLabels();
-        updateTextStats();
-        log(`টোন প্রিসেট অ্যাপ্লাই হয়েছে: ${btn.textContent}`, 'ok');
-      };
+    // Auto-save inputs locally
+    els.apiKeyInput.addEventListener('input', () => {
+      writeStorage(KEYS.apiKey, els.apiKeyInput.value);
+      updateKeyStatus();
+      flashSaved(els.apiSavedMsg, 'api');
     });
 
-    // Emotion Tags
-    document.querySelectorAll('.chip').forEach(btn => {
-      btn.onclick = () => {
-        const tag = btn.dataset.tag;
+    els.voiceIdInput.addEventListener('input', () => {
+      writeStorage(KEYS.voiceId, els.voiceIdInput.value);
+      syncVoiceUI();
+      flashSaved(els.voiceSavedMsg, 'voice');
+    });
+
+    els.speedSlider.addEventListener('input', () => {
+      const sp = parseFloat(els.speedSlider.value);
+      els.speedValue.textContent = sp.toFixed(2) + 'x';
+      writeStorage(KEYS.speed, String(sp));
+      updateTextStats();
+    });
+
+    els.textInput.addEventListener('input', updateTextStats);
+    els.clearTextBtn.onclick = () => {
+      els.textInput.value = '';
+      els.textInput.focus();
+      updateTextStats();
+    };
+
+    // Toggle API Key visibility
+    els.toggleKeyBtn.onclick = () => {
+      els.apiKeyInput.type = els.apiKeyInput.type === 'password' ? 'text' : 'password';
+    };
+
+    // Emotion tag chips
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.onclick = () => {
+        const tag = chip.dataset.tag;
         const start = els.textInput.selectionStart ?? els.textInput.value.length;
+        const end = els.textInput.selectionEnd ?? start;
         const v = els.textInput.value;
-        els.textInput.value = v.slice(0, start) + tag + v.slice(start);
+        els.textInput.value = v.slice(0, start) + tag + v.slice(end);
         els.textInput.focus();
         els.textInput.selectionStart = els.textInput.selectionEnd = start + tag.length;
         updateTextStats();
       };
     });
 
-    // Saved Voice Profiles
+    // Settings Modal
+    function openSettings() { els.settingsModal.classList.add('open'); }
+    function closeSettings() { els.settingsModal.classList.remove('open'); }
+    els.openSettingsBtn.onclick = openSettings;
+    els.closeSettingsBtn.onclick = closeSettings;
+    els.settingsModal.addEventListener('click', (e) => {
+      if (e.target === els.settingsModal) closeSettings();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.settingsModal.classList.contains('open')) closeSettings();
+    });
+
+    // Saved Voice Profiles (localStorage)
     function getProfiles() {
-      try { return JSON.parse(localStorage.getItem('fish_studio_profiles') || '[]'); }
-      catch { return []; }
+      try {
+        const parsed = JSON.parse(localStorage.getItem(KEYS.profiles) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
     }
-    function renderProfiles() {
+
+    function setProfiles(list) {
+      writeStorage(KEYS.profiles, JSON.stringify(list.slice(0, 30)));
+    }
+
+    function getActiveVoiceLabel() {
+      const id = els.voiceIdInput.value.trim();
+      if (!id) return 'ডিফল্ট ভয়েস';
+      const match = getProfiles().find(p => p.id === id);
+      return match ? match.name : `Custom (${id.slice(0, 8)}…)`;
+    }
+
+    function syncVoiceUI() {
       const list = getProfiles();
+      const currentId = els.voiceIdInput.value.trim();
+
+      // Rebuild dropdown on main studio
+      els.voiceSelect.innerHTML = '';
+      const defOpt = document.createElement('option');
+      defOpt.value = '';
+      defOpt.textContent = 'ডিফল্ট ভয়েস';
+      els.voiceSelect.appendChild(defOpt);
+
+      list.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        els.voiceSelect.appendChild(opt);
+      });
+
+      if (currentId && !list.some(p => p.id === currentId)) {
+        const customOpt = document.createElement('option');
+        customOpt.value = currentId;
+        customOpt.textContent = `Custom ID (${currentId.slice(0, 10)}…)`;
+        els.voiceSelect.appendChild(customOpt);
+      }
+      els.voiceSelect.value = currentId;
+
+      // Rebuild profiles list in Settings modal
       els.profilesList.innerHTML = '';
       if (!list.length) {
         const empty = document.createElement('div');
-        empty.className = 'hint';
+        empty.className = 'empty-state';
+        empty.style.padding = '12px 6px';
         empty.textContent = 'কোনো প্রোফাইল সেভ করা নেই।';
         els.profilesList.appendChild(empty);
         return;
       }
+
       list.forEach((p, idx) => {
         const row = document.createElement('div');
-        row.className = 'item-row';
-        const info = document.createElement('div');
-        info.className = 'item-info';
-        const t = document.createElement('div');
-        t.className = 'item-title';
-        t.textContent = p.name;
-        const s = document.createElement('div');
-        s.className = 'item-sub';
-        s.textContent = p.id;
-        info.append(t, s);
+        row.className = 'profile-row' + (p.id === currentId ? ' active' : '');
+
+        const meta = document.createElement('div');
+        meta.className = 'profile-meta';
+        const nm = document.createElement('div');
+        nm.className = 'profile-name';
+        nm.textContent = p.name;
+        const pid = document.createElement('div');
+        pid.className = 'profile-id';
+        pid.textContent = p.id;
+        meta.append(nm, pid);
 
         const acts = document.createElement('div');
-        acts.className = 'item-actions';
+        acts.style.display = 'flex';
+        acts.style.gap = '6px';
+
         const useBtn = document.createElement('button');
-        useBtn.className = 'btn btn-ghost btn-sm';
-        useBtn.textContent = 'ব্যবহার';
+        useBtn.type = 'button';
+        useBtn.className = 'btn btn-sm';
+        useBtn.textContent = p.id === currentId ? 'সক্রিয়' : 'ব্যবহার';
         useBtn.onclick = () => {
-          els.voiceId.value = p.id;
-          localStorage.setItem('fish_studio_voiceId', p.id);
-          els.callerName.textContent = p.name;
-          log(`ভয়েস প্রোফাইল সিলেক্ট: ${p.name}`, 'ok');
+          els.voiceIdInput.value = p.id;
+          writeStorage(KEYS.voiceId, p.id);
+          syncVoiceUI();
+          showNotice(`ভয়েস সিলেক্ট হয়েছে: ${p.name}`, 'ok', 2800);
         };
+
         const delBtn = document.createElement('button');
-        delBtn.className = 'btn btn-stop btn-sm';
-        delBtn.textContent = '×';
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger btn-sm';
+        delBtn.textContent = 'মুছুন';
         delBtn.onclick = () => {
-          const next = getProfiles().filter((_, i) => i !== idx);
-          localStorage.setItem('fish_studio_profiles', JSON.stringify(next));
-          renderProfiles();
+          setProfiles(getProfiles().filter((_, i) => i !== idx));
+          syncVoiceUI();
         };
+
         acts.append(useBtn, delBtn);
-        row.append(info, acts);
+        row.append(meta, acts);
         els.profilesList.appendChild(row);
       });
     }
-    els.addProfileBtn.onclick = () => {
-      const name = els.profileName.value.trim();
-      const id = els.voiceId.value.trim();
-      if (!name || !id) {
-        log('প্রোফাইল নাম ও Voice Model ID দুটোই দিন।', 'warn');
+
+    els.voiceSelect.onchange = () => {
+      els.voiceIdInput.value = els.voiceSelect.value;
+      writeStorage(KEYS.voiceId, els.voiceSelect.value);
+      syncVoiceUI();
+    };
+
+    els.saveProfileBtn.onclick = () => {
+      const name = els.profileNameInput.value.trim();
+      const id = els.voiceIdInput.value.trim();
+      if (!id) {
+        showNotice('আগে উপরের বক্সে Voice Reference ID দিন।', 'warn', 3500);
+        els.voiceIdInput.focus();
         return;
       }
-      const list = getProfiles();
-      list.unshift({ name, id });
-      localStorage.setItem('fish_studio_profiles', JSON.stringify(list.slice(0, 20)));
-      els.profileName.value = '';
-      renderProfiles();
-      log(`প্রোফাইল "${name}" সেভ হয়েছে।`, 'ok');
+      if (!name) {
+        showNotice('প্রোফাইলের একটি নাম লিখুন।', 'warn', 3500);
+        els.profileNameInput.focus();
+        return;
+      }
+      const next = getProfiles().filter(p => p.id !== id);
+      next.unshift({ name, id });
+      setProfiles(next);
+      els.profileNameInput.value = '';
+      syncVoiceUI();
+      showNotice(`প্রোফাইল "${name}" লোকালি সেভ হয়েছে।`, 'ok', 3000);
     };
-    renderProfiles();
 
-    // Visualizer setup
+    syncVoiceUI();
+
+    // Waveform Visualizer
     function drawIdleWave() {
       const ctx = els.waveCanvas.getContext('2d');
       const w = els.waveCanvas.width, h = els.waveCanvas.height;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(180, 83, 255, 0.25)';
-      ctx.fillRect(0, h / 2 - 1, w, 2);
+      ctx.fillStyle = 'rgba(143, 152, 178, 0.28)';
+      for (let x = 0; x < w; x += 10) {
+        ctx.fillRect(x, h / 2 - 2, 4, 4);
+      }
     }
     drawIdleWave();
 
@@ -1039,8 +1404,8 @@
       if (!AC) return;
       audioCtx = new AC();
       analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 64;
-      srcNode = audioCtx.createMediaElementSource(player);
+      analyser.fftSize = 128;
+      srcNode = audioCtx.createMediaElementSource(audioEl);
       srcNode.connect(analyser);
       analyser.connect(audioCtx.destination);
     }
@@ -1052,91 +1417,80 @@
       const data = new Uint8Array(analyser.frequencyBinCount);
       analyser.getByteFrequencyData(data);
       ctx.clearRect(0, 0, w, h);
-      const bars = data.length;
-      const step = w / bars;
-      for (let i = 0; i < bars; i++) {
+      const barCount = Math.min(48, data.length);
+      const step = w / barCount;
+      for (let i = 0; i < barCount; i++) {
         const val = data[i] / 255;
-        const bh = Math.max(3, val * (h - 6));
+        const bh = Math.max(4, val * (h - 4));
         const grad = ctx.createLinearGradient(0, h, 0, 0);
-        grad.addColorStop(0, '#4b50ff');
-        grad.addColorStop(0.55, '#b453ff');
-        grad.addColorStop(1, '#ff5ca8');
+        grad.addColorStop(0, '#6d5dfc');
+        grad.addColorStop(1, '#a78bfa');
         ctx.fillStyle = grad;
-        ctx.fillRect(i * step + 1, (h - bh) / 2, Math.max(2, step - 3), bh);
+        ctx.fillRect(i * step + 2, (h - bh) / 2, Math.max(3, step - 5), bh);
       }
-      if (!player.paused && !player.ended) {
+      if (!audioEl.paused && !audioEl.ended) {
         rafId = requestAnimationFrame(animateWave);
       } else {
         drawIdleWave();
       }
     }
 
-    // Custom Player Events
-    player.addEventListener('loadedmetadata', () => {
-      els.totTime.textContent = fmtTime(player.duration);
+    // Audio Player Events
+    function setPlayUI(playing) {
+      els.playIcon.style.display = playing ? 'none' : 'block';
+      els.pauseIcon.style.display = playing ? 'block' : 'none';
+    }
+
+    audioEl.addEventListener('loadedmetadata', () => {
+      els.totTime.textContent = fmtTime(audioEl.duration);
       els.seekBar.disabled = false;
       els.playPauseBtn.disabled = false;
-      if (Number.isFinite(player.duration)) els.durVal.textContent = `${player.duration.toFixed(1)}s`;
     });
-    player.addEventListener('timeupdate', () => {
-      if (!Number.isFinite(player.duration) || player.duration === 0) return;
-      els.seekBar.value = (player.currentTime / player.duration) * 100;
-      els.curTime.textContent = fmtTime(player.currentTime);
+    audioEl.addEventListener('timeupdate', () => {
+      if (!Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+      els.seekBar.value = String((audioEl.currentTime / audioEl.duration) * 100);
+      els.curTime.textContent = fmtTime(audioEl.currentTime);
     });
-    player.addEventListener('play', () => {
-      els.playPauseBtn.textContent = '⏸';
-      els.avatar.className = 'avatar speaking';
-      els.avatar.textContent = '🗣️';
-      els.callStatus.textContent = 'ভয়েস বাজছে...';
+    audioEl.addEventListener('play', () => {
+      setPlayUI(true);
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       if (rafId) cancelAnimationFrame(rafId);
       animateWave();
     });
-    player.addEventListener('pause', () => {
-      els.playPauseBtn.textContent = '▶️';
-      if (els.avatar.className.includes('speaking')) {
-        els.avatar.className = 'avatar';
-        els.avatar.textContent = '📞';
-        els.callStatus.textContent = inCall ? `কল কানেক্টেড • ${fmtTime(seconds)}` : 'প্লে পজড';
-      }
+    audioEl.addEventListener('pause', () => {
+      setPlayUI(false);
       drawIdleWave();
     });
-    player.addEventListener('ended', () => {
-      els.playPauseBtn.textContent = '▶️';
-      els.avatar.className = 'avatar';
-      els.avatar.textContent = '📞';
-      els.callStatus.textContent = inCall ? `কল কানেক্টেড • ${fmtTime(seconds)}` : 'রেডি';
+    audioEl.addEventListener('ended', () => {
+      setPlayUI(false);
       drawIdleWave();
-      if (inCall && els.handsFree.checked && lastMicTriggered && !isGenerating && !batchRunning) {
-        lastMicTriggered = false;
-        clearTimeout(loopTimer);
-        loopTimer = setTimeout(() => { if (inCall && !isGenerating) startMic(); }, 450);
-      }
     });
 
     els.playPauseBtn.onclick = () => {
-      if (!player.src) return;
+      if (!audioEl.src) return;
       ensureAudioGraph();
-      if (player.paused) player.play().catch(() => {});
-      else player.pause();
+      if (audioEl.paused) audioEl.play().catch(() => {});
+      else audioEl.pause();
     };
     els.seekBar.addEventListener('input', () => {
-      if (Number.isFinite(player.duration) && player.duration > 0) {
-        player.currentTime = (parseFloat(els.seekBar.value) / 100) * player.duration;
+      if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+        audioEl.currentTime = (parseFloat(els.seekBar.value) / 100) * audioEl.duration;
       }
     });
-    els.playRate.onchange = () => { player.playbackRate = parseFloat(els.playRate.value) || 1; };
+    els.playRate.onchange = () => {
+      audioEl.playbackRate = parseFloat(els.playRate.value) || 1;
+    };
 
-    function playTake(take) {
-      currentTakeId = take.id;
-      els.dlCurrentBtn.disabled = false;
-      els.jsonCurrentBtn.disabled = false;
-      els.lastAudioInfo.textContent = `${take.label} (${take.latency}s)`;
+    function playClip(clip) {
+      currentClipId = clip.id;
+      els.downloadCurrentBtn.disabled = false;
+      els.currentClipLabel.textContent = `${clip.voiceLabel} • ${clip.durationSec ? clip.durationSec.toFixed(1) + 's' : '--'} • ${clip.sizeKB} KB`;
       ensureAudioGraph();
-      player.pause();
-      player.src = take.url;
-      player.playbackRate = parseFloat(els.playRate.value) || 1;
-      player.play().catch(e => log('প্লেব্যাক ব্লক: ' + e.message, 'warn'));
+      audioEl.pause();
+      audioEl.src = clip.url;
+      audioEl.playbackRate = parseFloat(els.playRate.value) || 1;
+      audioEl.play().catch(() => showNotice('অডিও প্লে করতে Play বাটনে ক্লিক করুন।', 'warn', 3500));
+      renderHistory();
     }
 
     function downloadBlob(blob, filename) {
@@ -1148,134 +1502,110 @@
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
 
-    function getCurrentTake() {
-      return takes.find(t => t.id === currentTakeId) || takes[0] || null;
-    }
-
-    els.dlCurrentBtn.onclick = () => {
-      const t = getCurrentTake();
-      if (t) downloadBlob(t.blob, `fish-take-${t.id}.${t.format}`);
-    };
-    els.jsonCurrentBtn.onclick = () => {
-      const t = getCurrentTake();
-      if (!t) return;
-      showEstimatedJson(t);
-      document.querySelector('[data-tab="batch"]').click();
+    els.downloadCurrentBtn.onclick = () => {
+      const c = clips.find(x => x.id === currentClipId) || clips[0];
+      if (c) downloadBlob(c.blob, `fish-audio-${c.id}.mp3`);
     };
 
-    // Call Toggle
-    els.callBtn.onclick = () => {
-      if (!inCall) {
-        if (!els.apiKey.value.trim()) {
-          log('আগে সেটিংস ট্যাবে Fish Audio API Key বসান।', 'err');
-          document.querySelector('[data-tab="settings"]').click();
-          return;
-        }
-        inCall = true;
-        els.callBtn.textContent = '❌ কল কাটুন';
-        els.callBtn.className = 'btn btn-end';
-        els.micBtn.disabled = false;
-        seconds = 0;
-        els.callStatus.textContent = 'কল কানেক্টেড • 0:00';
-        els.statusChip.textContent = 'In Call';
-        timer = setInterval(() => {
-          seconds++;
-          if (!isGenerating && player.paused && !micActive) {
-            els.callStatus.textContent = `কল কানেক্টেড • ${fmtTime(seconds)}`;
-          }
-        }, 1000);
-        log('কল কানেক্ট হয়েছে!', 'ok');
-      } else {
-        inCall = false;
-        clearInterval(timer);
-        clearTimeout(loopTimer);
-        if (abortCtrl) abortCtrl.abort();
-        player.pause();
-        if (recognition) try { recognition.stop(); } catch {}
-        els.avatar.className = 'avatar';
-        els.avatar.textContent = '📞';
-        els.callBtn.textContent = '📞 কল শুরু';
-        els.callBtn.className = 'btn btn-call';
-        els.micBtn.disabled = true;
-        els.callStatus.textContent = `কল শেষ • ${fmtTime(seconds)}`;
-        els.statusChip.textContent = 'Studio Ready';
-        log('কল ডিসকানেক্ট করা হয়েছে।');
-      }
-    };
-
-    // Measure audio duration cleanly
+    // Measure audio duration
     function getBlobDuration(blob) {
       return new Promise(resolve => {
         const tmp = document.createElement('audio');
         const u = URL.createObjectURL(blob);
         tmp.preload = 'metadata';
-        tmp.onloadedmetadata = () => { URL.revokeObjectURL(u); resolve(Number.isFinite(tmp.duration) ? tmp.duration : 0); };
-        tmp.onerror = () => { URL.revokeObjectURL(u); resolve(0); };
+        tmp.onloadedmetadata = () => {
+          URL.revokeObjectURL(u);
+          resolve(Number.isFinite(tmp.duration) ? tmp.duration : 0);
+        };
+        tmp.onerror = () => {
+          URL.revokeObjectURL(u);
+          resolve(0);
+        };
         tmp.src = u;
       });
     }
 
-    // Build TTS payload
+    // Build payload with smart defaults under the hood
     function buildPayload(text, minimal = false) {
-      const format = els.audioFormat.value || 'mp3';
-      const payload = { text, format };
-      if (els.voiceId.value.trim()) payload.reference_id = els.voiceId.value.trim();
-      if (!minimal && els.sendAdvanced.checked) {
+      const payload = { text, format: 'mp3' };
+      const voiceId = els.voiceIdInput.value.trim();
+      if (voiceId) payload.reference_id = voiceId;
+      if (!minimal) {
         payload.prosody = {
-          speed: parseFloat(els.speed.value),
-          volume: parseFloat(els.volume.value)
+          speed: parseFloat(els.speedSlider.value) || 1.0,
+          volume: 0
         };
-        payload.temperature = parseFloat(els.temperature.value);
-        payload.top_p = parseFloat(els.topP.value);
-        payload.chunk_length = parseInt(els.chunkLen.value, 10);
-        payload.normalize = els.normalize.checked;
-        payload.latency = els.latency.value;
-        if (format === 'mp3') payload.mp3_bitrate = parseInt(els.mp3Bitrate.value, 10);
+        payload.temperature = 0.7;
+        payload.top_p = 0.7;
+        payload.chunk_length = 200;
+        payload.normalize = true;
+        payload.latency = 'normal';
+        payload.mp3_bitrate = 128;
       }
       return payload;
     }
 
-    // Core Fish Audio Request
-    async function requestTTS(text, opts = {}) {
-      const clean = text.trim();
-      if (!clean) return null;
-      if (!els.apiKey.value.trim()) {
-        log('সেটিংসে Fish Audio API Key বসান।', 'err');
-        document.querySelector('[data-tab="settings"]').click();
-        return null;
+    function setGeneratingUI(active) {
+      isGenerating = active;
+      els.generateBtn.disabled = active;
+      els.stopBtn.style.display = active ? 'inline-flex' : 'none';
+      if (active) {
+        els.generateBtnIcon.innerHTML = '<span class="spinner"></span>';
+        els.generateBtnText.textContent = 'জেনারেট হচ্ছে...';
+      } else {
+        els.generateBtnIcon.innerHTML = defaultSparkleIcon;
+        els.generateBtnText.textContent = 'অডিও জেনারেট করুন';
+      }
+    }
+
+    els.stopBtn.onclick = () => {
+      if (abortCtrl) abortCtrl.abort();
+    };
+
+    // Core Fish Audio TTS Request
+    async function generateAudio() {
+      if (isGenerating) return;
+      const text = els.textInput.value.trim();
+      if (!text) {
+        showNotice('আগে কিছু টেক্সট লিখুন বা পেস্ট করুন।', 'warn', 3500);
+        els.textInput.focus();
+        return;
       }
 
-      const proxy = els.proxyUrl.value.trim().replace(/\/$/, '');
-      const url = proxy ? `${proxy}/v1/tts` : 'https://api.fish.audio/v1/tts';
-      const model = els.modelName.value.trim() || 's3-pro-free';
-      const timeoutMs = Math.max(10, Number(els.timeoutSec.value) || 45) * 1000;
+      const apiKey = els.apiKeyInput.value.trim();
+      if (!apiKey) {
+        showNotice('প্রথমে সেটিংসে আপনার Fish Audio API Key বসান।', 'warn', 5000);
+        openSettings();
+        els.apiKeyInput.focus();
+        return;
+      }
 
-      isGenerating = true;
-      els.speakBtn.disabled = true;
-      els.stopGenBtn.disabled = false;
-      els.avatar.className = 'avatar thinking';
-      els.avatar.textContent = '⏳';
-      els.statusChip.textContent = 'Generating...';
-      els.callStatus.textContent = 'ভয়েস জেনারেট হচ্ছে...';
+      // Silently honor previously stored proxy/model if present; otherwise use clean defaults
+      const proxy = readStorage(KEYS.proxy).trim().replace(/\/$/, '');
+      const url = proxy ? `${proxy}/v1/tts` : 'https://api.fish.audio/v1/tts';
+      const model = readStorage(KEYS.model).trim() || 's3-pro-free';
+      const timeoutMs = 45000;
+
+      setGeneratingUI(true);
+      els.noticeBar.classList.remove('show');
 
       const sendRequest = async (minimal) => {
         abortCtrl = new AbortController();
         let timedOut = false;
         const to = setTimeout(() => { timedOut = true; abortCtrl.abort(); }, timeoutMs);
         try {
-          const payload = buildPayload(clean, minimal);
           const res = await fetch(url, {
             method: 'POST',
             headers: {
-              'Authorization': `Bearer ${els.apiKey.value.trim()}`,
+              'Authorization': `Bearer ${apiKey}`,
               'Content-Type': 'application/json',
               'model': model
             },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(buildPayload(text, minimal)),
             signal: abortCtrl.signal
           });
           clearTimeout(to);
-          return { res, timedOut, format: payload.format };
+          return { res, timedOut };
         } catch (err) {
           clearTimeout(to);
           throw Object.assign(err, { timedOut });
@@ -1285,352 +1615,148 @@
       const t0 = performance.now();
       try {
         let attempt = await sendRequest(false);
-        if (!attempt.res.ok && (attempt.res.status === 400 || attempt.res.status === 422) && els.sendAdvanced.checked && els.autoFallback.checked) {
-          log(`অ্যাডভান্সড প্যারামিটারে ${attempt.res.status} — বেসিক পেলোডে রিট্রাই হচ্ছে...`, 'warn');
+        if (!attempt.res.ok && (attempt.res.status === 400 || attempt.res.status === 422)) {
           attempt = await sendRequest(true);
         }
-        const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+
         if (!attempt.res.ok) {
-          const msg = await attempt.res.text().catch(() => '');
-          if (attempt.res.status === 429) log('রেট লিমিট (429)! একটু অপেক্ষা করুন বা ব্যাচ গ্যাপ বাড়ান।', 'err');
-          else log(`API এরর (${attempt.res.status}): ${msg.slice(0, 140)}`, 'err');
-          return null;
+          const errText = await attempt.res.text().catch(() => '');
+          if (attempt.res.status === 401 || attempt.res.status === 403) {
+            showNotice('API Key সঠিক নয় বা অনুমতি নেই (401/403)। সেটিংস চেক করুন।', 'err', 0);
+            openSettings();
+          } else if (attempt.res.status === 429) {
+            showNotice('রেট লিমিট হয়েছে (429)। কয়েক সেকেন্ড পরে আবার চেষ্টা করুন।', 'warn', 6000);
+          } else {
+            showNotice(`API এরর (${attempt.res.status}): ${errText.slice(0, 120) || 'আবার চেষ্টা করুন'}`, 'err', 0);
+          }
+          return;
         }
 
         const blob = await attempt.res.blob();
         const durationSec = await getBlobDuration(blob);
-        totalRequests++;
-        els.reqCount.textContent = String(totalRequests);
-        els.latencyVal.textContent = `${elapsed}s`;
-        els.sizeVal.textContent = `${(blob.size / 1024).toFixed(1)} KB`;
-        els.durVal.textContent = durationSec ? `${durationSec.toFixed(1)}s` : '--';
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
 
-        const take = {
-          id: nextTakeId++,
-          label: opts.label || `Take #${totalRequests}`,
-          text: clean,
-          format: attempt.format,
+        const clip = {
+          id: nextClipId++,
+          text,
+          voiceLabel: getActiveVoiceLabel(),
           blob,
           url: URL.createObjectURL(blob),
           sizeKB: (blob.size / 1024).toFixed(1),
           latency: elapsed,
           durationSec
         };
-        takes.unshift(take);
-        if (takes.length > 25) {
-          const removed = takes.pop();
+
+        clips.unshift(clip);
+        if (clips.length > 25) {
+          const removed = clips.pop();
           URL.revokeObjectURL(removed.url);
         }
-        renderTakes();
-        log(`সাকসেস (${take.label}): ${elapsed}s, ${take.sizeKB} KB`, 'ok');
 
-        if (opts.autoPlay !== false) playTake(take);
-        return take;
+        playClip(clip);
+        showNotice(`অডিও তৈরি সম্পন্ন! (${elapsed}s • ${clip.sizeKB} KB)`, 'ok', 3500);
       } catch (e) {
         if (e.name === 'AbortError') {
-          log(e.timedOut ? `টাইমআউট (${timeoutMs / 1000}s)! Proxy বা নেটওয়ার্ক চেক করুন।` : 'রিকোয়েস্ট বাতিল করা হয়েছে।', 'warn');
+          showNotice(e.timedOut ? 'রিকোয়েস্ট টাইমআউট হয়েছে (45s)। ইন্টারনেট চেক করে আবার চেষ্টা করুন।' : 'অডিও জেনারেট বাতিল করা হয়েছে।', 'warn', 4500);
         } else {
-          log(`নেটওয়ার্ক/CORS এরর: সেটিংসে Cloudflare Worker Proxy URL দিন বা কানেকশন চেক করুন।`, 'err');
+          showNotice('নেটওয়ার্ক বা CORS এরর। আপনার কানেকশন বা ব্রাউজার এক্সটেনশন চেক করুন।', 'err', 0);
         }
-        return null;
       } finally {
-        isGenerating = false;
         abortCtrl = null;
-        els.speakBtn.disabled = false;
-        els.stopGenBtn.disabled = true;
-        els.statusChip.textContent = inCall ? 'In Call' : 'Studio Ready';
-        if (player.paused && !micActive) {
-          els.avatar.className = 'avatar';
-          els.avatar.textContent = '📞';
-          els.callStatus.textContent = inCall ? `কল কানেক্টেড • ${fmtTime(seconds)}` : 'রেডি';
-        }
+        setGeneratingUI(false);
       }
     }
 
-    els.stopGenBtn.onclick = () => {
-      if (abortCtrl) abortCtrl.abort();
-      stopBatchFlag = true;
-    };
+    els.generateBtn.onclick = generateAudio;
 
-    // Optional OpenAI-compatible AI Reply
-    async function askLLM(userText) {
-      const url = els.llmUrl.value.trim();
-      const key = els.llmKey.value.trim();
-      const model = els.llmModel.value.trim();
-      if (!url || !key || !model) {
-        log('AI Reply চালু, কিন্তু LLM URL / Key / Model দেওয়া হয়নি।', 'err');
-        return null;
-      }
-      els.avatar.className = 'avatar thinking';
-      els.avatar.textContent = '🧠';
-      els.callStatus.textContent = 'AI ভাবছে...';
+    // Session History
+    function renderHistory() {
+      els.historyCount.textContent = String(clips.length);
+      els.mergeWavBtn.disabled = clips.length < 2;
+      els.clearHistoryBtn.disabled = clips.length < 1;
+      els.historyList.innerHTML = '';
 
-      const messages = [{ role: 'system', content: els.llmSysPrompt.value.trim() }];
-      chatHistory.slice(-6).forEach(m => messages.push(m));
-      messages.push({ role: 'user', content: userText });
-
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${key}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 180 })
-        });
-        if (!res.ok) {
-          const err = await res.text().catch(() => '');
-          log(`LLM এরর (${res.status}): ${err.slice(0, 120)}`, 'err');
-          return null;
-        }
-        const data = await res.json();
-        const reply = data?.choices?.[0]?.message?.content?.trim();
-        if (!reply) { log('LLM ফাঁকা রেসপন্স দিয়েছে।', 'warn'); return null; }
-        chatHistory.push({ role: 'user', content: userText }, { role: 'assistant', content: reply });
-        log(`AI: ${reply.slice(0, 90)}`, 'ok');
-        return reply;
-      } catch (e) {
-        log('LLM কল ফেইল্ড (CORS/নেটওয়ার্ক চেক করুন)।', 'err');
-        return null;
-      }
-    }
-
-    async function handleSpeak(inputText) {
-      const raw = inputText.trim();
-      if (!raw || isGenerating) return;
-      if (aiMode) {
-        const reply = await askLLM(raw);
-        if (reply) {
-          els.textInput.value = reply;
-          updateTextStats();
-          await requestTTS(reply, { autoPlay: true });
-        }
-      } else {
-        await requestTTS(raw, { autoPlay: true });
-      }
-    }
-    els.speakBtn.onclick = () => { lastMicTriggered = false; handleSpeak(els.textInput.value); };
-
-    // Microphone
-    function startMic() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) { log('এই ব্রাউজার মাইক সাপোর্ট করে না, লিখে টেস্ট করুন।', 'err'); return; }
-      if (recognition) try { recognition.stop(); } catch {}
-      recognition = new SpeechRec();
-      recognition.lang = els.micLang.value;
-      recognition.interimResults = false;
-
-      recognition.onstart = () => {
-        micActive = true;
-        els.micBtn.classList.add('active');
-        els.micBtn.textContent = '🔴 শুনছি';
-        els.avatar.className = 'avatar listening';
-        els.avatar.textContent = '🎙️';
-        els.callStatus.textContent = `শুনছি (${els.micLang.value})...`;
-      };
-      recognition.onresult = (e) => {
-        const spoken = e.results[0][0].transcript.trim();
-        if (spoken) {
-          els.textInput.value = spoken;
-          updateTextStats();
-          log(`মাইক: "${spoken}"`);
-          if (els.autoSendMic.checked) {
-            lastMicTriggered = true;
-            handleSpeak(spoken);
-          }
-        }
-      };
-      recognition.onerror = (e) => log(`মাইক এরর: ${e.error}`, 'err');
-      recognition.onend = () => {
-        micActive = false;
-        els.micBtn.classList.remove('active');
-        els.micBtn.textContent = '🎙️ বলুন';
-        if (!isGenerating && player.paused) {
-          els.avatar.className = 'avatar';
-          els.avatar.textContent = '📞';
-          els.callStatus.textContent = inCall ? `কল কানেক্টেড • ${fmtTime(seconds)}` : 'রেডি';
-        }
-      };
-      try { recognition.start(); } catch {}
-    }
-    els.micBtn.onclick = () => {
-      if (micActive && recognition) { try { recognition.stop(); } catch {} }
-      else startMic();
-    };
-
-    // Batch Splitter
-    function splitScript(text, maxChars) {
-      const parts = text.replace(/\r/g, '').split(/(?<=[।!?.\n]|\[long-break\]|\[break\])\s+/);
-      const chunks = [];
-      let buf = '';
-      for (const piece of parts) {
-        const p = piece.trim();
-        if (!p) continue;
-        if ((buf + ' ' + p).trim().length <= maxChars) {
-          buf = (buf + ' ' + p).trim();
-        } else {
-          if (buf) chunks.push(buf);
-          if (p.length <= maxChars) {
-            buf = p;
-          } else {
-            // Word-level fallback for very long sentences
-            const words = p.split(/\s+/);
-            buf = '';
-            for (const w of words) {
-              if ((buf + ' ' + w).trim().length <= maxChars) buf = (buf + ' ' + w).trim();
-              else { if (buf) chunks.push(buf); buf = w; }
-            }
-          }
-        }
-      }
-      if (buf) chunks.push(buf);
-      return chunks;
-    }
-
-    function renderBatchPreview() {
-      els.batchPreview.innerHTML = '';
-      if (!batchChunks.length) {
+      if (!clips.length) {
         const empty = document.createElement('div');
-        empty.className = 'hint';
-        empty.textContent = 'কোনো পার্ট নেই।';
-        els.batchPreview.appendChild(empty);
+        empty.className = 'empty-state';
+        empty.textContent = 'জেনারেট করা প্রতিটি অডিও ক্লিপ এখানে দেখাবে।';
+        els.historyList.appendChild(empty);
         return;
       }
-      batchChunks.forEach((ch, i) => {
+
+      clips.forEach(c => {
         const row = document.createElement('div');
-        row.className = 'item-row';
+        row.className = 'clip-row' + (c.id === currentClipId ? ' playing' : '');
+
         const info = document.createElement('div');
-        info.className = 'item-info';
-        const t = document.createElement('div');
-        t.className = 'item-title';
-        t.textContent = `Part ${i + 1} (${ch.length} chars)`;
-        const s = document.createElement('div');
-        s.className = 'item-sub';
-        s.textContent = ch;
-        info.append(t, s);
-        const playOne = document.createElement('button');
-        playOne.className = 'btn btn-ghost btn-sm';
-        playOne.textContent = '▶';
-        playOne.onclick = () => requestTTS(ch, { label: `Part ${i + 1}`, autoPlay: true });
-        row.append(info, playOne);
-        els.batchPreview.appendChild(row);
-      });
-    }
-
-    els.batchSplitBtn.onclick = () => {
-      const raw = els.textInput.value.trim();
-      if (!raw) { log('আগে লাইভ ট্যাবে স্ক্রিপ্ট লিখুন।', 'warn'); return; }
-      const maxC = Math.max(150, Number(els.batchMaxChars.value) || 600);
-      batchChunks = splitScript(raw, maxC);
-      renderBatchPreview();
-      els.batchProgress.style.width = '0%';
-      log(`স্ক্রিপ্ট ${batchChunks.length}টি পার্টে ভাগ হয়েছে।`, 'ok');
-    };
-
-    els.batchRunBtn.onclick = async () => {
-      if (batchRunning || isGenerating) return;
-      if (!batchChunks.length) els.batchSplitBtn.click();
-      if (!batchChunks.length) return;
-      const gap = Math.max(0, Number(els.batchGapMs.value) || 0);
-      batchRunning = true;
-      stopBatchFlag = false;
-      els.batchRunBtn.disabled = true;
-      els.batchStopBtn.disabled = false;
-
-      for (let i = 0; i < batchChunks.length; i++) {
-        if (stopBatchFlag) { log('ব্যাচ জেনারেট থামানো হয়েছে।', 'warn'); break; }
-        els.batchProgress.style.width = `${Math.round(((i) / batchChunks.length) * 100)}%`;
-        const ok = await requestTTS(batchChunks[i], { label: `Batch ${i + 1}/${batchChunks.length}`, autoPlay: false });
-        els.batchProgress.style.width = `${Math.round(((i + 1) / batchChunks.length) * 100)}%`;
-        if (!ok) { log(`Part ${i + 1} ফেইল করায় ব্যাচ থামানো হলো।`, 'err'); break; }
-        if (i < batchChunks.length - 1 && gap > 0 && !stopBatchFlag) {
-          await new Promise(r => setTimeout(r, gap));
-        }
-      }
-      batchRunning = false;
-      els.batchRunBtn.disabled = false;
-      els.batchStopBtn.disabled = true;
-      log('ব্যাচ কিউ শেষ হয়েছে।', 'ok');
-    };
-    els.batchStopBtn.onclick = () => { stopBatchFlag = true; if (abortCtrl) abortCtrl.abort(); };
-
-    // Takes History
-    function renderTakes() {
-      els.takesCount.textContent = String(takes.length);
-      els.mergeWavBtn.disabled = takes.length < 2;
-      els.dlAllBtn.disabled = takes.length < 1;
-      els.takesList.innerHTML = '';
-      if (!takes.length) {
-        const empty = document.createElement('div');
-        empty.className = 'hint';
-        empty.textContent = 'এখনো কোনো ক্লিপ নেই।';
-        els.takesList.appendChild(empty);
-        return;
-      }
-      takes.forEach(tk => {
-        const row = document.createElement('div');
-        row.className = 'item-row';
-        const info = document.createElement('div');
-        info.className = 'item-info';
-        const t = document.createElement('div');
-        t.className = 'item-title';
-        t.textContent = `${tk.label} • ${tk.durationSec ? tk.durationSec.toFixed(1) + 's' : '--'} • ${tk.sizeKB} KB`;
-        const s = document.createElement('div');
-        s.className = 'item-sub';
-        s.textContent = stripTags(tk.text);
-        info.append(t, s);
+        info.className = 'clip-info';
+        const title = document.createElement('div');
+        title.className = 'clip-title';
+        title.textContent = stripTags(c.text) || `Clip #${c.id}`;
+        const sub = document.createElement('div');
+        sub.className = 'clip-sub';
+        sub.textContent = `${c.voiceLabel} • ${c.durationSec ? c.durationSec.toFixed(1) + 's' : '--'} • ${c.sizeKB} KB`;
+        info.append(title, sub);
 
         const acts = document.createElement('div');
-        acts.className = 'item-actions';
-        const bPlay = document.createElement('button');
-        bPlay.className = 'btn btn-ghost btn-sm';
-        bPlay.textContent = '▶';
-        bPlay.onclick = () => playTake(tk);
+        acts.className = 'clip-actions';
 
-        const bJson = document.createElement('button');
-        bJson.className = 'btn btn-ghost btn-sm';
-        bJson.textContent = '{}';
-        bJson.title = 'Estimated Timing JSON';
-        bJson.onclick = () => showEstimatedJson(tk);
+        const bPlay = document.createElement('button');
+        bPlay.type = 'button';
+        bPlay.className = 'btn btn-sm';
+        bPlay.textContent = '▶ Play';
+        bPlay.onclick = () => playClip(c);
 
         const bDl = document.createElement('button');
-        bDl.className = 'btn btn-ghost btn-sm';
+        bDl.type = 'button';
+        bDl.className = 'btn btn-sm';
+        bDl.title = 'Download MP3';
         bDl.textContent = '⬇';
-        bDl.onclick = () => downloadBlob(tk.blob, `fish-take-${tk.id}.${tk.format}`);
+        bDl.onclick = () => downloadBlob(c.blob, `fish-audio-${c.id}.mp3`);
 
         const bDel = document.createElement('button');
-        bDel.className = 'btn btn-stop btn-sm';
+        bDel.type = 'button';
+        bDel.className = 'btn btn-danger btn-sm';
+        bDel.title = 'Delete clip';
         bDel.textContent = '×';
         bDel.onclick = () => {
-          URL.revokeObjectURL(tk.url);
-          takes = takes.filter(x => x.id !== tk.id);
-          if (currentTakeId === tk.id) currentTakeId = null;
-          renderTakes();
+          URL.revokeObjectURL(c.url);
+          clips = clips.filter(x => x.id !== c.id);
+          if (currentClipId === c.id) {
+            currentClipId = null;
+            audioEl.pause();
+            audioEl.removeAttribute('src');
+            els.downloadCurrentBtn.disabled = true;
+            els.playPauseBtn.disabled = true;
+            els.seekBar.disabled = true;
+            els.currentClipLabel.textContent = 'এখনো কোনো অডিও তৈরি হয়নি';
+          }
+          renderHistory();
         };
-        acts.append(bPlay, bJson, bDl, bDel);
+
+        acts.append(bPlay, bDl, bDel);
         row.append(info, acts);
-        els.takesList.appendChild(row);
+        els.historyList.appendChild(row);
       });
     }
 
-    els.clearTakesBtn.onclick = () => {
-      takes.forEach(t => URL.revokeObjectURL(t.url));
-      takes = [];
-      currentTakeId = null;
-      els.dlCurrentBtn.disabled = true;
-      els.jsonCurrentBtn.disabled = true;
-      renderTakes();
+    els.clearHistoryBtn.onclick = () => {
+      clips.forEach(c => URL.revokeObjectURL(c.url));
+      clips = [];
+      currentClipId = null;
+      audioEl.pause();
+      audioEl.removeAttribute('src');
+      els.downloadCurrentBtn.disabled = true;
+      els.playPauseBtn.disabled = true;
+      els.seekBar.disabled = true;
+      els.curTime.textContent = '0:00';
+      els.totTime.textContent = '0:00';
+      els.seekBar.value = '0';
+      els.currentClipLabel.textContent = 'এখনো কোনো অডিও তৈরি হয়নি';
+      renderHistory();
     };
 
-    els.dlAllBtn.onclick = async () => {
-      const ordered = [...takes].reverse();
-      for (let i = 0; i < ordered.length; i++) {
-        downloadBlob(ordered[i].blob, `fish-part-${i + 1}.${ordered[i].format}`);
-        await new Promise(r => setTimeout(r, 320));
-      }
-    };
-
-    // Pure-JS AudioContext WAV Merger (works with MP3/WAV/Opus clips decoded by browser!)
+    // Pure-JS WAV Merger (combines multiple clips cleanly in chronological order)
     function encodeWav(buffers, sampleRate, channels, gapMs = 150) {
       const gapSamples = Math.round((gapMs / 1000) * sampleRate);
       let totalLen = 0;
@@ -1670,98 +1796,30 @@
     }
 
     els.mergeWavBtn.onclick = async () => {
-      if (takes.length < 2) return;
+      if (clips.length < 2) return;
       els.mergeWavBtn.disabled = true;
-      log('WAV মার্জ করা হচ্ছে (পুরনো থেকে নতুন ক্রমে)...');
+      showNotice('ক্লিপগুলো WAV ফাইলে মার্জ করা হচ্ছে...', 'ok', 0);
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         const ctx = new AC();
-        const ordered = [...takes].reverse();
+        const ordered = [...clips].reverse();
         const buffers = [];
         let channels = 1;
-        for (const tk of ordered) {
-          const arr = await tk.blob.arrayBuffer();
+        for (const c of ordered) {
+          const arr = await c.blob.arrayBuffer();
           const dec = await ctx.decodeAudioData(arr);
           buffers.push(dec);
           if (dec.numberOfChannels > channels) channels = Math.min(2, dec.numberOfChannels);
         }
         const wav = encodeWav(buffers, ctx.sampleRate, channels, 150);
         await ctx.close();
-        downloadBlob(wav, `fish-merged-${ordered.length}-parts.wav`);
-        log(`মার্জ সম্পন্ন (${ordered.length}টি ক্লিপ → WAV)!`, 'ok');
+        downloadBlob(wav, `fish-merged-${ordered.length}-clips.wav`);
+        showNotice(`মার্জ সম্পন্ন (${ordered.length}টি ক্লিপ → WAV ডাউনলোড হয়েছে)।`, 'ok', 3500);
       } catch (e) {
-        log('WAV মার্জ ফেইল্ড: ' + e.message, 'err');
+        showNotice('WAV মার্জ করা যায়নি: ' + e.message, 'err', 5000);
       } finally {
-        els.mergeWavBtn.disabled = takes.length < 2;
+        els.mergeWavBtn.disabled = clips.length < 2;
       }
-    };
-
-    // Estimated Proportional Word-Timing JSON
-    function showEstimatedJson(take) {
-      const totalMs = Math.max(500, Math.round((take.durationSec || 1) * 1000));
-      const tokens = take.text.match(/\[[^\]]+\]|\S+/g) || [];
-      const wordItems = [];
-      let pendingPause = 0;
-
-      for (const tok of tokens) {
-        if (/^\[[^\]]+\]$/.test(tok)) {
-          const low = tok.toLowerCase();
-          if (low.includes('long-break')) pendingPause += 650;
-          else if (low.includes('break') || low.includes('pause')) pendingPause += 350;
-          continue;
-        }
-        const cleanWord = tok;
-        const punctBonus = /[।?!.]$/.test(cleanWord) ? 2.4 : /[,;:—–]$/.test(cleanWord) ? 1.2 : 0;
-        const weight = Math.max(1.2, cleanWord.length * 0.75 + 1.0 + punctBonus);
-        wordItems.push({ word: cleanWord, weight, pauseBefore: pendingPause });
-        pendingPause = 0;
-      }
-
-      const rawPauseSum = wordItems.reduce((a, b) => a + b.pauseBefore, 0);
-      const pauseScale = rawPauseSum > totalMs * 0.45 ? (totalMs * 0.45) / rawPauseSum : 1;
-      const netSpeechMs = Math.max(200, totalMs - Math.round(rawPauseSum * pauseScale));
-      const weightSum = wordItems.reduce((a, b) => a + b.weight, 0) || 1;
-
-      let cursor = 0;
-      const words = wordItems.map((it, idx) => {
-        cursor += Math.round(it.pauseBefore * pauseScale);
-        const start_ms = Math.min(totalMs, cursor);
-        const len = idx === wordItems.length - 1
-          ? Math.max(40, totalMs - start_ms)
-          : Math.max(40, Math.round((it.weight / weightSum) * netSpeechMs));
-        const end_ms = idx === wordItems.length - 1 ? totalMs : Math.min(totalMs, start_ms + len);
-        cursor = end_ms;
-        return { word: it.word, start_ms, end_ms };
-      });
-
-      const obj = {
-        note: 'Estimated proportional timing based on decoded audio duration and word length (not forced alignment).',
-        total_duration_ms: totalMs,
-        fps: 30,
-        full_script: stripTags(take.text),
-        words
-      };
-      currentJsonStr = JSON.stringify(obj, null, 2);
-      els.jsonBox.value = currentJsonStr;
-      els.copyJsonBtn.disabled = false;
-      els.dlJsonBtn.disabled = false;
-      log(`Estimated JSON তৈরি হয়েছে (${words.length} শব্দ, ${totalMs}ms)।`, 'ok');
-    }
-
-    els.copyJsonBtn.onclick = async () => {
-      if (!currentJsonStr) return;
-      try {
-        await navigator.clipboard.writeText(currentJsonStr);
-        log('JSON ক্লিপবোর্ডে কপি হয়েছে!', 'ok');
-      } catch {
-        els.jsonBox.select();
-        document.execCommand('copy');
-        log('JSON কপি হয়েছে!', 'ok');
-      }
-    };
-    els.dlJsonBtn.onclick = () => {
-      if (!currentJsonStr) return;
-      downloadBlob(new Blob([currentJsonStr], { type: 'application/json' }), 'voice-timing-estimated.json');
     };
   </script>
 </body>
