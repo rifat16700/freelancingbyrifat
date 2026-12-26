@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Ban, CheckCircle2, Copy, Download, MapPin, MessageCircle, Package, Phone, Printer, Save, Send, ShieldAlert, ShieldCheck, Trash2, Truck, X } from "lucide-react";
+import { Ban, CheckCircle2, Copy, Download, MapPin, MessageCircle, Package, Phone, Printer, Save, Send, ShieldAlert, ShieldCheck, Sparkles, Trash2, Truck, X } from "lucide-react";
 import { useStore } from "../store";
 import { go, useRoute } from "../router";
 import { Avatar, Badge, Button, Card, Check2, Chips, ConfirmButton, Drawer, Empty, Field, Input, Modal, PayBadge, Pager, SearchBox, Select, StatusBadge, Tabs, Td, Textarea, Th, usePaged } from "../components/ui";
 import { FraudCheckModal } from "../components/FraudCheckModal";
 import { SteadfastModal } from "../components/SteadfastModal";
+import { openAdminAiCopilot } from "../components/AdminAiCopilot";
 import { getSteadfastConfig } from "../lib/steadfast";
 import { getRiskTagStyle, isRiskyCondition, normalizeBDPhone } from "../lib/fraudRules";
 import { ago, dateFull, downloadCSV, money, timeFull } from "../lib/format";
@@ -333,6 +334,15 @@ export function Orders() {
           <p className="mt-0.5 text-sm text-slate-500">{t("Confirm, pack, ship and track every order in one place.", "এক জায়গা থেকে সব অর্ডার কনফার্ম, প্যাক ও শিপ করুন।")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+            <Button
+              variant="soft"
+              icon={<Sparkles size={15} />}
+              onClick={() => openAdminAiCopilot({ mode: "deep", prompt: "পেন্ডিং ও ২৪ ঘণ্টা+ পুরোনো অর্ডারগুলো ট্রায়াজ করো। ফ্রড চেক রিস্ক, পেমেন্ট স্ট্যাটাস ও অগ্রাধিকার অনুযায়ী কী কী করা উচিত সংক্ষেপে সাজিয়ে দাও।", autoRun: true })}
+            >
+              AI Triage
+            </Button>
+          )}
           <Button icon={<Truck size={15} />} onClick={() => setSteadfastSettingsOpen(true)}>SteadFast API</Button>
           {canDelete && (
             <Button

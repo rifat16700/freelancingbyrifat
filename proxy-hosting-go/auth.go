@@ -28,6 +28,16 @@ func getEnvFraudKeys() map[string]string {
 	return out
 }
 
+// getEnvMasterAiKey returns the single Master Gemini API key strictly to authenticated Admins.
+func getEnvMasterAiKey() string {
+	for _, k := range []string{"MASTER_AI_API_KEY", "GEMINI_LIVE_API_KEY", "GEMINI_API_KEY"} {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 func getAdminSecret() string {
 	for _, k := range []string{"ADMIN_SECRET_TOKEN", "JWT_SECRET"} {
 		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
@@ -251,12 +261,13 @@ func HandleAdminLoginNative(ctx context.Context, d1 *D1Client, r *http.Request, 
 	}
 	recordAdminSession(jti, user, role, ip, uaLabelFromRequest(r), exp)
 	out, _ := json.Marshal(map[string]any{
-		"success":    true,
-		"source":     "go_d1",
-		"token":      tok,
-		"expires_at": exp,
-		"user":       claims,
-		"fraud_keys": getEnvFraudKeys(),
+		"success":       true,
+		"source":        "go_d1",
+		"token":         tok,
+		"expires_at":    exp,
+		"user":          claims,
+		"fraud_keys":    getEnvFraudKeys(),
+		"master_ai_key": getEnvMasterAiKey(),
 	})
 	return http.StatusOK, "application/json; charset=utf-8", out
 }
@@ -271,11 +282,12 @@ func HandleVerifyTokenNative(r *http.Request, bodyBytes []byte) (int, string, []
 		return http.StatusUnauthorized, "application/json", []byte(`{"success":false,"valid":false,"error":"Invalid or expired token"}`)
 	}
 	out, _ := json.Marshal(map[string]any{
-		"success":    true,
-		"valid":      true,
-		"source":     "go_d1",
-		"user":       claims,
-		"fraud_keys": getEnvFraudKeys(),
+		"success":       true,
+		"valid":         true,
+		"source":        "go_d1",
+		"user":          claims,
+		"fraud_keys":    getEnvFraudKeys(),
+		"master_ai_key": getEnvMasterAiKey(),
 	})
 	return http.StatusOK, "application/json; charset=utf-8", out
 }

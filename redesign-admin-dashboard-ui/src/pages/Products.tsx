@@ -10,6 +10,7 @@ import { Badge, Button, Card, ConfirmButton, Empty, Field, IconView, Input, Medi
 import { downloadCSV, money, num, pct } from "../lib/format";
 import { hasFeature } from "../lib/features";
 import { compressAndReplaceR2ImageInPlace, generatePermanentSku, getImgMain, getImgThumb, inspectR2Images, type R2ImageInspectItem, upload3DModelFile, uploadDualProductImage, uploadSingleOptimizedImage } from "../lib/api";
+import { ADMIN_DEEP_MODEL, buildAdminBrainPrompt, extractJsonFromText, runGemini4LiveTask } from "../lib/adminAi";
 import { BUILTIN_SIZE_GUIDE_PRESETS, deleteCustomSizePreset, loadCustomSizePresets, saveCustomSizePreset, type SizeGuidePreset } from "../data/sizeGuides";
 import { cn } from "../utils/cn";
 import type { Product, SizeGuide, Variant } from "../types";
@@ -481,6 +482,11 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
   const [htmlMode, setHtmlMode] = useState(false);
   const [aiLang, setAiLang] = useState<"hybrid" | "bn" | "en">("hybrid");
   const [generatingSeo, setGeneratingSeo] = useState(false);
+  const [aiStudioHint, setAiStudioHint] = useState("");
+  const [aiStudioTplId, setAiStudioTplId] = useState("");
+  const [aiStudioBusy, setAiStudioBusy] = useState(false);
+  const [aiDescBusy, setAiDescBusy] = useState(false);
+  const [aiStudioStatus, setAiStudioStatus] = useState("");
   const [customPresets, setCustomPresets] = useState<SizeGuidePreset[]>(() => loadCustomSizePresets());
   const [presetSaveName, setPresetSaveName] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -569,27 +575,142 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
     }
   }, [p.desc, htmlMode, activeTab]);
 
-  // AI Write Rich Description
-  const generateAIDesc = () => {
+  // Real Gemini 4 Live Rich Description Generator (replaces static template)
+  const generateAIDesc = async () => {
     if (!p.name.trim()) {
       toast("Please enter a product name first", "err");
       return;
     }
-    const draftHtml = `
-      <h2>${p.name}</h2>
-      <p><strong>${p.name}</strong> — প্রিমিয়াম কোয়ালিটি ও আকর্ষণীয় ডিজাইনের চমৎকার সমাহার। নিত্যদিনের ব্যবহার কিংবা বিশেষ মুহূর্তের জন্য এটি নিখুঁত পছন্দ।</p>
-      <h3>মূল বৈশিষ্ট্যসমূহ:</h3>
-      <ul>
-        <li>১০০% প্রিমিয়াম ও টেকসই ম্যাটেরিয়াল দ্বারা তৈরি</li>
-        <li>আরামদায়ক ও আকর্ষণীয় ফিনিশিং</li>
-        <li>লং-লাস্টিং ফ্যাব্রিক / বিল্ড কোয়ালিটি</li>
-        <li>ক্যাশ অন ডেলিভারিতে সারাদেশে দ্রুত হোম ডেলিভারি সুবিধা</li>
-      </ul>
-      <blockquote>পণ্য হাতে পেয়ে চেক করে নেওয়ার সুবিধা এবং দ্রুত এক্সচেঞ্জ গ্যারান্টি।</blockquote>
-    `.trim();
-    set("desc", draftHtml);
-    if (rteRef.current) rteRef.current.innerHTML = draftHtml;
-    toast("✨ AI rich description generated!", "ok");
+    setAiDescBusy(true);
+    try {
+      const productTpls = (settings.adminCopilot?.templates || []).filter((t) => t.scope === "product" || t.scope === "all");
+      const activeTpl = productTpls.find((t) => t.id === aiStudioTplId) || productTpls[0] || null;
+      const finalPrice = Math.max(0, Number(p.price || 0) - Number(p.flash || 0));
+      const colorList = p.variants.map((v) => v.color).filter(Boolean).join(", ");
+      const sizeList = Array.from(new Set(p.variants.flatMap((v) => Object.keys(v.sizes || {})))).join(", ");
+      const sys = buildAdminBrainPrompt(settings, { pagePath: "/products", pageTitle: "Product Description Studio", template: activeTpl });
+      const res = await runGemini4LiveTask({
+        systemInstruction: sys,
+        prompt: `Write a clean, mobile-responsive premium HTML product description (ONLY the HTML snippet inside a wrapper <div>, with inline <style> scoped to .rx-pdesc, NO <html>/<body>/<script> tags, NO markdown fences).
+Product: ${p.name}
+Regular Price: ৳${p.price} | Offer Price: ৳${finalPrice} | Discount: ৳${p.flash}
+Colors: ${colorList || "Standard"}
+Sizes: ${sizeList || "Std"}
+Extra Hint: ${aiStudioHint || "Make it trustworthy, high-converting, and clear for Bangladesh e-commerce buyers."}
+Language mode: ${aiLang}. Include: Offer Hero summary, Key Highlights grid, Specifications Table, Available Colors/Sizes chips, and Delivery Charges note.`,
+      });
+      const html = res.text.replace(/^```(?:html)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      if (!html) throw new Error("Empty response from gemini-4-live");
+      set("desc", html);
+      if (rteRef.current && !htmlMode) rteRef.current.innerHTML = html;
+      toast(`✨ Premium HTML description generated via ${ADMIN_DEEP_MODEL}!`, "ok");
+    } catch (e: any) {
+      toast(e?.message || "Gemini 4 Live description failed", "err");
+    } finally {
+      setAiDescBusy(false);
+    }
+  };
+
+  // Full Product Studio Auto-Fill using Gemini 4 Live (populates all product tabs for review — never deletes or saves automatically)
+  const runFullAiProductStudio = async () => {
+    const hint = aiStudioHint.trim();
+    if (!hint && !p.name.trim()) {
+      toast("প্রোডাক্টের নাম বা সংক্ষিপ্ত তথ্য লিখুন", "err");
+      return;
+    }
+    setAiStudioBusy(true);
+    setAiStudioStatus(`Generating complete product draft via ${ADMIN_DEEP_MODEL}…`);
+    try {
+      const productTpls = (settings.adminCopilot?.templates || []).filter((t) => t.scope === "product" || t.scope === "all");
+      const activeTpl = productTpls.find((t) => t.id === aiStudioTplId) || null;
+      const sys = buildAdminBrainPrompt(settings, { pagePath: "/products", pageTitle: "AI Product Studio", template: activeTpl });
+      const res = await runGemini4LiveTask({
+        systemInstruction: sys,
+        prompt: `Generate a complete e-commerce product JSON object based on the admin's input.
+IMPORTANT RULES:
+- Return ONLY valid JSON (no markdown commentary).
+- Keep numbers realistic; if selling price & regular price are given, set "price" to regular price and "flash" to (regular - selling) discount amount!
+- Include a premium responsive HTML specification snippet in "descHtml" (scoped .rx-pdesc CSS, NO <script>, NO <html>/<body>).
+- Existing product context: name="${p.name}", sku="${p.sku}", price=${p.price}, cost=${p.cost}, flash=${p.flash}.
+- Available category names: ${cats.map((c) => c.name).join(", ") || "General"}.
+- Language preference: ${aiLang}.
+
+Admin Input: ${hint || p.name}
+
+Required JSON shape:
+{
+  "name": "string",
+  "sku": "string (optional short code)",
+  "price": 0,
+  "cost": 0,
+  "flash": 0,
+  "categoryHint": "string",
+  "descHtml": "<style>...</style><div class=\\"rx-pdesc\\">...</div>",
+  "variants": [{ "color": "Black", "hex": "#111827", "sizes": ["40","42","44"] }],
+  "seoTitle": "string",
+  "seoSlug": "url-safe-slug",
+  "seoDesc": "string",
+  "tags": "comma, separated, tags"
+}`,
+      });
+      const parsed = extractJsonFromText<any>(res.text);
+      if (!parsed || typeof parsed !== "object") {
+        throw new Error("Could not parse structured JSON from gemini-4-live response.");
+      }
+
+      setP((cur) => {
+        const nextName = String(parsed.name || cur.name).trim();
+        const nextPrice = Number(parsed.price) > 0 ? Number(parsed.price) : cur.price;
+        const nextCost = Number(parsed.cost) >= 0 && parsed.cost !== undefined ? Number(parsed.cost) : cur.cost;
+        const nextFlash = Number(parsed.flash) >= 0 && parsed.flash !== undefined ? Math.min(nextPrice, Number(parsed.flash)) : cur.flash;
+        const nextSku = cur.sku?.trim() || String(parsed.sku || "").trim() || generatePermanentSku(nextName, products.items.map((x) => x.sku).filter(Boolean));
+        let nextVariants = cur.variants;
+        if (Array.isArray(parsed.variants) && parsed.variants.length > 0) {
+          nextVariants = parsed.variants.slice(0, 12).map((v: any) => {
+            const szList: string[] = Array.isArray(v?.sizes) && v.sizes.length ? v.sizes.map((s: any) => String(s).trim()).filter(Boolean) : ["Std"];
+            const sizes: Record<string, number> = {};
+            const extraPrices: Record<string, number> = {};
+            szList.forEach((s) => { sizes[s] = 10; extraPrices[s] = 0; });
+            return {
+              color: String(v?.color || "Default").trim(),
+              hex: /^#[0-9a-f]{3,8}$/i.test(String(v?.hex || "")) ? String(v.hex) : "#111827",
+              variantCode: "",
+              sizes,
+              extraPrices,
+            };
+          });
+        }
+        const nextCatIds = [...cur.catIds];
+        if (!nextCatIds.length && parsed.categoryHint) {
+          const hit = cats.find((c) => c.name.toLowerCase().includes(String(parsed.categoryHint).toLowerCase()));
+          if (hit) nextCatIds.push(hit.id);
+        }
+        const mergedTags = String(parsed.tags || cur.tags || "").trim();
+        return {
+          ...cur,
+          name: nextName,
+          sku: nextSku,
+          price: nextPrice,
+          cost: nextCost,
+          flash: nextFlash,
+          catIds: nextCatIds,
+          desc: typeof parsed.descHtml === "string" && parsed.descHtml.trim() ? parsed.descHtml.trim() : cur.desc,
+          variants: nextVariants,
+          seoTitle: String(parsed.seoTitle || cur.seoTitle || "").trim(),
+          seoSlug: String(parsed.seoSlug || cur.seoSlug || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-"),
+          seoDesc: String(parsed.seoDesc || cur.seoDesc || "").trim(),
+          tags: mergedTags,
+          seoKeywords: mergedTags || cur.seoKeywords,
+        };
+      });
+      setAiStudioStatus(`✔ All fields filled via ${ADMIN_DEEP_MODEL} (${(res.elapsedMs / 1000).toFixed(1)}s) — রিভিউ করে Save করুন।`);
+      toast(`✨ Product Studio auto-filled via ${ADMIN_DEEP_MODEL}!`, "ok");
+    } catch (e: any) {
+      setAiStudioStatus(`Error: ${e?.message || "Generation failed"}`);
+      toast(e?.message || "AI Product Studio failed", "err");
+    } finally {
+      setAiStudioBusy(false);
+    }
   };
 
   // 1-Click Auto Import by URL
@@ -790,7 +911,7 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
     toast("➕ Auto tags appended!", "ok");
   };
 
-  // Full AI SEO Generator (Hybrid / Bangla / English)
+  // Real Gemini 4 Live SEO Generator (Hybrid / Bangla / English)
   const generateAISeo = async () => {
     if (!p.name.trim()) {
       toast("Please enter product name first", "err");
@@ -799,36 +920,36 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
     setGeneratingSeo(true);
     try {
       const catNames = cats.filter((c) => p.catIds.includes(c.id)).map((c) => c.name).join(", ");
-      const latinClean = p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "product";
-
-      let seoTitle = "";
-      let seoDesc = "";
-      let slug = latinClean;
-      let tags = "";
-
-      if (aiLang === "hybrid") {
-        seoTitle = `${p.name} — সেরা দামে কিনুন BD`;
-        seoDesc = `${p.name} কিনুন সবচেয়ে সাশ্রয়ী মূল্যে। ১০০% প্রিমিয়াম কোয়ালিটি ও দ্রুত হোম ডেলিভারি সুবিধা সমগ্র বাংলাদেশে। ক্যাশ অন ডেলিভারি প্রযোজ্য!`;
-        tags = `${p.name.toLowerCase()}, buy online bd, ${latinClean}, সেরা দাম, ক্যাশ অন ডেলিভারি, ${catNames ? catNames.toLowerCase() : "fashion"}`;
-      } else if (aiLang === "bn") {
-        seoTitle = `${p.name} - কিনুন অনলাইন বাংলাদেশ`;
-        seoDesc = `${p.name} আকর্ষণীয় মূল্যে কিনুন। শতভাগ অরিজিনাল পণ্য ও দ্রুততম ক্যাশ অন ডেলিভারি সার্ভিস।`;
-        tags = `${p.name.toLowerCase()}, অনলাইন শপিং, সেরা অফার, ক্যাশ অন ডেলিভারি, ${catNames ? catNames.toLowerCase() : "শপিং"}`;
-      } else {
-        seoTitle = `${p.name} - Buy Online at Best Price in Bangladesh`;
-        seoDesc = `Order ${p.name} online at the best price in Bangladesh. Premium quality, reliable warranty, and fast cash on delivery nationwide.`;
-        tags = `${p.name.toLowerCase()}, buy ${p.name.toLowerCase()}, online shopping bd, best price, ${catNames ? catNames.toLowerCase() : "collection"}`;
-      }
-
+      const finalPrice = Math.max(0, Number(p.price || 0) - Number(p.flash || 0));
+      const res = await runGemini4LiveTask({
+        systemInstruction: buildAdminBrainPrompt(settings, { pagePath: "/products", pageTitle: "Product SEO Studio" }),
+        prompt: `Generate SEO metadata as JSON ONLY (no markdown prose):
+Product: ${p.name}
+Categories: ${catNames || "General"}
+Price: ৳${finalPrice} (Regular ৳${p.price})
+Strategy: ${aiLang} (hybrid = Bangla + English keywords for Bangladesh search; bn = pure Bangla; en = pure English).
+Required JSON:
+{
+  "seoTitle": "max 60 chars",
+  "seoSlug": "lowercase-english-slug",
+  "seoDesc": "max 155 chars compelling meta description",
+  "tags": "8-12 comma separated keywords"
+}`,
+      });
+      const parsed = extractJsonFromText<any>(res.text);
+      if (!parsed?.seoTitle) throw new Error("Could not parse SEO JSON from gemini-4-live.");
+      const tags = String(parsed.tags || "").trim();
       setP((cur) => ({
         ...cur,
-        seoTitle,
-        seoSlug: slug,
-        seoDesc,
-        tags,
-        seoKeywords: tags,
+        seoTitle: String(parsed.seoTitle || cur.seoTitle).trim(),
+        seoSlug: String(parsed.seoSlug || cur.seoSlug).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || cur.seoSlug,
+        seoDesc: String(parsed.seoDesc || cur.seoDesc).trim(),
+        tags: tags || cur.tags,
+        seoKeywords: tags || cur.seoKeywords,
       }));
-      toast(`✨ Full SEO generated (${aiLang.toUpperCase()} strategy)!`, "ok");
+      toast(`✨ SEO generated via ${ADMIN_DEEP_MODEL} (${aiLang.toUpperCase()})!`, "ok");
+    } catch (e: any) {
+      toast(e?.message || "Gemini 4 Live SEO failed", "err");
     } finally {
       setGeneratingSeo(false);
     }
@@ -1009,6 +1130,51 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
             {compressingAll ? `Compressing ${compressProgress}…` : "1-Click Compress to WebP"}
           </Button>
         </div>
+      )}
+
+      {/* ── Gemini 4 Live AI Product Studio ── */}
+      {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+      <div className="mb-4 rounded-2xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-indigo-50/60 to-purple-50/70 p-3.5 shadow-sm">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-violet-900">
+            <Sparkles size={15} className="text-violet-600" />
+            <span>AI Product Studio</span>
+            <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-violet-700">{ADMIN_DEEP_MODEL}</code>
+          </div>
+          <select
+            value={aiStudioTplId}
+            onChange={(e) => setAiStudioTplId(e.target.value)}
+            className="rounded-lg border border-violet-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 outline-none"
+          >
+            <option value="">Default Template</option>
+            {(settings.adminCopilot?.templates || [])
+              .filter((t) => t.scope === "product" || t.scope === "all")
+              .map((t) => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+          </select>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            value={aiStudioHint}
+            onChange={(e) => setAiStudioHint(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runFullAiProductStudio(); } }}
+            placeholder='উদাহরণ: "Pakistani Gija Cotton Panjabi, cost 950, regular 2500, sell 1650, 5 colors, sizes 40/42/44"'
+            className="min-w-[240px] flex-1 bg-white text-xs"
+          />
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={aiStudioBusy || aiDescBusy}
+            icon={<Sparkles size={14} />}
+            onClick={runFullAiProductStudio}
+            className="!bg-violet-600 hover:!bg-violet-700"
+          >
+            {aiStudioBusy ? "Generating…" : "✨ AI Fill All Fields"}
+          </Button>
+        </div>
+        {aiStudioStatus && <div className="mt-1.5 text-[11px] font-medium text-violet-800">{aiStudioStatus}</div>}
+      </div>
       )}
 
       {/* ── Quick Auto-Import Card ── */}

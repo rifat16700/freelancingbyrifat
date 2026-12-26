@@ -5,6 +5,7 @@ import { LogoIcon } from "../nav";
 import { useStore } from "../store";
 import { proxyFetch } from "../lib/api";
 import { setEnvFraudKeys } from "../lib/fraudRules";
+import { setEnvMasterAiKey } from "../lib/adminAi";
 import { cn } from "../utils/cn";
 import type { AuthUser } from "../types";
 
@@ -61,6 +62,7 @@ export function Login({ onDone }: { onDone: (user: AuthUser) => void }) {
         localStorage.setItem("admin_token", String(res.token));
         if (res.expires_at) localStorage.setItem("admin_token_exp", String(res.expires_at));
         if (res.fraud_keys) setEnvFraudKeys(res.fraud_keys);
+        if (res.master_ai_key) setEnvMasterAiKey(res.master_ai_key);
         onDone({
           email: String(res.user?.email || email.trim()),
           role: String(res.user?.role || "master_admin"),
@@ -93,6 +95,7 @@ export function Login({ onDone }: { onDone: (user: AuthUser) => void }) {
         localStorage.setItem("admin_token", String(res.token));
         if (res.expires_at) localStorage.setItem("admin_token_exp", String(res.expires_at));
         if (res.fraud_keys) setEnvFraudKeys(res.fraud_keys);
+        if (res.master_ai_key) setEnvMasterAiKey(res.master_ai_key);
         onDone({
           email: String(res.user?.email || email.trim()),
           role: String(res.user?.role || "master_admin"),

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, CheckCircle2, ChevronDown, ExternalLink, Info, Lock, LogOut, Menu, Moon, RefreshCw, Search, ServerCog, Sun, X } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, ChevronDown, ExternalLink, Info, Lock, LogOut, Menu, Moon, RefreshCw, Search, ServerCog, Sparkles, Sun, X } from "lucide-react";
 import { NAV, ALL_NAV, LogoIcon } from "../nav";
 import { hasFeature } from "../lib/features";
 import { useStore } from "../store";
 import { go } from "../router";
 import { cn } from "../utils/cn";
 import { CommandPalette } from "./CommandPalette";
+import { AdminAiCopilot, openAdminAiCopilot } from "./AdminAiCopilot";
 import { Avatar } from "./ui";
 
 export function Layout({ path, children, onLogout }: { path: string; children: ReactNode; onLogout: () => void }) {
@@ -219,6 +220,17 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
           </button>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+            {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+              <button
+                type="button"
+                onClick={() => openAdminAiCopilot({ mode: "deep" })}
+                title={t("Open Admin AI Copilot", "Admin AI Copilot খুলুন")}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:opacity-95"
+              >
+                <Sparkles size={14} />
+                <span className="hidden sm:inline">AI</span>
+              </button>
+            )}
             <button
               onClick={() => reloadAll()}
               title={t("Refresh data", "ডাটা রিফ্রেশ করুন")}
@@ -292,6 +304,7 @@ export function Layout({ path, children, onLogout }: { path: string; children: R
         </div>
       </nav>
       <CommandPalette open={cmd} onClose={() => setCmd(false)} />
+      <AdminAiCopilot path={path} />
       <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-[80] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:max-w-sm">
         {toasts.map((x) => (
           <div key={x.id} className={cn("flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl animate-[pop_.2s_ease]", x.kind === "ok" ? "bg-slate-900" : x.kind === "err" ? "bg-rose-600" : "bg-indigo-600")}>

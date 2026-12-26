@@ -14,6 +14,7 @@
 const WS_EPHEMERAL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained";
 const WS_KEY = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const DEFAULT_LIVE_MODEL = "gemini-3.8-live";
+const ALLOWED_LIVE_MODELS = new Set(["gemini-3.8-live", "gemini-4-live"]);
 
 const JSON_HEADERS = {
     "Content-Type": "application/json",
@@ -28,14 +29,21 @@ export async function onRequestOptions() {
 }
 
 async function handleLiveTokenRequest(context) {
-    const { env } = context;
-    const apiKey = String((env && (env.GEMINI_LIVE_API_KEY || env.GEMINI_API_KEY)) || "").trim();
-    const model = String((env && env.GEMINI_LIVE_MODEL) || DEFAULT_LIVE_MODEL).trim();
+    const { env, request } = context;
+    // Unified Master AI key lookup: MASTER_AI_API_KEY takes precedence, then GEMINI_LIVE_API_KEY / GEMINI_API_KEY.
+    const apiKey = String((env && (env.MASTER_AI_API_KEY || env.GEMINI_LIVE_API_KEY || env.GEMINI_API_KEY)) || "").trim();
+    const urlObj = new URL(request.url);
+    const reqModel = String(urlObj.searchParams.get("model") || "").trim();
+    const envModel = String((env && env.GEMINI_LIVE_MODEL) || "").trim();
+    // Enforce strict dual-model allowlist (gemini-3.8-live & gemini-4-live only).
+    const model = ALLOWED_LIVE_MODELS.has(reqModel)
+        ? reqModel
+        : (ALLOWED_LIVE_MODELS.has(envModel) ? envModel : DEFAULT_LIVE_MODEL);
 
     if (!apiKey) {
         return new Response(JSON.stringify({
             success: false,
-            error: "GEMINI_LIVE_API_KEY not configured",
+            error: "MASTER_AI_API_KEY / GEMINI_LIVE_API_KEY not configured",
             model
         }), { status: 200, headers: JSON_HEADERS });
     }

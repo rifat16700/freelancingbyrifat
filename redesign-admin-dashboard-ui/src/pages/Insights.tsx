@@ -11,6 +11,11 @@ import { Badge, Button, Card, CardHead, Chips, Empty, Field, Modal, PageHeader, 
 import { BarList, Columns, Donut, LineChart, Sparkline } from "../components/charts";
 import { ResultView, resultToCSV } from "../components/ResultView";
 import { DIMS, FMT, GROUPS, INSIGHTS, METRICS, buildCtx, explore, insightMap, type Group, type Insight, type Result } from "../lib/insights";
+type LabMetric = Parameters<typeof explore>[1];
+type LabDim = Parameters<typeof explore>[2];
+import { ADMIN_DEEP_MODEL, buildAdminBrainPrompt, runGemini4LiveTask } from "../lib/adminAi";
+import { hasFeature } from "../lib/features";
+import { openAdminAiCopilot } from "../components/AdminAiCopilot";
 import { downloadCSV, downloadJSON, pct } from "../lib/format";
 import { cn } from "../utils/cn";
 
@@ -39,6 +44,74 @@ export function Insights() {
   const [resType, setResType] = useState<ResultFilter>("all");
   const [q, setQ] = useState("");
   const [zoom, setZoom] = useState<Insight | null>(null);
+  const [aiQuery, setAiQuery] = useState("");
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const runInsightsAnalyst = async () => {
+    const clean = aiQuery.trim();
+    if (!clean || aiBusy) return;
+    setAiBusy(true);
+    setAiAnswer("");
+    try {
+      const res = await runGemini4LiveTask({
+        systemInstruction: buildAdminBrainPrompt(settings, {
+          pagePath: "/insights",
+          pageTitle: "Insights & Research Lab",
+          extraContext: `Active window: ${days} days, Brand: ${brand}. Available metrics: ${METRICS.map((m) => m.id).join(", ")}. Available dimensions: ${DIMS.map((d) => d.id).join(", ")}. Use tools to compute exact numbers (never guess).`,
+        }),
+        prompt: clean,
+        tools: [
+          {
+            name: "run_custom_lab_query",
+            description: "Query live store analytics using the Research Lab engine.",
+            parameters: {
+              type: "OBJECT",
+              properties: {
+                metric: { type: "STRING" },
+                dimension: { type: "STRING" },
+                mode: { type: "STRING" },
+                topN: { type: "NUMBER" },
+              },
+              required: ["metric", "dimension"],
+            },
+          },
+          {
+            name: "run_prebuilt_insight",
+            description: "Run one of the prebuilt Insights by ID or search keyword.",
+            parameters: {
+              type: "OBJECT",
+              properties: { insightId: { type: "STRING" }, query: { type: "STRING" } },
+            },
+          },
+        ],
+        onToolCall: async (name, args) => {
+          if (name === "run_custom_lab_query") {
+            const metric = String(args.metric || "revenue") as LabMetric;
+            const dim = String(args.dimension || "district") as LabDim;
+            const mode = args.mode === "all" ? "all" : "valid";
+            const topN = Math.min(25, Math.max(1, Number(args.topN) || 10));
+            return { ok: true, result: explore(ctx, metric, dim, mode, topN) };
+          }
+          if (name === "run_prebuilt_insight") {
+            const id = String(args.insightId || "");
+            if (id && insightMap.has(id)) return { ok: true, title: insightMap.get(id)!.title, result: getR(insightMap.get(id)!) };
+            const kw = String(args.query || "").toLowerCase();
+            const hits = INSIGHTS.filter((i) => !kw || `${i.id} ${i.title} ${i.why}`.toLowerCase().includes(kw)).slice(0, 6);
+            return { ok: true, matches: hits.map((h) => ({ id: h.id, title: h.title, result: getR(h) })) };
+          }
+          return { ok: false, error: "Unsupported tool" };
+        },
+        onDelta: (chunk) => setAiAnswer((prev) => prev + chunk),
+      });
+      setAiAnswer(res.text);
+    } catch (e: any) {
+      setAiAnswer(`Error: ${e?.message || "Analyst failed"}`);
+      toast(e?.message || "AI Research Analyst failed", "err");
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const ctx = useMemo(
     () => buildCtx({ products: products.items, prodMap: new Map(products.items.map((p) => [p.id, p])), reviews: reviews.items, promos: promos.items, banners: banners.items, addons: addons.items, zones: zones.items, customers, lowLimit: settings.lowStockLimit, catName: s.catName, brandName: s.brandName }, orders.items, Number(days), brand),
@@ -239,6 +312,41 @@ export function Insights() {
           </div>
         </div>
       </div>
+
+      {/* ── Inline Gemini 4 Live AI Research Analyst ── */}
+      {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+      <Card className="border-indigo-200/80 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/70 p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-indigo-900">
+            <Sparkles size={15} className="text-indigo-600" />
+            <span>AI Research Analyst</span>
+            <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-700">{ADMIN_DEEP_MODEL}</code>
+            <span className="text-[11px] font-medium text-slate-500">· {days}d window · 0 D1 calls</span>
+          </div>
+          <Button size="sm" variant="ghost" onClick={() => openAdminAiCopilot({ mode: "deep", prompt: aiQuery || "গত ৩০ দিনের সেরা ও দুর্বল দিকগুলো বিশ্লেষণ করো" })}>
+            Open Copilot →
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={aiQuery}
+            onChange={(e) => setAiQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runInsightsAnalyst(); } }}
+            placeholder='প্রশ্ন করুন: "কোন জেলায় ক্যান্সেল রেট সবচেয়ে বেশি ও লাভ কেমন?"'
+            className="min-w-[240px] flex-1 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500"
+          />
+          <Button variant="primary" size="sm" icon={<Sparkles size={14} />} disabled={aiBusy || !aiQuery.trim()} onClick={runInsightsAnalyst}>
+            {aiBusy ? "Analyzing…" : "Ask Analyst"}
+          </Button>
+        </div>
+        {aiAnswer && (
+          <div className="mt-3 whitespace-pre-wrap rounded-xl border border-indigo-100 bg-white p-3.5 text-xs leading-relaxed text-slate-800">
+            {aiAnswer}
+          </div>
+        )}
+      </Card>
+      )}
 
       {/* ── VIEW 1: EXECUTIVE BOARD ── */}
       {view === "board" && (

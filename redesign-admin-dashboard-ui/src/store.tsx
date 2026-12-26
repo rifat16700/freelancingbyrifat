@@ -45,7 +45,7 @@ function readInitialBrandColors(): BrandColors {
         return { ...DEFAULT_BRAND_COLORS, ...parsed };
       }
     }
-  } catch {}
+  } catch { }
   return { ...DEFAULT_BRAND_COLORS };
 }
 
@@ -128,11 +128,39 @@ const INITIAL_SETTINGS: Settings = {
   hfApiUrl: "",
   aiAdminKey: "",
   aiUserKey: "",
-  aiModel: "gemini-3.5-flash",
+  aiModel: "gemini-4-live",
   aiAudioModel: "gemini-3.8-live",
   aiChat: true,
   aiVoice: true,
   aiCompare: true,
+  adminCopilot: {
+    sop: "সকল প্রোডাক্টে পরিষ্কার, বিশ্বাসযোগ্য ও রূপান্তর-বান্ধব বাংলা/ইংরেজি ব্যবহার করবে। প্রাইসিং সাজেশনের সময় কস্টের ওপর অন্তত ৩০-৩৫% মার্জিন রাখবে এবং অপ্রয়োজনীয় বড় দাবি করবে না।",
+    learnedRules: [
+      "প্রোডাক্ট ডিসক্রিপশনে সবসময় Key Highlights, Specifications টেবিল, Available Colors/Sizes এবং Delivery Charges সেকশন রাখবে।",
+      "ফ্রড চেক হাই/ক্রিটিক্যাল রিস্ক দেখালে অর্ডার কনফার্ম করার আগে কল ভেরিফিকেশনের পরামর্শ দেবে।",
+    ],
+    defaultLang: "bn",
+    templates: [
+      {
+        id: "tpl-panjabi",
+        name: "Premium Panjabi Product Spec",
+        scope: "product",
+        prompt: "প্রিমিয়াম ফ্যাশন/পাঞ্জাবি স্টাইলে HTML স্পেসিফিকেশন কার্ড বানাও (হিরো অফার, ফ্যাব্রিক হাইলাইটস, কালার সোয়াচ, সাইজ পিল, ডেলিভারি চার্জ ঢাকা ৮০৳ / বাইরে ১৩০৳ ও অর্ডার CTA সহ)।",
+      },
+      {
+        id: "tpl-gadget",
+        name: "Gadget / Tech Product Spec",
+        scope: "product",
+        prompt: "গ্যাজেট/ইলেকট্রনিক্স প্রোডাক্টের জন্য আধুনিক স্পেসিফিকেশন টেবিল, Key Features, বক্সে যা থাকছে, ওয়ারেন্টি নোট ও P-to-P SEO তৈরি করো।",
+      },
+      {
+        id: "tpl-order-triage",
+        name: "Daily Order & Fraud Triage",
+        scope: "order",
+        prompt: "পেন্ডিং অর্ডারগুলো রিস্ক লেভেল (Fraud Check), পেমেন্ট স্ট্যাটাস ও বয়স (24h+) অনুযায়ী সাজিয়ে সংক্ষিপ্ত অ্যাকশন লিস্ট দাও।",
+      },
+    ],
+  },
   repeatEnabled: false,
   repeatType: "Flat",
   repeatValue: 100,
@@ -295,7 +323,7 @@ function useStoreValue() {
   const toggleTheme = useCallback(() => {
     setThemeMode((prev) => {
       const next = prev === "dark" ? "light" : "dark";
-      try { localStorage.setItem("fbr_admin_theme", next); } catch {}
+      try { localStorage.setItem("fbr_admin_theme", next); } catch { }
       if (typeof document !== "undefined") {
         document.documentElement.setAttribute("data-admin-theme", next);
       }
@@ -504,12 +532,12 @@ function useStoreValue() {
           typeof c === "string"
             ? { symbol: c, name: c, networks: [] }
             : {
-                symbol: String(c?.symbol || ""),
-                name: String(c?.name || ""),
-                networks: Array.isArray(c?.networks)
-                  ? c.networks.map((n: any) => ({ name: String(n?.name || ""), address: String(n?.address || ""), qr_url: String(n?.qr_url || "") }))
-                  : [],
-              }
+              symbol: String(c?.symbol || ""),
+              name: String(c?.name || ""),
+              networks: Array.isArray(c?.networks)
+                ? c.networks.map((n: any) => ({ name: String(n?.name || ""), address: String(n?.address || ""), qr_url: String(n?.qr_url || "") }))
+                : [],
+            }
         ),
         customPaymentMethods: (safeJson<any[]>(sr.custom_payment_methods, [])?.length
           ? safeJson<any[]>(sr.custom_payment_methods, [])
@@ -522,19 +550,19 @@ function useStoreValue() {
           active: m?.active !== false,
           details: Array.isArray(m?.details)
             ? m.details.map((d: any, di: number) => ({
-                id: String(d?.id || `dt_${idx}_${di}`),
-                header: String(d?.header || ""),
-                value: String(d?.value || ""),
-                copyable: d?.copyable !== false,
-              }))
+              id: String(d?.id || `dt_${idx}_${di}`),
+              header: String(d?.header || ""),
+              value: String(d?.value || ""),
+              copyable: d?.copyable !== false,
+            }))
             : [],
           verifyFields: Array.isArray(m?.verifyFields)
             ? m.verifyFields.map((vf: any, vi: number) => ({
-                id: String(vf?.id || `vf_${idx}_${vi}`),
-                label: String(vf?.label || ""),
-                placeholder: String(vf?.placeholder || ""),
-                required: vf?.required !== false,
-              }))
+              id: String(vf?.id || `vf_${idx}_${vi}`),
+              label: String(vf?.label || ""),
+              placeholder: String(vf?.placeholder || ""),
+              required: vf?.required !== false,
+            }))
             : [],
           screenshotEnabled: Boolean(m?.screenshotEnabled),
           screenshotRequired: Boolean(m?.screenshotRequired),
@@ -564,33 +592,54 @@ function useStoreValue() {
         reviewImgbbKey: sr.review_imgbb_key || "",
         supabaseEdgeUrl: sr.supabase_edge_url || "",
         hfApiUrl: sr.hf_api_url || "",
-        aiAdminKey: aiCfg.adminKey || aiCfg.apiKey || "",
-        aiUserKey: aiCfg.userKey || "",
-        aiModel: aiCfg.adminModel || "Flash",
-        aiAudioModel: aiCfg.audioModel || "gemini-2.5-flash-native-audio-preview",
+        // Legacy DB keys are ignored in the UI; runtime Master AI Key comes from server env.
+        aiAdminKey: "",
+        aiUserKey: "",
+        // Strict dual-model policy: only gemini-4-live (page studios) and gemini-3.8-live (live call).
+        aiModel: "gemini-4-live",
+        aiAudioModel: "gemini-3.8-live",
+        adminCopilot: aiCfg.adminCopilot && typeof aiCfg.adminCopilot === "object"
+          ? {
+            sop: String(aiCfg.adminCopilot.sop ?? INITIAL_SETTINGS.adminCopilot!.sop),
+            learnedRules: Array.isArray(aiCfg.adminCopilot.learnedRules)
+              ? aiCfg.adminCopilot.learnedRules.map((x: any) => String(x || "")).filter(Boolean)
+              : INITIAL_SETTINGS.adminCopilot!.learnedRules,
+            templates: Array.isArray(aiCfg.adminCopilot.templates)
+              ? aiCfg.adminCopilot.templates
+                .filter((t: any) => t && t.name && t.prompt)
+                .map((t: any, idx: number) => ({
+                  id: String(t.id || `tpl-${idx + 1}`),
+                  name: String(t.name),
+                  scope: (["all", "product", "order", "insights", "marketing"].includes(t.scope) ? t.scope : "all") as "all" | "product" | "order" | "insights" | "marketing",
+                  prompt: String(t.prompt),
+                }))
+              : INITIAL_SETTINGS.adminCopilot!.templates,
+            defaultLang: aiCfg.adminCopilot.defaultLang === "en" ? "en" : "bn",
+          }
+          : INITIAL_SETTINGS.adminCopilot,
         supportDock: aiCfg.supportDock && typeof aiCfg.supportDock === "object"
           ? {
-              whatsappEnabled: aiCfg.supportDock.whatsappEnabled !== false,
-              whatsapp: String(aiCfg.supportDock.whatsapp || sr.whatsapp_number || ""),
-              telegramEnabled: Boolean(aiCfg.supportDock.telegramEnabled),
-              telegram: String(aiCfg.supportDock.telegram || ""),
-              callEnabled: Boolean(aiCfg.supportDock.callEnabled),
-              call: String(aiCfg.supportDock.call || ""),
-              imoEnabled: Boolean(aiCfg.supportDock.imoEnabled),
-              imo: String(aiCfg.supportDock.imo || ""),
-              aiEnabled: aiCfg.supportDock.aiEnabled !== false,
-            }
+            whatsappEnabled: aiCfg.supportDock.whatsappEnabled !== false,
+            whatsapp: String(aiCfg.supportDock.whatsapp || sr.whatsapp_number || ""),
+            telegramEnabled: Boolean(aiCfg.supportDock.telegramEnabled),
+            telegram: String(aiCfg.supportDock.telegram || ""),
+            callEnabled: Boolean(aiCfg.supportDock.callEnabled),
+            call: String(aiCfg.supportDock.call || ""),
+            imoEnabled: Boolean(aiCfg.supportDock.imoEnabled),
+            imo: String(aiCfg.supportDock.imo || ""),
+            aiEnabled: aiCfg.supportDock.aiEnabled !== false,
+          }
           : {
-              whatsappEnabled: true,
-              whatsapp: String(sr.whatsapp_number || ""),
-              telegramEnabled: false,
-              telegram: "",
-              callEnabled: false,
-              call: "",
-              imoEnabled: false,
-              imo: "",
-              aiEnabled: aiCfg.chatEnabled !== false || aiCfg.voiceEnabled !== false,
-            },
+            whatsappEnabled: true,
+            whatsapp: String(sr.whatsapp_number || ""),
+            telegramEnabled: false,
+            telegram: "",
+            callEnabled: false,
+            call: "",
+            imoEnabled: false,
+            imo: "",
+            aiEnabled: aiCfg.chatEnabled !== false || aiCfg.voiceEnabled !== false,
+          },
         aiChat: aiCfg.chatEnabled !== undefined ? Boolean(aiCfg.chatEnabled) : true,
         aiVoice: aiCfg.voiceEnabled !== undefined ? Boolean(aiCfg.voiceEnabled) : true,
         aiCompare: aiCfg.compareEnabled !== undefined ? Boolean(aiCfg.compareEnabled) : true,
@@ -831,7 +880,7 @@ function useStoreValue() {
                 areaH: obj.h !== undefined ? Number(obj.h) : undefined,
               };
             }
-          } catch {}
+          } catch { }
         }
         return { link: raw, linkType: "url", areaX: undefined, areaY: undefined, areaW: undefined, areaH: undefined };
       };
@@ -1205,10 +1254,10 @@ function useStoreValue() {
   const serializeProductPayload = (p: Product) => {
     const sgPayload = (p.sizeGuide || p.model3dUrl || p.model3dIosUrl)
       ? JSON.stringify({
-          ...(p.sizeGuide || { enabled: false, title: "", columns: [], rows: [] }),
-          _model3dUrl: p.model3dUrl || "",
-          _model3dIosUrl: p.model3dIosUrl || "",
-        })
+        ...(p.sizeGuide || { enabled: false, title: "", columns: [], rows: [] }),
+        _model3dUrl: p.model3dUrl || "",
+        _model3dIosUrl: p.model3dIosUrl || "",
+      })
       : "";
     return {
       id: p.id,
@@ -1341,11 +1390,11 @@ function useStoreValue() {
                 id,
               ]
             ).catch(async () => {
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN courier_name TEXT").catch(() => {});
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN tracking_number TEXT").catch(() => {});
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN tracking_url TEXT").catch(() => {});
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN admin_note TEXT").catch(() => {});
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN cancel_reason TEXT").catch(() => {});
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN courier_name TEXT").catch(() => { });
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN tracking_number TEXT").catch(() => { });
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN tracking_url TEXT").catch(() => { });
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN admin_note TEXT").catch(() => { });
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN cancel_reason TEXT").catch(() => { });
               await d1AdminQuery(
                 "UPDATE orders SET courier_name = ?, tracking_number = ?, tracking_url = ?, admin_note = ?, cancel_reason = ? WHERE id = ?",
                 [
@@ -1366,8 +1415,8 @@ function useStoreValue() {
               "UPDATE orders SET fraud_check_data = ?, fraud_risk_level = ? WHERE id = ?",
               [fcJson, fcLevel, id]
             ).catch(async () => {
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN fraud_check_data TEXT").catch(() => {});
-              await d1AdminQuery("ALTER TABLE orders ADD COLUMN fraud_risk_level TEXT").catch(() => {});
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN fraud_check_data TEXT").catch(() => { });
+              await d1AdminQuery("ALTER TABLE orders ADD COLUMN fraud_risk_level TEXT").catch(() => { });
               await d1AdminQuery(
                 "UPDATE orders SET fraud_check_data = ?, fraud_risk_level = ? WHERE id = ?",
                 [fcJson, fcLevel, id]
@@ -1564,10 +1613,10 @@ function useStoreValue() {
       const isOutbound = next.linkType === "external" || next.linkType === "outbound";
       const serializedLink = (next.link && (hasArea || isOutbound || next.linkType === "area"))
         ? JSON.stringify(
-            hasArea
-              ? { type: "area", url: next.link.trim(), outbound: isOutbound, x: next.areaX, y: next.areaY, w: next.areaW, h: next.areaH }
-              : { type: "external", url: next.link.trim(), outbound: true }
-          )
+          hasArea
+            ? { type: "area", url: next.link.trim(), outbound: isOutbound, x: next.areaX, y: next.areaY, w: next.areaW, h: next.areaH }
+            : { type: "external", url: next.link.trim(), outbound: true }
+        )
         : (next.link || "").trim();
       setBannersList((prev) => [...prev, next]);
       d1AdminQuery(
@@ -1584,10 +1633,10 @@ function useStoreValue() {
           const isOutbound = cur.linkType === "external" || cur.linkType === "outbound";
           const serializedLink = (cur.link && (hasArea || isOutbound || cur.linkType === "area"))
             ? JSON.stringify(
-                hasArea
-                  ? { type: "area", url: cur.link.trim(), outbound: isOutbound, x: cur.areaX, y: cur.areaY, w: cur.areaW, h: cur.areaH }
-                  : { type: "external", url: cur.link.trim(), outbound: true }
-              )
+              hasArea
+                ? { type: "area", url: cur.link.trim(), outbound: isOutbound, x: cur.areaX, y: cur.areaY, w: cur.areaW, h: cur.areaH }
+                : { type: "external", url: cur.link.trim(), outbound: true }
+            )
             : (cur.link || "").trim();
           d1AdminQuery(
             "UPDATE banners SET image_url = ?, title = ?, subtitle = ?, link_url = ?, is_active = ?, sort_order = ?, brand_id = ? WHERE id = ?",
@@ -1820,10 +1869,9 @@ function useStoreValue() {
       google_site_verification: next.gsc,
       site_url: next.canonical,
       ai_config: JSON.stringify({
-        adminKey: next.aiAdminKey,
-        userKey: next.aiUserKey,
-        adminModel: next.aiModel,
-        audioModel: next.aiAudioModel,
+        adminModel: "gemini-4-live",
+        audioModel: "gemini-3.8-live",
+        adminCopilot: next.adminCopilot || INITIAL_SETTINGS.adminCopilot,
         chatEnabled: next.aiChat,
         voiceEnabled: next.aiVoice,
         compareEnabled: next.aiCompare,
@@ -1900,19 +1948,19 @@ function useStoreValue() {
         bPrev.map((b) =>
           b.isMain || b.id === "main"
             ? {
-                ...b,
-                name: patch.storeName !== undefined ? patch.storeName || "Main Store" : b.name,
-                logoUrl: patch.logo !== undefined ? patch.logo : b.logoUrl,
-                faviconUrl: patch.favicon !== undefined ? patch.favicon : b.faviconUrl,
-                seoTitle: patch.seoTitle !== undefined ? patch.seoTitle : b.seoTitle,
-              }
+              ...b,
+              name: patch.storeName !== undefined ? patch.storeName || "Main Store" : b.name,
+              logoUrl: patch.logo !== undefined ? patch.logo : b.logoUrl,
+              faviconUrl: patch.favicon !== undefined ? patch.favicon : b.faviconUrl,
+              seoTitle: patch.seoTitle !== undefined ? patch.seoTitle : b.seoTitle,
+            }
             : b
         )
       );
     }
 
     // Secondary D1 updates (only run after primary save succeeded)
-    d1AdminQuery("UPDATE settings SET web3_wallet_address = ? WHERE id = 1", [(next.web3WalletAddress || "").trim()]).catch(() => {});
+    d1AdminQuery("UPDATE settings SET web3_wallet_address = ? WHERE id = 1", [(next.web3WalletAddress || "").trim()]).catch(() => { });
 
     if (patch.maintenance !== undefined || patch.maintenanceMsg !== undefined) {
       d1AdminBatch([

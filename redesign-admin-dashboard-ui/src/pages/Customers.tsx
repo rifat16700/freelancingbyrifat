@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Crown, Download, Heart, MessageCircle, Phone, Sparkles, UserMinus, Users } from "lucide-react";
 import { useStore } from "../store";
+import { openAdminAiCopilot } from "../components/AdminAiCopilot";
+import { hasFeature } from "../lib/features";
 import { go, useRoute } from "../router";
 import { Avatar, Badge, Button, Card, Drawer, Empty, PageHeader, Pager, SearchBox, Select, StatusBadge, Stat, Tabs, Td, Th, usePaged } from "../components/ui";
 import { ago, dateFull, downloadCSV, money, pct } from "../lib/format";
@@ -46,7 +48,20 @@ export function Customers() {
   return (
     <div>
       <PageHeader icon={<Users size={22} />} title={t("Customers", "কাস্টমার")} desc={t("Everyone who ever ordered, built automatically from phone numbers.", "ফোন নম্বর থেকে স্বয়ংক্রিয়ভাবে তৈরি কাস্টমার তালিকা।")}
-        actions={<Button icon={<Download size={15} />} onClick={() => downloadCSV("customers.csv", ["Name", "Phone", "District", "Orders", "Spent", "Segment", "Last order"], list.map((c) => [c.name, c.phone, c.district, c.valid.length, c.spent, c.segment, c.last.slice(0, 10)]))}>Export CSV</Button>} />
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+              <Button
+                variant="soft"
+                icon={<Sparkles size={15} />}
+                onClick={() => openAdminAiCopilot({ mode: "deep", prompt: "At risk কাস্টমার ও টপ VIP কাস্টমারদের বিশ্লেষণ করে তাদের জন্য পার্সোনালাইজড WhatsApp উইন-ব্যাক মেসেজ ও অফার আইডিয়া দাও।", autoRun: true })}
+              >
+                AI Win-Back
+              </Button>
+            )}
+            <Button icon={<Download size={15} />} onClick={() => downloadCSV("customers.csv", ["Name", "Phone", "District", "Orders", "Spent", "Segment", "Last order"], list.map((c) => [c.name, c.phone, c.district, c.valid.length, c.spent, c.segment, c.last.slice(0, 10)]))}>Export CSV</Button>
+          </div>
+        } />
 
       <div className="mb-5 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-4 lg:gap-4">
         <Stat label="Total customers" value={customers.length} icon={<Users size={20} />} />
@@ -83,6 +98,15 @@ export function Customers() {
 
       <Drawer open={!!open} onClose={() => go("/customers")} title={open?.name} sub={open?.phone}
         footer={open && <>
+          {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+            <Button
+              variant="soft"
+              icon={<Sparkles size={15} />}
+              onClick={() => openAdminAiCopilot({ mode: "deep", prompt: `কাস্টমার "${open.name}" (${open.phone}, সেগমেন্ট: ${open.segment}, মোট অর্ডার: ${open.valid.length}, মোট খরচ: ৳${open.spent})-এর জন্য একটি বন্ধুত্বপূর্ণ বাংলা ও ইংরেজি WhatsApp অফার মেসেজ লিখে দাও।`, autoRun: true })}
+            >
+              AI Draft
+            </Button>
+          )}
           <a href={`tel:${open.phone}`}><Button icon={<Phone size={15} />}>Call</Button></a>
           <a className="flex-1" href={`https://wa.me/88${open.phone}?text=${encodeURIComponent(msg(open))}`} target="_blank" rel="noreferrer" onClick={() => toast("Opening WhatsApp with a ready message")}><Button variant="primary" className="w-full" icon={<MessageCircle size={15} />}>WhatsApp offer</Button></a>
         </>}>

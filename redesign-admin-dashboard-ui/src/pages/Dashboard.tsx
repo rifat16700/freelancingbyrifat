@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, Calculator, CheckCircle2, Clock, DollarSign, MessageSquareHeart, Package, Plus, ShoppingBag, Sparkles, Tag, Timer, TrendingUp, Wallet, Zap } from "lucide-react";
 import { useStore } from "../store";
+import { openAdminAiCopilot } from "../components/AdminAiCopilot";
 import { go } from "../router";
 import { Badge, Button, Card, CardHead, Chips, Empty, PayBadge, Stat, StatusBadge, Th, Td, STATUS_HEX, Thumb } from "../components/ui";
 import { BarList, LineChart } from "../components/charts";
@@ -263,6 +264,16 @@ export function Dashboard() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv")) && (
+              <Button
+                size="md"
+                className="border border-white/30 bg-white/15 text-white hover:bg-white/25 sm:h-11 sm:px-4"
+                icon={<Sparkles size={15} />}
+                onClick={() => openAdminAiCopilot({ mode: "deep", prompt: "আজকের স্টোরের পূর্ণাঙ্গ ব্রিফিং দাও — আজকের বিক্রি ও অর্ডার, পেন্ডিং/২৪ ঘণ্টা+ অর্ডার, হাই-রিস্ক ফ্রড অর্ডার, লো-স্টক প্রোডাক্ট ও সবচেয়ে জরুরি ৩টি অ্যাকশন দেখাও।", autoRun: true })}
+              >
+                {t("AI Briefing", "AI ব্রিফিং")}
+              </Button>
+            )}
             <Button size="md" className="border-0 bg-white text-indigo-700 hover:bg-indigo-50 sm:h-11 sm:px-5" icon={<ShoppingBag size={16} />} onClick={() => go("/orders?status=Pending")}>{t("Process orders", "অর্ডার প্রসেস করুন")}</Button>
             <Button size="md" className="border border-white/30 bg-white/10 text-white hover:bg-white/20 sm:h-11 sm:px-5" icon={<Plus size={16} />} onClick={() => go("/products?new=1")}>{t("Add product", "প্রোডাক্ট যোগ করুন")}</Button>
           </div>

@@ -1,13 +1,20 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, CheckCircle2, ChevronDown, CreditCard, Eye, EyeOff, Globe, Image, MapPin, MessageCircle, Pencil, Plug, Plus, Save, Search, Settings as Cog, Store, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Bell, ChevronDown, CreditCard, Eye, EyeOff, Globe, Image, MapPin, MessageCircle, Pencil, Plug, Plus, Save, Search, Settings as Cog, Store, Trash2, Undo2, X } from "lucide-react";
 import { useStore } from "../store";
 import { Badge, Button, Card, CardHead, ConfirmButton, Field, Input, MediaPicker, PageHeader, Select, Textarea, Toggle } from "../components/ui";
 import { CustomPaymentModal } from "../components/CustomPaymentModal";
 import { proxyFetch } from "../lib/api";
 import { hasFeature } from "../lib/features";
+import {
+  ADMIN_DEEP_MODEL,
+  ADMIN_LIVE_MODEL,
+  getMasterAiKeySource,
+  testDualLiveHandshake,
+  type HandshakeCheck,
+} from "../lib/adminAi";
 import { cn } from "../utils/cn";
 import { downloadJSON, money } from "../lib/format";
-import type { CryptoCoin, CustomPaymentMethod, MessagingApp } from "../types";
+import type { AdminAiTemplate, CryptoCoin, CustomPaymentMethod, MessagingApp } from "../types";
 
 type Tab = "store" | "social" | "messaging" | "seo" | "payments" | "orders" | "notify" | "integrations";
 const TABS: { id: Tab; label: string; icon: typeof Cog; bn: string }[] = [
@@ -207,21 +214,66 @@ export function Settings() {
     }
   };
 
-  const testGeminiKey = async (key: string, label: string) => {
-    const k = key.trim();
-    if (!k) return toast(`Enter ${label} first`, "err");
-    setTesting(label);
+  const [aiProbe, setAiProbe] = useState<HandshakeCheck[] | null>(null);
+  const [newRule, setNewRule] = useState("");
+  const [tplDraft, setTplDraft] = useState<AdminAiTemplate | null>(null);
+
+  const runDualAiTest = async () => {
+    setTesting("dual-ai");
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(k)}`);
-      const j = await r.json();
-      if (r.ok && Array.isArray(j?.models)) toast(`${label} verified (${j.models.length} models available) ✔`);
-      else toast(j?.error?.message || `Invalid ${label}`, "err");
+      const results = await testDualLiveHandshake();
+      setAiProbe(results);
+      if (results.every((x) => x.ok)) {
+        toast("Gemini 3.8 Live ও Gemini 4 Live — দুইটাই কানেক্টেড ✔");
+      } else {
+        const failed = results.filter((x) => !x.ok).map((x) => `${x.model}: ${x.error}`).join(" | ");
+        toast(failed || "AI handshake failed", "err");
+      }
     } catch (e: any) {
-      toast(e?.message || "Gemini API test failed", "err");
+      toast(e?.message || "Dual Live AI test failed", "err");
     } finally {
       setTesting("");
     }
   };
+
+  const copilotCfg = draft.adminCopilot || { sop: "", learnedRules: [], templates: [], defaultLang: "bn" as const };
+  const updateCopilot = (patch: Partial<typeof copilotCfg>) =>
+    d({ adminCopilot: { ...copilotCfg, ...patch } });
+
+  const addLearnedRule = () => {
+    const clean = newRule.trim();
+    if (!clean) return;
+    updateCopilot({ learnedRules: [...copilotCfg.learnedRules, clean] });
+    setNewRule("");
+  };
+
+  const saveTemplate = () => {
+    if (!tplDraft || !tplDraft.name.trim() || !tplDraft.prompt.trim()) {
+      return toast("Template name and prompt are required", "err");
+    }
+    const clean: AdminAiTemplate = {
+      id: tplDraft.id || `tpl-${Date.now()}`,
+      name: tplDraft.name.trim(),
+      scope: tplDraft.scope || "all",
+      prompt: tplDraft.prompt.trim(),
+    };
+    const exists = copilotCfg.templates.some((t) => t.id === clean.id);
+    updateCopilot({
+      templates: exists
+        ? copilotCfg.templates.map((t) => (t.id === clean.id ? clean : t))
+        : [...copilotCfg.templates, clean],
+    });
+    setTplDraft(null);
+    toast("Template staged — Save Changes চাপুন");
+  };
+
+  const aiKeySource = getMasterAiKeySource();
+  const aiKeySourceLabel =
+    aiKeySource === "server_env"
+      ? "Server ENV (Post-Login In-Memory)"
+      : aiKeySource === "build_config"
+        ? "Build Config (MASTER / GEMINI_LIVE_API_KEY)"
+        : "Runtime Endpoint (/api/ai-live-token)";
 
   const gatewayProxyPreview =
     draft.gatewayVersion === "v2"
@@ -798,39 +850,163 @@ export function Settings() {
               </Section>
 
               {(hasFeature("aig") || hasFeature("aic") || hasFeature("aiv") || hasFeature("aio")) && (
-              <Section title="🤖 AI (Google Gemini)" sub="Separate Admin & Customer keys so rate limits and quotas stay isolated.">
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Admin AI Configuration</div>
-                  <Field label="Admin Google AI Studio API Key">
-                    <div className="flex gap-2">
-                      <div className="flex-1"><Secret value={draft.aiAdminKey} onChange={(v) => d({ aiAdminKey: v })} placeholder="AIzaSy…" /></div>
-                      <Button size="sm" variant="soft" disabled={testing === "Admin AI Key"} onClick={() => testGeminiKey(draft.aiAdminKey, "Admin AI Key")}>🔍 Test Admin Key</Button>
+              <Section title="🤖 Master AI Engine (Dual-Live)" sub="Single Master API Key from server ENV powers Admin & Storefront — zero manual API key boxes needed.">
+                <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/50 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-bold text-slate-900">Unified Master AI Key</div>
+                      <div className="text-xs text-slate-600">Source: <code className="rounded bg-white px-1.5 py-0.5 font-mono text-indigo-700">{aiKeySourceLabel}</code></div>
                     </div>
-                  </Field>
-                  <Field label="Admin AI Model">
-                    <Select value={draft.aiModel} onChange={(e) => d({ aiModel: e.target.value })}>
-                      <option value="gemini-3.5-flash">Gemini 3.5 Flash (Super Fast & Recommended)</option>
-                      <option value="gemini-3.8-flash">Gemini 3.8 Flash (High Intelligence)</option>
-                      <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (Ultra Lightweight)</option>
-                      <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                      <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
-                    </Select>
-                  </Field>
+                    <Button size="sm" variant="primary" disabled={testing === "dual-ai"} onClick={runDualAiTest}>
+                      {testing === "dual-ai" ? "Testing…" : "🔍 Test 3.8 Live & 4 Live"}
+                    </Button>
+                  </div>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-xl border border-emerald-200 bg-white p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">Global Live Call & Multitask</span>
+                        <Badge tone="green">Live WS</Badge>
+                      </div>
+                      <code className="mt-1 inline-block rounded bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-700">{ADMIN_LIVE_MODEL}</code>
+                      <div className="mt-1 text-[11px] text-slate-500">Customer & Admin real-time voice/tool copilot</div>
+                    </div>
+                    <div className="rounded-xl border border-violet-200 bg-white p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">Page-Specific Deep Studios</span>
+                        <Badge tone="violet">Fresh WS</Badge>
+                      </div>
+                      <code className="mt-1 inline-block rounded bg-violet-50 px-2 py-0.5 font-mono text-xs font-semibold text-violet-700">{ADMIN_DEEP_MODEL}</code>
+                      <div className="mt-1 text-[11px] text-slate-500">Products, Insights Lab, Orders Triage & Copywriting</div>
+                    </div>
+                  </div>
+
+                  {aiProbe && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {aiProbe.map((p) => (
+                        <div key={p.model} className={cn("flex items-center justify-between rounded-xl border px-3 py-2 text-xs", p.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700")}>
+                          <span className="font-mono font-semibold">{p.model}</span>
+                          <span>{p.ok ? `OK • ${p.ms}ms` : p.error || "Failed"}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-500">
+                    Set <code className="rounded bg-white px-1 font-mono">MASTER_AI_API_KEY</code> (or <code className="rounded bg-white px-1 font-mono">GEMINI_LIVE_API_KEY</code>) in Cloudflare Pages & AlwaysData ENV. Strict policy: no other models are ever called.
+                  </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Customer / User AI Configuration</div>
-                  <Field label="Customer Chat API Key" hint="Use a separate key so customer traffic never hits admin quota.">
-                    <div className="flex gap-2">
-                      <div className="flex-1"><Secret value={draft.aiUserKey} onChange={(v) => d({ aiUserKey: v })} placeholder="AIzaSy…" /></div>
-                      <Button size="sm" variant="soft" disabled={testing === "User AI Key"} onClick={() => testGeminiKey(draft.aiUserKey, "User AI Key")}>🔍 Test User Key</Button>
-                    </div>
-                  </Field>
-                  <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-800">
-                    <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
+                {/* Teachable Admin AI Brain & Reusable Templates */}
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <div className="font-semibold">Customer Live Chat & Voice Engine: <code className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono">{draft.aiAudioModel || "gemini-3.8-live"}</code></div>
-                      <div className="text-emerald-700/80">Real-time voice & product chat streaming active</div>
+                      <div className="text-sm font-bold text-slate-900">AI Brain, Rules & Teachable Templates</div>
+                      <div className="text-xs text-slate-500">এখানে যা শেখাবেন, Live Call ও সব পেজের Gemini 4 Live স্টুডিও সেটাই মেনে চলবে।</div>
+                    </div>
+                    <Select
+                      className="!w-auto"
+                      value={copilotCfg.defaultLang}
+                      onChange={(e) => updateCopilot({ defaultLang: e.target.value === "en" ? "en" : "bn" })}
+                    >
+                      <option value="bn">Default: বাংলা</option>
+                      <option value="en">Default: English</option>
+                    </Select>
+                  </div>
+
+                  <Field label="Global SOP / Custom Instructions">
+                    <Textarea
+                      rows={3}
+                      value={copilotCfg.sop}
+                      onChange={(e) => updateCopilot({ sop: e.target.value })}
+                      placeholder="আপনার স্টোরের নিয়ম, টোন, প্রাইসিং মার্জিন বা ডেলিভারি নীতি লিখুন…"
+                    />
+                  </Field>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Learned Rules ({copilotCfg.learnedRules.length})</div>
+                    <div className="flex gap-2">
+                      <Input
+                        value={newRule}
+                        onChange={(e) => setNewRule(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLearnedRule(); } }}
+                        placeholder="যেমন: পাঞ্জাবির ডেলিভারি চার্জ ঢাকা ৮০৳ / বাইরে ১৩০৳ লিখবে"
+                      />
+                      <Button size="sm" icon={<Plus size={14} />} onClick={addLearnedRule}>Add</Button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {copilotCfg.learnedRules.map((rule, idx) => (
+                        <div key={idx} className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                          <span className="flex-1">{rule}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateCopilot({ learnedRules: copilotCfg.learnedRules.filter((_, i) => i !== idx) })}
+                            className="text-slate-400 hover:text-rose-600"
+                            title="Remove rule"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-slate-100 pt-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Reusable Templates ({copilotCfg.templates.length})</div>
+                      <Button size="sm" variant="soft" icon={<Plus size={14} />} onClick={() => setTplDraft({ id: "", name: "", scope: "product", prompt: "" })}>
+                        New Template
+                      </Button>
+                    </div>
+
+                    {tplDraft && (
+                      <div className="space-y-2.5 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <Input
+                            className="sm:col-span-2"
+                            value={tplDraft.name}
+                            onChange={(e) => setTplDraft({ ...tplDraft, name: e.target.value })}
+                            placeholder="Template name (e.g. Flash Deal Panjabi)"
+                          />
+                          <Select
+                            value={tplDraft.scope}
+                            onChange={(e) => setTplDraft({ ...tplDraft, scope: e.target.value as AdminAiTemplate["scope"] })}
+                          >
+                            <option value="all">All Pages</option>
+                            <option value="product">Products</option>
+                            <option value="order">Orders</option>
+                            <option value="insights">Insights</option>
+                            <option value="marketing">Marketing</option>
+                          </Select>
+                        </div>
+                        <Textarea
+                          rows={2}
+                          value={tplDraft.prompt}
+                          onChange={(e) => setTplDraft({ ...tplDraft, prompt: e.target.value })}
+                          placeholder="এই টেম্পলেটে AI ঠিক কী ফরম্যাটে আউটপুট দেবে লিখুন…"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <Button size="sm" onClick={() => setTplDraft(null)}>Cancel</Button>
+                          <Button size="sm" variant="primary" onClick={saveTemplate}>Save Template</Button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {copilotCfg.templates.map((tpl) => (
+                        <div key={tpl.id} className="rounded-xl border border-slate-200 bg-white p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-slate-900">{tpl.name}</div>
+                              <Badge tone="blue" className="mt-1">{tpl.scope}</Badge>
+                            </div>
+                            <div className="flex shrink-0 gap-1">
+                              <button type="button" onClick={() => setTplDraft({ ...tpl })} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"><Pencil size={13} /></button>
+                              <button type="button" onClick={() => updateCopilot({ templates: copilotCfg.templates.filter((x) => x.id !== tpl.id) })} className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={13} /></button>
+                            </div>
+                          </div>
+                          <p className="mt-2 line-clamp-2 text-[11px] text-slate-500">{tpl.prompt}</p>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>

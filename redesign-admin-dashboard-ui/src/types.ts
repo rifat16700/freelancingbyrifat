@@ -491,6 +491,7 @@ export interface Settings {
   aiChat: boolean;
   aiVoice: boolean;
   aiCompare: boolean;
+  adminCopilot?: AdminCopilotConfig;
   repeatEnabled: boolean;
   repeatType: string;
   repeatValue: number;
@@ -509,6 +510,20 @@ export interface Settings {
   gtm: string;
   clarity: string;
   trackingUrl: string;
+}
+
+export interface AdminAiTemplate {
+  id: string;
+  name: string;
+  scope: "all" | "product" | "order" | "insights" | "marketing";
+  prompt: string;
+}
+
+export interface AdminCopilotConfig {
+  sop: string;
+  learnedRules: string[];
+  templates: AdminAiTemplate[];
+  defaultLang: "bn" | "en";
 }
 
 export interface AuthUser {
