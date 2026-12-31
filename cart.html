@@ -362,75 +362,66 @@
                             return { data: doc };
                         }).catch(function () { return { data: {} }; });
                 } else if (CONFIG.DB_PROVIDER === 'cf_db') {
-                    var cartPubUrl = window.BRAND ? window.BRAND.api('/api/public-data') : '/api/public-data';
-                    settingsPromise = fetch(cartPubUrl)
-                        .then(function (r) { return r.json(); })
-                        .then(function (res) {
-                            var s = (res && res.success && res.data && res.data.settings) ? res.data.settings : {};
-                            if (typeof s.messaging_apps === 'string') {
-                                try { s.messaging_apps = JSON.parse(s.messaging_apps); } catch (e) { s.messaging_apps = []; }
+                    // Read Chunk 0 settings from local 1-hour cache first (0 Function calls when warm);
+                    // only hit /api/public-data on a cold visit and cache the full Chunk 0 payload.
+                    var cartBrandKey = (window.BRAND && window.BRAND.slug) ? window.BRAND.slug : 'main';
+                    var cartCacheKey = '__fbr_master_json_5m_' + cartBrandKey;
+                    var cachedCartSettings = null;
+                    try {
+                        var rawCartCache = sessionStorage.getItem(cartCacheKey) || localStorage.getItem(cartCacheKey);
+                        if (rawCartCache) {
+                            var parsedCartCache = JSON.parse(rawCartCache);
+                            if (parsedCartCache && parsedCartCache.ts && (Date.now() - parsedCartCache.ts < 3600000) && parsedCartCache.data && parsedCartCache.data.settings) {
+                                cachedCartSettings = Object.assign({}, parsedCartCache.data.settings);
                             }
-                            return { data: s };
-                        }).catch(function () { return { data: {} }; });
+                        }
+                    } catch (e) { }
+                    if (cachedCartSettings) {
+                        if (typeof cachedCartSettings.messaging_apps === 'string') {
+                            try { cachedCartSettings.messaging_apps = JSON.parse(cachedCartSettings.messaging_apps); } catch (e) { cachedCartSettings.messaging_apps = []; }
+                        }
+                        settingsPromise = Promise.resolve({ data: cachedCartSettings });
+                    } else {
+                        var cartPubUrl = window.BRAND ? window.BRAND.api('/api/public-data') : '/api/public-data';
+                        settingsPromise = fetch(cartPubUrl)
+                            .then(function (r) { return r.json(); })
+                            .then(function (res) {
+                                if (res && res.success && res.data) {
+                                    try {
+                                        var cPayload = JSON.stringify({ ts: Date.now(), data: res.data });
+                                        sessionStorage.setItem(cartCacheKey, cPayload);
+                                        localStorage.setItem(cartCacheKey, cPayload);
+                                    } catch (e) { }
+                                }
+                                var s = (res && res.success && res.data && res.data.settings) ? Object.assign({}, res.data.settings) : {};
+                                if (typeof s.messaging_apps === 'string') {
+                                    try { s.messaging_apps = JSON.parse(s.messaging_apps); } catch (e) { s.messaging_apps = []; }
+                                }
+                                return { data: s };
+                            }).catch(function () { return { data: {} }; });
+                    }
                 } else {
                     settingsPromise = Promise.resolve({ data: {} });
                 }
-
-                settingsPromise.then(function (r) {
-                    if (r && r.data) {
-                        cartSettings = r.data;
-                        if (r.data.store_name) {
-                            document.getElementById('navBrand').textContent = r.data.store_name;
-                        }
-                        var hasApps = Array.isArray(r.data.messaging_apps) && r.data.messaging_apps.some(function (a) { return a.enabled && a.contact; });
-                        if ((r.data.allow_msg_order || r.data.allow_whatsapp_order) && hasApps) {
-                            document.getElementById('cartMsgOrderBtn').style.display = 'flex';
-                        }
-                    }
-                    return { data: doc };
-                }).catch(function () { return { data: {} }; });
-            } else if (CONFIG.DB_PROVIDER === 'cf_db') {
-                // Read Chunk 0 settings from local 1-hour cache first (0 Function calls when warm);
-                // only hit /api/public-data on a cold visit and cache the full Chunk 0 payload.
-                var cartBrandKey = (window.BRAND && window.BRAND.slug) ? window.BRAND.slug : 'main';
-                var cartCacheKey = '__fbr_master_json_5m_' + cartBrandKey;
-                var cachedCartSettings = null;
-                try {
-                    var rawCartCache = sessionStorage.getItem(cartCacheKey) || localStorage.getItem(cartCacheKey);
-                    if (rawCartCache) {
-                        var parsedCartCache = JSON.parse(rawCartCache);
-                        if (parsedCartCache && parsedCartCache.ts && (Date.now() - parsedCartCache.ts < 3600000) && parsedCartCache.data && parsedCartCache.data.settings) {
-                            cachedCartSettings = Object.assign({}, parsedCartCache.data.settings);
-                        }
-                    }
-                } catch (e) { }
-                if (cachedCartSettings) {
-                    if (typeof cachedCartSettings.messaging_apps === 'string') {
-                        try { cachedCartSettings.messaging_apps = JSON.parse(cachedCartSettings.messaging_apps); } catch (e) { cachedCartSettings.messaging_apps = []; }
-                    }
-                    settingsPromise = Promise.resolve({ data: cachedCartSettings });
-                } else {
-                    var cartPubUrl = window.BRAND ? window.BRAND.api('/api/public-data') : '/api/public-data';
-                    settingsPromise = fetch(cartPubUrl)
-                        .then(function (r) { return r.json(); })
-                        .then(function (res) {
-                            if (res && res.success && res.data) {
-                                try {
-                                    var cPayload = JSON.stringify({ ts: Date.now(), data: res.data });
-                                    sessionStorage.setItem(cartCacheKey, cPayload);
-                                    localStorage.setItem(cartCacheKey, cPayload);
-                                } catch (e) { }
-                            }
-                            var s = (res && res.success && res.data && res.data.settings) ? Object.assign({}, res.data.settings) : {};
-                            if (typeof s.messaging_apps === 'string') {
-                                try { s.messaging_apps = JSON.parse(s.messaging_apps); } catch (e) { s.messaging_apps = []; }
-                            }
-                            return { data: s };
-                        }).catch(function () { return { data: {} }; });
-                }
-            } else {
+            } catch (e) {
                 settingsPromise = Promise.resolve({ data: {} });
             }
+
+            settingsPromise.then(function (r) {
+                if (r && r.data) {
+                    cartSettings = r.data;
+                    var navBrandEl = document.getElementById('navBrand');
+                    if (navBrandEl && r.data.store_name) {
+                        navBrandEl.textContent = r.data.store_name;
+                    }
+                    var msgBtnEl = document.getElementById('cartMsgOrderBtn');
+                    var hasApps = Array.isArray(r.data.messaging_apps) && r.data.messaging_apps.some(function (a) { return a.enabled && a.contact; });
+                    if (msgBtnEl && (r.data.allow_msg_order || r.data.allow_whatsapp_order) && hasApps) {
+                        msgBtnEl.style.display = 'flex';
+                    }
+                    renderCart();
+                }
+            }).catch(function () { });
 
             renderCart();
         });
