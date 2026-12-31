@@ -285,7 +285,8 @@ export async function handleAuthorize(request, env) {
         const codeChallengeMethod = (sp.get('code_challenge_method') || 'S256').toUpperCase();
 
         if (responseType !== 'code') return new Response('Unsupported response_type.', { status: 400 });
-        if (state.length > 512 || codeChallenge.length > 256) return new Response('Parameter too long.', { status: 400 });
+        // Google Gemini OAuth sends long encrypted state tokens (>512 chars).
+        if (state.length > 8192 || codeChallenge.length > 512) return new Response('Parameter too long.', { status: 400 });
         if (codeChallenge && codeChallengeMethod !== 'S256' && codeChallengeMethod !== 'PLAIN') {
             return new Response('Unsupported code_challenge_method.', { status: 400 });
         }
@@ -369,7 +370,8 @@ export async function handleAuthorize(request, env) {
         if (!isSafeRedirectUri(redirectUri) || !(await matchesClientId(clientId, env))) {
             return jsonResp({ error: 'invalid_request', error_description: 'Invalid client_id or redirect_uri.' }, 400);
         }
-        if (state.length > 512 || codeChallenge.length > 256) {
+        // Google Gemini OAuth sends long encrypted state tokens (>512 chars).
+        if (state.length > 8192 || codeChallenge.length > 512) {
             return jsonResp({ error: 'invalid_request', error_description: 'Parameter length exceeded.' }, 400);
         }
         if (codeChallenge && codeChallengeMethod !== 'S256' && codeChallengeMethod !== 'PLAIN') {
