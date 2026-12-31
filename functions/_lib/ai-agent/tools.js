@@ -1553,23 +1553,35 @@ export function getAgentTool(name) {
     return TOOL_MAP.get(name) || null;
 }
 
+function sanitizeToolErrorDetail(err) {
+    const raw = String((err && err.message) || err || 'Unknown error');
+    return raw
+        .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+        .replace(/\b(rx_oauth_|rx_agts_|rx_|AIza)[A-Za-z0-9._-]+/g, '$1[REDACTED]')
+        .slice(0, 240);
+}
+
 export async function executeAgentTool(name, args, ctx) {
     const tool = TOOL_MAP.get(name);
     if (!tool) {
-        return { ok: false, status: 404, code: 'UNKNOWN_TOOL', error: `Unknown tool "${name}".` };
+        return { ok: false, status: 404, code: 'UNKNOWN_TOOL', tool: name, error: `Unknown tool "${name}".` };
     }
     try {
         return await tool.execute(args || {}, ctx);
     } catch (e) {
-        // Mask internal DB/runtime details on unexpected 500s while keeping explicit validation errors readable.
+        // Expose sanitized runtime/DB error detail so clients show the real error instead of guessing "quota exceeded".
         const status = e?.status || 500;
-        const safeError = e?.expose || status < 500 ? (e?.message || 'Request failed.') : 'Internal server error.';
+        const detail = sanitizeToolErrorDetail(e);
+        const safeError = e?.expose || status < 500 ? (e?.message || 'Request failed.') : `Internal server error: ${detail}`;
         if (status >= 500 && !e?.expose) console.error(`[ai-agent:${name}]`, e?.message || e);
         return {
             ok: false,
             status,
             code: e?.code || 'INTERNAL_ERROR',
+            tool: name,
             error: safeError,
+            error_detail: detail,
+            timestamp: new Date().toISOString(),
         };
     }
 }

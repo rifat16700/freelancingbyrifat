@@ -17,6 +17,14 @@ import { buildOpenApiSpec } from './openapi.js';
 import { handleMcpJsonRpc, isLightweightMcpBody } from './mcp.js';
 import { oauthWwwAuthenticateHeader } from './oauth.js';
 
+function sanitizeErrorDetail(err) {
+    const raw = String((err && err.message) || err || 'Unknown error');
+    return raw
+        .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+        .replace(/\b(rx_oauth_|rx_agts_|rx_|AIza)[A-Za-z0-9._-]+/g, '$1[REDACTED]')
+        .slice(0, 240);
+}
+
 function handlePreflight() {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
@@ -92,7 +100,7 @@ export async function handleAgentRequest(request, env, ctx = {}) {
         const burst = await checkBurstRateLimit(env, burstBucket);
         if (!burst.allowed) {
             return jsonResponse(
-                { ok: false, code: 'RATE_LIMITED', error: `Too many requests. Retry in ${burst.retry_after}s.`, rate_limit: burst },
+                { ok: false, code: 'RATE_LIMITED', error: `Per-minute burst limit reached (${burst.used}/${burst.limit}/min) — NOT daily quota. Retry in ${burst.retry_after}s.`, rate_limit: burst },
                 429,
                 quotaHeaders(burst)
             );
@@ -102,7 +110,7 @@ export async function handleAgentRequest(request, env, ctx = {}) {
         const qHeaders = quotaHeaders(quota);
         if (!quota.allowed) {
             return jsonResponse(
-                { ok: false, code: 'DAILY_LIMIT_EXCEEDED', error: `Daily AI Agent limit reached (${quota.limit}/day). Resets at ${quota.reset_at}.`, quota },
+                { ok: false, code: 'DAILY_LIMIT_EXCEEDED', error: `Daily AI Agent quota reached (${quota.used}/${quota.limit}/day, remaining: 0). Resets at ${quota.reset_at}.`, quota },
                 429,
                 qHeaders
             );
@@ -254,7 +262,13 @@ export async function handleAgentRequest(request, env, ctx = {}) {
         return jsonResponse({ ok: false, code: 'NOT_FOUND', error: `Route not found: ${method} ${subpath}` }, 404, qHeaders);
     } catch (e) {
         console.error('[ai-agent:router]', e?.message || e);
-        return jsonResponse({ ok: false, code: 'INTERNAL_ERROR', error: 'Internal server error.' }, 500);
+        return jsonResponse({
+            ok: false,
+            code: 'INTERNAL_ERROR',
+            error: 'Internal server error.',
+            error_detail: sanitizeErrorDetail(e),
+            timestamp: new Date().toISOString(),
+        }, 500);
     }
 }
 
@@ -307,8 +321,13 @@ export async function handleMcpRequest(request, env, ctx = {}) {
         const burstBucket = auth.client_id || auth.mode || 'global';
         const burst = await checkBurstRateLimit(env, burstBucket);
         if (!burst.allowed) {
+            const msg = `Per-minute burst limit reached (${burst.used}/${burst.limit}/min) — NOT daily quota. Retry in ${burst.retry_after}s.`;
             return jsonResponse(
-                { ok: false, code: 'RATE_LIMITED', error: `Too many requests. Retry in ${burst.retry_after}s.`, rate_limit: burst },
+                {
+                    jsonrpc: '2.0',
+                    id: (parsedBody && !Array.isArray(parsedBody) && 'id' in parsedBody) ? parsedBody.id : null,
+                    error: { code: -32029, message: msg, data: { ok: false, status: 429, code: 'RATE_LIMITED', error: msg, rate_limit: burst } },
+                },
                 429,
                 quotaHeaders(burst)
             );
@@ -316,8 +335,13 @@ export async function handleMcpRequest(request, env, ctx = {}) {
 
         const quota = await checkDailyQuota(env, auth.daily_limit || null);
         if (!quota.allowed) {
+            const msg = `Daily AI Agent quota reached (${quota.used}/${quota.limit}/day, remaining: 0). Resets at ${quota.reset_at}.`;
             return jsonResponse(
-                { ok: false, code: 'DAILY_LIMIT_EXCEEDED', error: `Daily AI Agent limit reached (${quota.limit}/day). Resets at ${quota.reset_at}.`, quota },
+                {
+                    jsonrpc: '2.0',
+                    id: (parsedBody && !Array.isArray(parsedBody) && 'id' in parsedBody) ? parsedBody.id : null,
+                    error: { code: -32029, message: msg, data: { ok: false, status: 429, code: 'DAILY_LIMIT_EXCEEDED', error: msg, quota } },
+                },
                 429,
                 quotaHeaders(quota)
             );
@@ -326,6 +350,15 @@ export async function handleMcpRequest(request, env, ctx = {}) {
         return handleMcpJsonRpc(request, env, ctx, auth, quota, parsedBody);
     } catch (e) {
         console.error('[ai-agent:mcp-router]', e?.message || e);
-        return jsonResponse({ ok: false, code: 'INTERNAL_ERROR', error: 'Internal server error.' }, 500);
+        const detail = sanitizeErrorDetail(e);
+        return jsonResponse({
+            jsonrpc: '2.0',
+            id: null,
+            error: {
+                code: -32603,
+                message: `Internal server error: ${detail}`,
+                data: { ok: false, status: 500, code: 'INTERNAL_ERROR', error_detail: detail, timestamp: new Date().toISOString() },
+            },
+        }, 500);
     }
 }

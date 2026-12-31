@@ -198,13 +198,13 @@ export async function verifyAgentAuth(request, env) {
 }
 
 /**
- * Per-minute burst rate limit (default 60/min, clamped 1..600) with 0 D1 calls.
+ * Per-minute burst rate limit (default 200/min, clamped 1..2000) with 0 D1 calls.
  * Runs BEFORE daily quota so bursts do not burn KV write quota.
  */
 export async function checkBurstRateLimit(env, bucketKey = 'global', overrideLimit = null) {
-    const rawLimit = overrideLimit ?? (env && env.AGENT_BURST_LIMIT) ?? '60';
+    const rawLimit = overrideLimit ?? (env && env.AGENT_BURST_LIMIT) ?? '200';
     const parsed = parseInt(String(rawLimit), 10);
-    const limit = Math.min(Math.max(Number.isFinite(parsed) && parsed > 0 ? parsed : 60, 1), 600);
+    const limit = Math.min(Math.max(Number.isFinite(parsed) && parsed > 0 ? parsed : 200, 1), 2000);
 
     const nowMs = Date.now();
     const minuteBucket = Math.floor(nowMs / 60000);
@@ -249,12 +249,12 @@ export async function checkBurstRateLimit(env, bucketKey = 'global', overrideLim
 }
 
 /**
- * Enforces a hard UTC-day request cap (default 1000, clamped 1..5000) with 0 D1 calls.
+ * Enforces a hard UTC-day request cap (default 5000, clamped 1..50000) with 0 D1 calls.
  */
 export async function checkDailyQuota(env, overrideLimit = null) {
-    const rawLimit = overrideLimit || (env && env.AGENT_DAILY_LIMIT) || '1000';
+    const rawLimit = overrideLimit || (env && env.AGENT_DAILY_LIMIT) || '5000';
     const parsed = parseInt(String(rawLimit), 10);
-    const limit = Math.min(Math.max(Number.isFinite(parsed) && parsed > 0 ? parsed : 1000, 1), 5000);
+    const limit = Math.min(Math.max(Number.isFinite(parsed) && parsed > 0 ? parsed : 5000, 1), 50000);
 
     const now = new Date();
     const day = now.toISOString().slice(0, 10);
