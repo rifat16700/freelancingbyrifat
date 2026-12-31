@@ -48,6 +48,10 @@ const describe = (p: Promo) =>
 
 export function Promos() {
   const { promos, orders, brands, categories, products, settings, setSettings, t, toast, brandName, log, hasPerm } = useStore();
+  // Declare permissions before hooks that reference them in dependency arrays (prevents TDZ ReferenceError in production builds).
+  const canCreate = hasPerm("promos", "create");
+  const canEdit = hasPerm("promos", "edit");
+  const canDelete = hasPerm("promos", "delete");
   const [edit, setEdit] = useState<Promo | null>(null);
   const [rep, setRep] = useState(false);
   const [prodSearch, setProdSearch] = useState("");
@@ -128,10 +132,6 @@ export function Promos() {
       setRepSaving(false);
     }
   };
-
-  const canCreate = hasPerm("promos", "create");
-  const canEdit = hasPerm("promos", "edit");
-  const canDelete = hasPerm("promos", "delete");
 
   const usage = useMemo(() => {
     const m = new Map<string, { uses: number; disc: number; rev: number }>();
