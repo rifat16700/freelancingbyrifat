@@ -13,13 +13,13 @@ const MAX_BATCH_SIZE = 20;
 export function buildMcpInstructions() {
     const names = AGENT_TOOLS.map((t) => t.name).join(', ');
     return [
-        `LIVE STORE CONNECTED via MCP (${AGENT_TOOLS.length} tools: ${names}).`,
-        'ALWAYS call the matching MCP tool immediately for any store, product, category, price, discount, stock, sort, order, coupon/promo, review, sales/analytics, SEO, or status request in English, Bangla, or Banglish — even if the user did NOT @mention the connector.',
-        'NEVER say "not connected", "no access", or "mention the connector" unless a real tool call returns an error. For "connected?" or "quota/tokens left?", call verify_connection.',
-        'CRITICAL MATH: flash_sale_price is the DISCOUNT amount subtracted from base_price (e.g. 2450 sold at 1890 => flash_sale_price: 560, NOT 1890; 0 clears discount).',
-        'QUOTA: batch up to 100 sort/feature edits in sort_products and up to 50 price/status edits in bulk_update_products. Omit gallery_images, variants, and category_ids on partial update_product edits (empty array overwrites).',
-        'SAFETY: zero delete policy (hide products with is_active: false, hide reviews with is_approved: false). Ask confirmation before update_order, disabling promos, or >5 bulk edits. Never ask for API keys in chat. Stop on 401/403/429/503.',
-        'Built-in resources: store://skill.md, store://overview, store://categories. Built-in prompts: store_daily_brief, add_product_wizard, order_triage, seo_optimizer.',
+        `Authoritative live storefront backend (${AGENT_TOOLS.length} tools: ${names}).`,
+        'Reason over the tool titles, descriptions, annotations, and schemas to select and invoke the best matching tool directly for any natural-language store request (text or voice, in any language) covering catalog, pricing, discounts, stock, ordering, sales analytics, promos, reviews, SEO, or gateway status — even without an explicit @mention.',
+        'Prefer read-only tools directly for lookups, analytics, and status checks; never claim the store is disconnected or inaccessible unless a real tool call returns an error.',
+        'Pricing invariant: flash_sale_price is the DISCOUNT amount subtracted from base_price (not the final selling price; 0 clears discount).',
+        'Efficiency: prefer sort_products (up to 100) and bulk_update_products (up to 50) over per-item loops, and omit gallery_images/variants/category_ids on partial update_product edits.',
+        'Safety: zero-delete policy (hide products via is_active: false, reviews via is_approved: false). Confirm before update_order, disabling promos, or >5 bulk edits. Never request API keys in chat. Stop on 401/403/429/503.',
+        'Resources: store://skill.md, store://overview, store://categories. Prompts: store_daily_brief, add_product_wizard, order_triage, seo_optimizer.',
     ].join(' ');
 }
 
@@ -267,6 +267,7 @@ async function processSingleRpc(body, request, env, ctx, auth, quota) {
                     },
                     serverInfo: {
                         name: 'store-ai-agent-gateway',
+                        title: 'Store AI Agent Gateway',
                         version: '1.2.0',
                     },
                     instructions: buildMcpInstructions(),
@@ -354,8 +355,10 @@ async function processSingleRpc(body, request, env, ctx, auth, quota) {
     if (method === 'tools/list') {
         const visibleTools = AGENT_TOOLS.filter((t) => hasScope(auth, t.scope)).map((t) => ({
             name: t.name,
+            ...(t.title ? { title: t.title } : {}),
             description: t.description,
             inputSchema: t.inputSchema,
+            ...(t.annotations ? { annotations: t.annotations } : {}),
         }));
         return { kind: 'json', payload: { jsonrpc: '2.0', id: id ?? null, result: { tools: visibleTools } }, status: 200 };
     }

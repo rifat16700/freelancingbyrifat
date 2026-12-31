@@ -126,6 +126,108 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 `;
 }
 
+const PLATFORM_SKILL_META: Record<
+  PlatformTab,
+  { name: string; targetNote: string; hintEn: string; hintBn: string }
+> = {
+  claude: {
+    name: "Claude (Skills)",
+    targetNote: "Target platform: Claude (claude.ai → Customize/Skills). Output ready-to-save SKILL.md format with YAML frontmatter.",
+    hintEn: "Paste this into Claude chat (or Skills → Create) to generate and save your always-on Store Manager Skill.",
+    hintBn: "Claude চ্যাট বা Skills → Create-এ এটি পেস্ট করলে AI নিজেই সবগুলো টুল ও ওয়ার্কফ্লোসহ Skill তৈরি করে দেবে।",
+  },
+  grok: {
+    name: "Grok (Skills)",
+    targetNote: "Target platform: Grok (grok.com → Skills). Output ready-to-save Skill instructions.",
+    hintEn: "Paste this into Grok chat (or Skills tab) to generate your complete Store Manager Skill.",
+    hintBn: "Grok চ্যাট বা Skills ট্যাবে পেস্ট করে সম্পূর্ণ Store Manager Skill তৈরি করে নিন।",
+  },
+  gemini: {
+    name: "Gemini (Skills + Saved Info)",
+    targetNote: "Target platform: Google Gemini (gemini.google.com/customize/skills & Saved Info). Output BOTH (1) a ready-to-save Skill for the Skills tab and (2) a concise Saved Info rule so voice & new chats auto-trigger without @mention.",
+    hintEn: "Paste into Gemini chat to get both the Skills-tab Skill AND a compact Saved Info rule for 'Hey Google' / voice auto-trigger.",
+    hintBn: "Gemini চ্যাটে পেস্ট করুন — Skills ট্যাবের Skill এবং ভয়েস/নতুন চ্যাটের জন্য Saved Info রুল দুটোই তৈরি করে দেবে।",
+  },
+  chatgpt: {
+    name: "ChatGPT (Custom GPT Instructions)",
+    targetNote: "Target platform: ChatGPT Custom GPT Instructions / Actions (/api/agent/openapi.json). Output concise system instructions mapping OpenAPI operationIds.",
+    hintEn: "Paste into ChatGPT to generate optimized Custom GPT Instructions covering all 17 actions and 4 workflows.",
+    hintBn: "ChatGPT-তে পেস্ট করলে ১৭টি Action ও ৪টি ওয়ার্কফ্লোসহ Custom GPT Instructions তৈরি করে দেবে।",
+  },
+  free_ai: {
+    name: "Free & Open AI (System Prompt)",
+    targetNote: "Target platform: Open-source AI client (LibreChat / Open WebUI / n8n / Cherry Studio). Output a clean System Prompt.",
+    hintEn: "Paste into your AI client to generate a clean System Prompt for all 17 store tools.",
+    hintBn: "LibreChat / Open WebUI / n8n / Cherry Studio-র System Prompt তৈরি করতে এটি পেস্ট করুন।",
+  },
+  gemini_cli: {
+    name: "Gemini CLI / Antigravity (SKILL.md)",
+    targetNote: "Target platform: Gemini CLI / Antigravity (.gemini/skills/store-manager/SKILL.md). Output valid SKILL.md with YAML frontmatter.",
+    hintEn: "Paste into Gemini CLI / Antigravity to write the full SKILL.md file automatically.",
+    hintBn: "Gemini CLI / Antigravity-তে পেস্ট করে .gemini/skills/store-manager/SKILL.md তৈরি করুন।",
+  },
+  coding: {
+    name: "Codex / Cursor / Windsurf (SKILL.md)",
+    targetNote: "Target platform: Coding agent (Codex / Cursor / Windsurf). Output a reusable SKILL.md / agent rule file.",
+    hintEn: "Paste into Codex, Cursor, or Windsurf to generate a reusable store manager rule/SKILL.md.",
+    hintBn: "Codex / Cursor / Windsurf-এ পেস্ট করে রিউজেবল SKILL.md বা রুল ফাইল তৈরি করুন।",
+  },
+  universal: {
+    name: "Universal Master SKILL.md",
+    targetNote: "Target platform: Any AI assistant supporting MCP or OpenAPI Skills. Output a universal SKILL.md with YAML frontmatter.",
+    hintEn: "Works in any AI chat — generates the complete master SKILL.md with all 17 tools, 4 workflows, and safety rules.",
+    hintBn: "যেকোনো AI চ্যাটে পেস্ট করলেই ১৭টি টুল, ৪টি ওয়ার্কফ্লো ও সব সেফটি রুলসহ মাস্টার SKILL.md তৈরি করে দেবে।",
+  },
+};
+
+// Generates a platform-tailored prompt that asks the AI itself to build/save the full Skill
+// covering always-on auto-triggering, all 17 safe tools, and all 4 built-in workflows.
+function buildSkillCreatorPrompt(origin: string, platform: PlatformTab): string {
+  const meta = PLATFORM_SKILL_META[platform];
+  return `Create and save a complete, production-ready "Store Manager Skill" for my already-connected live e-commerce store (${origin}).
+${meta.targetNote}
+
+IMPORTANT: Do NOT ask me for any API key, token, or secret in chat — authentication is already securely stored inside the connector vault (${origin}/api/mcp).
+
+Include ALL of the following sections in the Skill you create:
+
+### 1. Always-Connected Auto-Trigger Rule (Voice + Text, EN / বাংলা / Banglish)
+- My live store MCP connector is ALREADY connected.
+- Whenever I ask in **English, Bangla, or Banglish** (by **voice or text**, even in a brand-new chat) about my store, **last/latest order ("আমার লাস্ট অর্ডারটা কি?" / "শেষ অর্ডার")**, pending orders, **today's sales/revenue ("আজকের বিক্রি কত?")**, products, stock, prices, discounts, sorting, coupons/promos, reviews, SEO, or store connection/quota — **ALWAYS call the matching MCP tool immediately** WITHOUT waiting for an @mention.
+- **NEVER say** "I cannot access your admin panel/store", "I am not connected", or "please @mention the connector" unless an actual MCP tool call fails and returns an error.
+- For voice answers, keep replies **short, natural, and direct in Bangla** (e.g., customer name, total, status, item summary).
+
+### 2. All 17 Safe Store Tools (Zero Delete)
+Map every intent cleanly to these exact tools:
+- **Connection & Quota:** \`verify_connection\` (use when asked "connected?" / "কত টোকেন বাকি?")
+- **Sales & KPIs:** \`get_store_analytics\` (today & 7-day orders/revenue, pending counts, top categories)
+- **Categories:** \`list_categories\` (always call before setting \`category_ids\`)
+- **Products:** \`list_products\`, \`get_product\` (accepts \`id\`/\`slug\`/\`sku\`), \`create_product\`, \`update_product\` (requires exact \`id\`, partial edits only)
+- **Batch Products:** \`bulk_update_products\` (max 50 price/discount/status edits in 1 call), \`sort_products\` (max 100 sort/featured edits in 1 call)
+- **Orders:** \`list_orders\` (use \`limit: 1\` for last/latest order), \`get_order\` (exact ID or phone), \`update_order\` (confirm first)
+- **Promos / Coupons:** \`list_promos\`, \`upsert_promo\` (create/edit/toggle active; internal repeat-reward config is protected)
+- **Reviews:** \`list_reviews\`, \`moderate_review\` (approve/hide up to 50 reviews, zero delete)
+- **SEO:** \`update_seo\` (\`target: "product"\` or \`target: "store"\`)
+
+### 3. All 4 Built-in Workflows / Sub-Skills
+Embed these 4 reusable workflows directly inside the Skill:
+1. **\`store_daily_brief\`:** Call \`verify_connection\`, \`get_store_analytics\`, \`list_orders(status: "Pending", limit: 15)\`, and \`list_reviews(status: "pending", limit: 10)\`. Present crisp KPIs and top 3 recommended actions.
+2. **\`add_product_wizard\`:** Call \`list_categories\` first to verify real \`category_ids\`, calculate \`flash_sale_price\` correctly, draft SEO (\`seo_title\` ≤60 chars, \`seo_description\` ≤155 chars, clean hyphenated lowercase \`slug\`), call \`create_product\`, and return the live \`product_url\`.
+3. **\`order_triage\`:** Call \`list_orders(status: "Pending", limit: 20)\`, group by urgency (Paid/Advance ready to confirm, Unpaid needing check, duplicate phone flags), propose exact \`update_order\` payloads, and **WAIT for my confirmation** before executing.
+4. **\`seo_optimizer\`:** Fetch product via \`get_product\` (or read \`store://overview\` for store-wide SEO), draft \`seo_title\` (≤60 chars), \`seo_description\` (≤155 chars), \`seo_keywords\`, and clean hyphenated \`slug\`, then call \`update_seo\`.
+
+### 4. Critical Discount Math & Safety Rules
+- **Discount math:** \`flash_sale_price\` is the **DISCOUNT amount subtracted from \`base_price\`**, NOT the final selling price (e.g., \`base_price: 2450\`, final selling price \`1890\` → pass \`flash_sale_price: 560\`, NOT \`1890\`; \`0\` clears discount).
+- **Batch over loops:** Always use \`sort_products\` (≤100) and \`bulk_update_products\` (≤50) instead of looping \`update_product\`.
+- **Partial edits only:** On \`update_product\`, omit \`gallery_images\`, \`variants\`, and \`category_ids\` unless intentionally replacing them (empty arrays overwrite existing data).
+- **Zero-delete policy:** Deletion is disabled at the API layer. Hide products with \`is_active: false\` and hide reviews with \`is_approved: false\`.
+- **Confirm sensitive writes:** Always show a brief summary and ask confirmation before calling \`update_order\`, disabling promos, or modifying >5 items in bulk.
+- **Stop on errors:** Never retry \`401\`, \`403\`, \`429\`, or \`503\` errors in a loop.
+- **MCP Resources (when available):** \`store://skill.md\`, \`store://overview\`, \`store://categories\`.
+
+Output the final Skill cleanly formatted and ready to save/enable immediately.`;
+}
+
 function CopyBlock({ label, code, onCopied }: { label: string; code: string; onCopied: () => void }) {
   const [copied, setCopied] = useState(false);
 
@@ -245,6 +347,8 @@ export function AiAgentHub() {
   const activeSecretDisplay = generatedKey || testKey.trim() || "<আপনার AGENT_API_KEY>";
   const hasRealKeyInMemory = Boolean(generatedKey || testKey.trim());
   const masterSkill = useMemo(() => buildMasterSkillMd(safeOrigin), [safeOrigin]);
+  const skillCreatorPrompt = useMemo(() => buildSkillCreatorPrompt(safeOrigin, tab), [safeOrigin, tab]);
+  const skillMeta = PLATFORM_SKILL_META[tab];
 
   const copiedToast = () => toast(isBn ? "কপি হয়েছে" : "Copied to clipboard", "ok");
 
@@ -1014,6 +1118,26 @@ export function AiAgentHub() {
               </div>
             </div>
           )}
+
+          {/* Per-Platform AI Skill Creator Prompt (shown on EVERY connector tab) */}
+          <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-700">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-900 dark:text-white">
+                {isBn
+                  ? `AI দিয়ে Skill তৈরির প্রম্পট — ${skillMeta.name}`
+                  : `Skill Creator Prompt — ${skillMeta.name}`}
+              </div>
+              <Badge tone="indigo">17 Tools · 4 Workflows</Badge>
+            </div>
+            <p className="text-[11.5px] text-slate-600 dark:text-slate-300">
+              {isBn ? skillMeta.hintBn : skillMeta.hintEn}
+            </p>
+            <CopyBlock
+              label={`Skill Creator Prompt (${skillMeta.name})`}
+              code={skillCreatorPrompt}
+              onCopied={copiedToast}
+            />
+          </div>
         </div>
       </Card>
     </div>

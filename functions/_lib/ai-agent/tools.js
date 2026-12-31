@@ -249,7 +249,9 @@ function formatOrderRow(o) {
 export const AGENT_TOOLS = [
     {
         name: 'verify_connection',
-        description: 'ALWAYS CALL to verify live store connection, API key validity, remaining daily quota, store name, and available tools (use whenever user asks "connected?" or "how many tokens left").',
+        title: 'Verify Store Connection',
+        description: 'Check live store connectivity, authentication validity, store identity, remaining daily API quota, and available tools. Use for any natural-language request (text or voice, any language) asking about connection status, health, or remaining request limits.',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'meta:read',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         async execute(_args, ctx) {
@@ -273,7 +275,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'get_store_analytics',
-        description: 'Store Action: Get live sales KPIs (today & 7-day orders/revenue excluding cancelled, pending orders, active/inactive/featured products, pending reviews, and top categories).',
+        title: 'Store Sales & KPI Analytics',
+        description: 'Retrieve aggregated live store KPIs: today and 7-day order counts and revenue (excluding cancelled), pending order and review backlogs, active/hidden/featured product counts, and top categories. Choose this over list_orders whenever the user asks for totals, summaries, or business performance (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'orders:read',
         inputSchema: {
             type: 'object',
@@ -408,7 +412,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_categories',
-        description: 'Store Action: List active store categories with their IDs (always call before creating/updating products with categories).',
+        title: 'List Store Categories',
+        description: 'Retrieve active store categories and their canonical IDs. Always call this before assigning or changing product category_ids, or for any catalog structure inquiry (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:read',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         async execute(_args, ctx) {
@@ -432,7 +438,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_products',
-        description: 'Store Action: Search, filter, and paginate live store products (English or Bangla queries).',
+        title: 'Browse & Search Products',
+        description: 'Search, filter, sort, and paginate live catalog products by text, category, active/featured state, or ordering. Choose this over get_product when discovering items or listing multiple products (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:read',
         inputSchema: {
             type: 'object',
@@ -494,7 +502,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'get_product',
-        description: 'Store Action: Fetch full details of a single live product by id, slug, or sku.',
+        title: 'Get Single Product Details',
+        description: 'Fetch complete live details for a single product identified by id, slug, or sku. Choose this over list_products when inspecting one known item (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:read',
         inputSchema: {
             type: 'object',
@@ -519,7 +529,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'create_product',
-        description: 'Store Action: Create and publish a new live product in the store catalog. Validates name, base_price >= 0, http(s) media URLs, assigns categories, and purges cache.',
+        title: 'Create & Publish Product',
+        description: 'Create and publish a new product in the live store catalog, validate pricing and http(s) media URLs, assign categories, and purge cache. Note: flash_sale_price is the discount amount subtracted from base_price, not the final selling price.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -660,7 +672,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'update_product',
-        description: 'Store Action: Partially update an existing live product. Requires exact id. Only provided fields change so images/variants/category_ids are preserved.',
+        title: 'Update Single Product',
+        description: 'Partially update one existing live product by exact id. Only provided fields change; omit gallery_images, variants, and category_ids to preserve them. Choose bulk_update_products when changing multiple items at once.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -801,7 +815,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'bulk_update_products',
-        description: 'Store Action: Batch update base_price, flash_sale_price (discount amount), is_active, or is_featured for up to 50 products in 1 call.',
+        title: 'Bulk Update Products',
+        description: 'Batch update base_price, flash_sale_price (discount amount), is_active, or is_featured for up to 50 products in one call. Prefer this over repeated update_product calls to conserve quota.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -900,7 +916,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'sort_products',
-        description: 'Store Action: Batch reorder sort_order and/or is_featured for up to 100 live products in 1 API call (saves daily quota).',
+        title: 'Reorder & Feature Products',
+        description: 'Batch update display sort_order and/or is_featured flags for up to 100 products in one call. Prefer this over repeated update_product calls for merchandising or ranking changes.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -957,7 +975,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_orders',
-        description: 'Store Action: List live customer orders with optional status, payment_status, phone, or search filters.',
+        title: 'List Customer Orders',
+        description: 'Retrieve live customer orders sorted newest-first, with optional status, payment_status, phone, or search filters. Choose this for latest/recent/filtered order lists (use limit: 1 for the most recent order), or get_store_analytics for revenue totals (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'orders:read',
         inputSchema: {
             type: 'object',
@@ -1001,7 +1021,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'get_order',
-        description: 'Store Action: Get full details of a single order by exact order id or latest matching customer phone.',
+        title: 'Get Single Order Details',
+        description: 'Fetch full details for one specific order by exact order id or the latest order matching a customer phone number. Choose this over list_orders when looking up a known order or customer (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'orders:read',
         inputSchema: {
             type: 'object',
@@ -1059,7 +1081,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'update_order',
-        description: 'Store Action: Update live order status, payment_status, payment_trx_id, or verify_note. Deleting orders is prohibited.',
+        title: 'Update Order Status',
+        description: 'Update an existing order status, payment_status, payment_trx_id, or verification note. Deleting orders is disabled; summarize changes and confirm with the owner before executing.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'orders:write',
         inputSchema: {
             type: 'object',
@@ -1104,7 +1128,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_promos',
-        description: 'Store Action: List coupon/promo codes with dynamic usage count (excludes internal repeat-reward config).',
+        title: 'List Promo & Coupon Codes',
+        description: 'List live coupon and promo codes with dynamically computed usage counts (excludes protected internal repeat-reward configuration). Use for any discount code or campaign lookup (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'promos:read',
         inputSchema: {
             type: 'object',
@@ -1193,7 +1219,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'upsert_promo',
-        description: 'Store Action: Create, partially update, or toggle a coupon/promo code (no delete; protects internal repeat-reward config).',
+        title: 'Create or Update Promo Code',
+        description: 'Create, partially update, or toggle the active state of a live coupon or promo code. Deletion is disabled and internal repeat-reward configuration is protected.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'promos:write',
         inputSchema: {
             type: 'object',
@@ -1351,7 +1379,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_reviews',
-        description: 'Store Action: List customer product reviews for moderation (filter by pending/approved/all, product_id, rating, or search).',
+        title: 'List Customer Reviews',
+        description: 'Retrieve customer product reviews for inspection or moderation, filtered by approval status, product_id, rating, or search text (text or voice, any language).',
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'reviews:read',
         inputSchema: {
             type: 'object',
@@ -1399,7 +1429,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'moderate_review',
-        description: 'Store Action: Approve/publish or hide customer review(s) (single id or batch ids up to 50). Deleting reviews is disabled.',
+        title: 'Approve or Hide Reviews',
+        description: 'Approve/publish or hide customer reviews (single id or batch up to 50). Deletion is disabled; use is_approved: false to hide a review.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'reviews:write',
         inputSchema: {
             type: 'object',
@@ -1457,7 +1489,9 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'update_seo',
-        description: 'Store Action: Update live SEO metadata for a specific product or the main store settings.',
+        title: 'Update Product or Store SEO',
+        description: 'Update live SEO metadata (title, description, keywords, slug) for a specific product or main store settings. Keep seo_title <= 60 chars and seo_description <= 155 chars.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'seo:write',
         inputSchema: {
             type: 'object',
