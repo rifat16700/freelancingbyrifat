@@ -1580,11 +1580,11 @@
         return;
       }
 
-      // Silently honor previously stored proxy/model if present; otherwise use clean defaults
+      // Route through same-origin Cloudflare Edge proxy by default to avoid ISP timeouts/blocks & CORS issues
       const proxy = readStorage(KEYS.proxy).trim().replace(/\/$/, '');
-      const url = proxy ? `${proxy}/v1/tts` : 'https://api.fish.audio/v1/tts';
+      const url = proxy ? `${proxy}/v1/tts` : '/api/fish-tts';
       const model = readStorage(KEYS.model).trim() || 's3-pro-free';
-      const timeoutMs = 45000;
+      const timeoutMs = 60000;
 
       setGeneratingUI(true);
       els.noticeBar.classList.remove('show');
@@ -1657,7 +1657,7 @@
         showNotice(`অডিও তৈরি সম্পন্ন! (${elapsed}s • ${clip.sizeKB} KB)`, 'ok', 3500);
       } catch (e) {
         if (e.name === 'AbortError') {
-          showNotice(e.timedOut ? 'রিকোয়েস্ট টাইমআউট হয়েছে (45s)। ইন্টারনেট চেক করে আবার চেষ্টা করুন।' : 'অডিও জেনারেট বাতিল করা হয়েছে।', 'warn', 4500);
+          showNotice(e.timedOut ? 'রিকোয়েস্ট টাইমআউট হয়েছে (60s)। ইন্টারনেট চেক করে আবার চেষ্টা করুন।' : 'অডিও জেনারেট বাতিল করা হয়েছে।', 'warn', 4500);
         } else {
           showNotice('নেটওয়ার্ক বা CORS এরর। আপনার কানেকশন বা ব্রাউজার এক্সটেনশন চেক করুন।', 'err', 0);
         }
