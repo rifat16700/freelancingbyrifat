@@ -19,6 +19,7 @@ import { Settings } from "./pages/Settings";
 import { Theme, Tracking } from "./pages/Branding";
 import { Staff } from "./pages/Staff";
 import { Developer } from "./pages/Developer";
+import { AiAgentHub } from "./pages/AiAgentHub";
 import { getAdminToken, proxyFetch } from "./lib/api";
 import { setEnvFraudKeys } from "./lib/fraudRules";
 import { setEnvMasterAiKey } from "./lib/adminAi";
@@ -45,6 +46,7 @@ const ROUTES: Record<string, () => ReactElement> = {
   "/tracking": () => <Tracking />,
   "/staff": () => <Staff />,
   "/developer": () => <Developer />,
+  "/ai-agent": () => <AiAgentHub />,
 };
 
 // Isolates route-level runtime errors so a single page crash never blanks out the sidebar/layout shell.
