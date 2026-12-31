@@ -1,0 +1,9 @@
+{
+  "name": "store-ai-manager",
+  "version": "1.0.0",
+  "description": "Manage your e-commerce store catalog, orders, batch sorting, and SEO via Zero-D1 API Key auth (never pasted into chat).",
+  "author": {
+    "name": "Store AI Agent Gateway"
+  },
+  "skills": "./skills/"
+}

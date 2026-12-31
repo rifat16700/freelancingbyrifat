@@ -21,7 +21,7 @@ import {
 import { useStore } from "../store";
 import { Badge, Button, Card, CardHead, HelpBox, Input, PageHeader, Tabs } from "../components/ui";
 
-type PlatformTab = "claude" | "chatgpt" | "gemini_cli" | "coding" | "gemini_web" | "universal";
+type PlatformTab = "claude" | "chatgpt" | "free_ai" | "gemini_cli" | "coding" | "gemini_web" | "universal";
 
 interface TestResult {
   status: number;
@@ -174,18 +174,88 @@ export function AiAgentHub() {
     }
   };
 
-  const handleDownloadSkill = () => {
-    const blob = new Blob([masterSkill], { type: "text/markdown;charset=utf-8" });
+  const downloadTextFile = (filename: string, content: string, mime = "text/plain;charset=utf-8") => {
+    const blob = new Blob([content], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "SKILL.md";
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast(isBn ? "SKILL.md ডাউনলোড হয়েছে" : "Downloaded SKILL.md", "ok");
+    toast(isBn ? `${filename} ডাউনলোড হয়েছে` : `Downloaded ${filename}`, "ok");
   };
+
+  const handleDownloadSkill = () => {
+    downloadTextFile("SKILL.md", masterSkill, "text/markdown;charset=utf-8");
+  };
+
+  const claudePluginMcpJson = JSON.stringify(
+    {
+      mcpServers: {
+        "store-ai-manager": {
+          type: "http",
+          url: `${origin}/api/mcp`,
+          headers: {
+            Authorization: "Bearer ${STORE_AGENT_API_KEY}",
+          },
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const geminiExtensionJson = JSON.stringify(
+    {
+      name: "store-ai-manager",
+      version: "1.0.0",
+      description: `Zero-chat-secret MCP plugin for ${origin}`,
+      mcpServers: {
+        "store-ai-manager": {
+          httpUrl: `${origin}/api/mcp`,
+          headers: {
+            Authorization: "Bearer ${STORE_AGENT_API_KEY}",
+          },
+        },
+      },
+      settings: [
+        { name: "Store URL", description: "Storefront base URL", envVar: "STORE_URL", sensitive: false },
+        { name: "Store Agent API Key", description: "Cloudflare AGENT_API_KEY secret", envVar: "STORE_AGENT_API_KEY", sensitive: true },
+      ],
+    },
+    null,
+    2
+  );
+
+  const setupPs1Content = `# Store AI Agent — Secure Local Setup (Windows PowerShell)\n# Stores STORE_URL and STORE_AGENT_API_KEY in Windows User Environment (never in chat).\n$ErrorActionPreference = "Stop"\n$DefaultStoreUrl = "${origin}"\n$inputUrl = Read-Host "Store URL [$DefaultStoreUrl]"\n$storeUrl = if ([string]::IsNullOrWhiteSpace($inputUrl)) { $DefaultStoreUrl } else { $inputUrl.Trim().TrimEnd("/") }\n$secureKey = Read-Host "Paste AGENT_API_KEY (input hidden)" -AsSecureString\n$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)\ntry { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }\n$res = Invoke-RestMethod -Uri "$storeUrl/api/agent/me" -Method GET -Headers @{ Authorization = "Bearer $apiKey" }\nif (-not $res.ok) { throw "Verification failed" }\n[Environment]::SetEnvironmentVariable("STORE_URL", $storeUrl, "User")\n[Environment]::SetEnvironmentVariable("STORE_AGENT_API_KEY", $apiKey, "User")\nWrite-Host "SUCCESS: Saved securely for '$($res.store_name)'!" -ForegroundColor Green\n`;
+
+  const setupShContent = `#!/usr/bin/env bash\n# Store AI Agent — Secure Local Setup (macOS / Linux)\nset -euo pipefail\nDEFAULT_STORE_URL="${origin}"\nread -r -p "Store URL [$DEFAULT_STORE_URL]: " INPUT_URL\nSTORE_URL="\${INPUT_URL:-$DEFAULT_STORE_URL}"\nSTORE_URL="\${STORE_URL%/}"\nread -r -s -p "Paste AGENT_API_KEY (hidden): " API_KEY\necho ""\nHTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer \${API_KEY}" "\${STORE_URL}/api/agent/me")\n[[ "$HTTP_CODE" == "200" ]] || { echo "Verification failed (HTTP $HTTP_CODE)"; exit 1; }\numask 077\ncat > "$HOME/.store-agent.env" <<EOF\nexport STORE_URL="\${STORE_URL}"\nexport STORE_AGENT_API_KEY="\${API_KEY}"\nEOF\nchmod 600 "$HOME/.store-agent.env"\necho "Saved to ~/.store-agent.env (chmod 600). Add: source ~/.store-agent.env"\n`;
+
+  const chatgptInstructionsMd = `# Store Manager Custom GPT Instructions (${origin})\n\nUse the imported OpenAPI Actions (${openapiUrl}).\n\n## Zero-Chat-Key Rule\n- NEVER ask the user to paste an API key or Bearer token into chat.\n- Auth is stored inside this GPT's encrypted Actions -> Authentication -> Bearer vault.\n\n## Workflow\n1. Call verifyConnection first to confirm auth and check quota.remaining.\n2. Call listCategories before creating or updating category_ids.\n3. Use sortProducts (batch up to 100 items) instead of looping updateProduct.\n4. Omit gallery_images and variants during partial updates unless replacing them.\n5. Ask confirmation before updateOrder or bulk edits (>5 products).\n6. Deletion is disabled; use is_active: false to hide products.\n7. Never retry 401/403/429 errors in a loop.\n`;
+
+  const librechatYaml = `version: 1.2.1\ncache: true\n\nmcpServers:\n  store-ai-manager:\n    type: streamable-http\n    url: "${origin}/api/mcp"\n    headers:\n      Authorization: "Bearer \${STORE_AGENT_API_KEY}"\n    timeout: 30000\n    startup: false`;
+
+  const cherryStudioJson = JSON.stringify(
+    {
+      mcpServers: {
+        "store-ai-manager": {
+          name: "Store AI Manager",
+          type: "streamableHttp",
+          baseUrl: `${origin}/api/mcp`,
+          headers: { Authorization: "Bearer YOUR_AGENT_API_KEY" },
+          isActive: true,
+        },
+      },
+    },
+    null,
+    2
+  );
+
+  const openWebUiGuide = `Open WebUI (Admin Panel -> Settings -> External Tools -> + Add Connection):\n- Type: OpenAPI\n- URL: ${origin}/api/agent\n- OpenAPI Spec Path: openapi.json\n- Auth: Bearer\n- Token: <paste your AGENT_API_KEY in Open WebUI settings, never in chat>`;
+
+  const n8nGuide = `n8n Free Mobile Setup (Telegram Trigger -> AI Agent [Gemini Free Key] -> MCP Client Tool):\n- MCP Server URL: ${origin}/api/mcp\n- Authentication: Header Auth\n- Header Name: Authorization\n- Header Value: Bearer <AGENT_API_KEY>\n- Security: Restrict Telegram Trigger to your own numeric chat_id only!`;
 
   const runConnectionTest = async () => {
     const key = testKey.trim();
@@ -380,6 +450,79 @@ Product details: [Paste name, price, variants, and notes here]`;
         )}
       </HelpBox>
 
+      <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+        <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <div className="space-y-1">
+          <div className="font-bold">
+            {isBn ? "চ্যাটে কখনো API Key দেবেন না (Zero-Chat-Key Vault)" : "Never Paste Your API Key Into Chat (Zero-Chat-Key Vault)"}
+          </div>
+          <p className="text-[11.5px] leading-relaxed opacity-90">
+            {isBn
+              ? "Claude, ChatGPT, Gemini CLI বা Antigravity চ্যাটে API Key পেস্ট করা ঝুঁকিপূর্ণ। এর বদলে একবারই প্লাগইন/কনফিগ ভল্টে সেট করুন: ChatGPT → Actions Bearer Vault; Claude / Gemini CLI / Antigravity → নিচের .mcp.json / gemini-extension.json অথবা setup-env.ps1 / setup-env.sh (মাস্কড পাসওয়ার্ড ইনপুট)।"
+              : "Never type your API key inside an AI chat window. Store it once in the platform vault or OS env: ChatGPT → encrypted Actions Bearer Vault; Claude / Gemini CLI / Antigravity → .mcp.json / gemini-extension.json or the masked setup-env.ps1 / setup-env.sh scripts below."}
+          </p>
+        </div>
+      </div>
+
+      {/* Section 0: 5-Step Admin Setup Guide */}
+      <Card>
+        <CardHead
+          title={
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 size={16} className="text-indigo-600" />
+              {isBn ? "সম্পূর্ণ ৫-ধাপের সেটআপ গাইড (5-Step Setup Guide)" : "Complete 5-Step Admin Setup Guide"}
+            </span>
+          }
+          sub={
+            isBn
+              ? "Cloudflare ও যেকোনো মোবাইল/পিসি AI কানেক্ট করার পূর্ণাঙ্গ নির্দেশিকা।"
+              : "Everything needed to activate the gateway on Cloudflare and connect mobile or desktop AI clients."
+          }
+        />
+        <div className="grid gap-2.5 px-4 pb-5 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">
+          {[
+            {
+              step: "1",
+              title: isBn ? "API Key তৈরি" : "Generate Key",
+              desc: isBn ? "উপরে 'Generate API Key' চেপে rx_agt_... কী কপি করুন।" : "Click 'Generate API Key' above and copy your rx_agt_... key.",
+            },
+            {
+              step: "2",
+              title: isBn ? "Cloudflare Secret" : "Add CF Secret",
+              desc: isBn ? "Pages → Settings → Env Vars: AGENT_API_KEY (Secret) ও AGENT_DAILY_LIMIT=1000 দিন।" : "Pages → Settings → Env Vars: AGENT_API_KEY (Secret) & AGENT_DAILY_LIMIT=1000.",
+            },
+            {
+              step: "3",
+              title: isBn ? "Cache Bypass" : "Bypass Cache",
+              desc: isBn ? "Caching → Cache Rules → Bypass রুলে /api/agent/* ও /api/mcp যোগ করুন।" : "Add /api/agent/* and /api/mcp to your Cloudflare Bypass Cache rule.",
+            },
+            {
+              step: "4",
+              title: isBn ? "Redeploy ও Test" : "Redeploy & Test",
+              desc: isBn ? "Pages রিডিপ্লয় করে নিচের Test Connection বাটনে 'Connected' নিশ্চিত করুন।" : "Retry the latest Pages deploy, then click Test Connection below.",
+            },
+            {
+              step: "5",
+              title: isBn ? "Vault-এ কানেক্ট" : "Connect via Vault",
+              desc: isBn ? "নিচের ট্যাব থেকে প্লাগইন/কনফিগ নিয়ে ভল্টে কী সেভ করুন (চ্যাটে নয়)।" : "Pick a tab below and store the key in the client vault/env (never chat).",
+            },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-700 dark:bg-slate-800/50"
+            >
+              <div className="flex items-center gap-2">
+                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+                  {item.step}
+                </span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white">{item.title}</span>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
       {/* Section A: Key Generator + Live Gateway Tester */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -561,8 +704,9 @@ Product details: [Paste name, price, variants, and notes here]`;
             value={tab}
             onChange={setTab}
             tabs={[
-              { id: "claude", label: "Claude" },
               { id: "chatgpt", label: "ChatGPT" },
+              { id: "claude", label: "Claude" },
+              { id: "free_ai", label: isBn ? "ফ্রি ও ওপেন AI" : "Free & Open AI" },
               { id: "gemini_cli", label: "Gemini CLI / Antigravity" },
               { id: "coding", label: "Codex / Cursor / Windsurf" },
               { id: "gemini_web", label: "Gemini Web" },
@@ -572,14 +716,24 @@ Product details: [Paste name, price, variants, and notes here]`;
 
           {tab === "claude" && (
             <div className="space-y-3">
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                {isBn
-                  ? "Claude Desktop, Claude Code অথবা Remote MCP সাপোর্টেড Claude-এ নিচের কনফিগ ও প্রম্পট ব্যবহার করুন:"
-                  : "Use this Remote MCP config and system prompt in Claude Desktop, Claude Code, or claude.ai MCP integrations:"}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {isBn
+                    ? "Claude Code প্লাগইন (ai-plugins/claude-plugin/), Claude Desktop (local-mcp-bridge) অথবা claude.ai Connector Auth ব্যবহার করুন — চ্যাটে কখনো কী দেবেন না:"
+                    : "Use ai-plugins/claude-plugin/ (Claude Code), ai-plugins/local-mcp-bridge/ (Claude Desktop), or claude.ai Connector Auth — never paste keys in chat:"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="primary" icon={<Download size={13} />} onClick={() => downloadTextFile(".mcp.json", claudePluginMcpJson, "application/json")}>
+                    .mcp.json
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={handleDownloadSkill}>
+                    SKILL.md
+                  </Button>
+                </div>
+              </div>
               <CopyBlock
-                label="Claude MCP Config (JSON)"
-                code={claudeMcpConfig}
+                label="Claude Plugin Config (.mcp.json — Env Secret)"
+                code={claudePluginMcpJson}
                 onCopied={() => toast(isBn ? "কনফিগ কপি হয়েছে" : "Config copied", "ok")}
               />
               <CopyBlock
@@ -592,22 +746,42 @@ Product details: [Paste name, price, variants, and notes here]`;
 
           {tab === "chatgpt" && (
             <div className="space-y-3">
-              <div className="rounded-xl bg-indigo-50 p-3 text-xs text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/30">
-                <strong>{isBn ? "সেটআপ ধাপ (Custom GPT Actions):" : "Custom GPT Actions Setup:"}</strong>
-                <ol className="mt-1 list-inside list-decimal space-y-0.5 text-[11.5px]">
-                  <li>{isBn ? "ChatGPT → Explore GPTs → Create → Actions → Import from URL" : "ChatGPT → Explore GPTs → Create → Actions → Import from URL"}</li>
-                  <li>
-                    {isBn ? "Schema URL:" : "Schema URL:"} <code className="font-mono">{openapiUrl}</code>
-                  </li>
-                  <li>
-                    {isBn
-                      ? "Authentication → API Key → Bearer Token হিসেবে AGENT_API_KEY দিন।"
-                      : "Authentication → API Key → Bearer → paste your AGENT_API_KEY."}
-                  </li>
-                </ol>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-xl bg-indigo-50 p-3 text-xs text-indigo-900 ring-1 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-200 dark:ring-indigo-500/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>{isBn ? "Method A: Custom GPT Actions (সেরা)" : "Method A: Custom GPT Actions (Best)"}</strong>
+                    <Badge tone="indigo">Mobile + Web</Badge>
+                  </div>
+                  <ol className="mt-1.5 list-inside list-decimal space-y-0.5 text-[11.5px]">
+                    <li>{isBn ? "ChatGPT → Explore GPTs → Create → Actions → Import from URL" : "ChatGPT → Explore GPTs → Create → Actions → Import from URL"}</li>
+                    <li><code className="font-mono text-[11px]">{openapiUrl}</code></li>
+                    <li>{isBn ? "Auth: API Key → Bearer ভল্টে AGENT_API_KEY সেভ করুন।" : "Auth: API Key → Bearer vault (never paste in chat)."}</li>
+                  </ol>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-800 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:text-slate-200 dark:ring-slate-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <strong>{isBn ? "Method B: Custom MCP Connector" : "Method B: Custom MCP Connector"}</strong>
+                    <Badge tone="slate">Plus / Pro / Biz</Badge>
+                  </div>
+                  <ol className="mt-1.5 list-inside list-decimal space-y-0.5 text-[11.5px]">
+                    <li>{isBn ? "Settings → Apps & Connectors / Developer Mode অন করুন।" : "Enable Settings → Apps & Connectors / Developer Mode."}</li>
+                    <li>{isBn ? "Server URL:" : "Server URL:"} <code className="font-mono text-[11px]">{mcpUrl}</code></li>
+                    <li>{isBn ? "কিছু Plus প্ল্যানে Custom MCP শুধু Read দেয় — Full Write-এর জন্য Method A সেরা।" : "If your plan limits MCP to Read-only, use Method A for full Read/Write."}</li>
+                  </ol>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <span>
+                  {isBn
+                    ? "নোট: ChatGPT Free অ্যাকাউন্টে Custom GPT বা Custom MCP লকড থাকে। ১০০% ফ্রি মোবাইল ব্রাউজার অপশনের জন্য 'ফ্রি ও ওপেন AI' ট্যাব দেখুন।"
+                    : "Note: Free ChatGPT accounts cannot attach custom APIs/MCP servers. Check the 'Free & Open AI' tab for 100% free mobile-browser clients."}
+                </span>
+                <Button size="sm" variant="primary" icon={<Download size={13} />} onClick={() => downloadTextFile("chatgpt-instructions.md", chatgptInstructionsMd, "text/markdown;charset=utf-8")}>
+                  chatgpt-instructions.md
+                </Button>
               </div>
               <CopyBlock
-                label="OpenAPI 3.1 Schema URL"
+                label="OpenAPI 3.1 Schema URL (Method A)"
                 code={openapiUrl}
                 onCopied={() => toast(isBn ? "URL কপি হয়েছে" : "URL copied", "ok")}
               />
@@ -619,16 +793,102 @@ Product details: [Paste name, price, variants, and notes here]`;
             </div>
           )}
 
+          {tab === "free_ai" && (
+            <div className="space-y-4">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <tr>
+                      <th className="px-3 py-2">{isBn ? "AI ক্লায়েন্ট" : "AI Client"}</th>
+                      <th className="px-3 py-2">{isBn ? "প্ল্যাটফর্ম" : "Platform"}</th>
+                      <th className="px-3 py-2">{isBn ? "প্রোটোকল" : "Protocol"}</th>
+                      <th className="px-3 py-2">{isBn ? "খরচ" : "Cost"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 text-[11.5px] dark:divide-slate-700">
+                    <tr>
+                      <td className="px-3 py-2 font-semibold">LibreChat</td>
+                      <td className="px-3 py-2">{isBn ? "মোবাইল ও পিসি ব্রাউজার" : "Mobile & PC Browser"}</td>
+                      <td className="px-3 py-2 font-mono">MCP (/api/mcp)</td>
+                      <td className="px-3 py-2"><Badge tone="green">Free / Open Source</Badge></td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-semibold">Open WebUI</td>
+                      <td className="px-3 py-2">{isBn ? "মোবাইল ব্রাউজার / PWA" : "Mobile Browser / PWA"}</td>
+                      <td className="px-3 py-2 font-mono">OpenAPI (/openapi.json)</td>
+                      <td className="px-3 py-2"><Badge tone="green">Free / Open Source</Badge></td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-semibold">n8n + Telegram Bot</td>
+                      <td className="px-3 py-2">{isBn ? "মোবাইল Telegram অ্যাপ" : "Mobile Telegram App"}</td>
+                      <td className="px-3 py-2 font-mono">MCP (/api/mcp)</td>
+                      <td className="px-3 py-2"><Badge tone="green">Free + Gemini Free Key</Badge></td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-semibold">Cherry Studio</td>
+                      <td className="px-3 py-2">{isBn ? "ডেস্কটপ (Win/Mac/Linux)" : "Desktop (Win/Mac/Linux)"}</td>
+                      <td className="px-3 py-2 font-mono">MCP (/api/mcp)</td>
+                      <td className="px-3 py-2"><Badge tone="green">Free / Open Source</Badge></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="primary" icon={<Download size={13} />} onClick={() => downloadTextFile("librechat.yaml", librechatYaml, "text/yaml;charset=utf-8")}>
+                  librechat.yaml
+                </Button>
+                <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={() => downloadTextFile("cherry-mcp.json", cherryStudioJson, "application/json")}>
+                  cherry-mcp.json
+                </Button>
+                <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={handleDownloadSkill}>
+                  SKILL.md
+                </Button>
+              </div>
+
+              <CopyBlock
+                label="LibreChat — librechat.yaml (Free Mobile Web MCP)"
+                code={librechatYaml}
+                onCopied={() => toast(isBn ? "কপি হয়েছে" : "Copied", "ok")}
+              />
+              <CopyBlock
+                label="Open WebUI — Native OpenAPI Tool Setup (Mobile PWA)"
+                code={openWebUiGuide}
+                onCopied={() => toast(isBn ? "কপি হয়েছে" : "Copied", "ok")}
+              />
+              <CopyBlock
+                label="n8n + Telegram Bot — Free Mobile Store Manager"
+                code={n8nGuide}
+                onCopied={() => toast(isBn ? "কপি হয়েছে" : "Copied", "ok")}
+              />
+              <CopyBlock
+                label="Cherry Studio — mcp-config.json (Free Desktop MCP)"
+                code={cherryStudioJson}
+                onCopied={() => toast(isBn ? "কপি হয়েছে" : "Copied", "ok")}
+              />
+            </div>
+          )}
+
           {tab === "gemini_cli" && (
             <div className="space-y-3">
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                {isBn
-                  ? "Gemini CLI (~/.gemini/settings.json) বা Antigravity MCP কনফিগে নিচের JSON যোগ করুন:"
-                  : "Add this snippet to Gemini CLI (~/.gemini/settings.json) or Antigravity MCP config:"}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {isBn
+                    ? "Gemini CLI এক্সটেনশন (ai-plugins/gemini-plugin/gemini-extension.json) বা Antigravity MCP কনফিগ ডাউনলোড করুন (sensitive env setting সহ):"
+                    : "Use ai-plugins/gemini-plugin/gemini-extension.json (sensitive: true secret setting) or Antigravity MCP config:"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="primary" icon={<Download size={13} />} onClick={() => downloadTextFile("gemini-extension.json", geminiExtensionJson, "application/json")}>
+                    gemini-extension.json
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={handleDownloadSkill}>
+                    SKILL.md
+                  </Button>
+                </div>
+              </div>
               <CopyBlock
-                label="mcp_config.json / settings.json"
-                code={geminiCliConfig}
+                label="gemini-extension.json (Zero-Chat-Secret)"
+                code={geminiExtensionJson}
                 onCopied={() => toast(isBn ? "কনফিগ কপি হয়েছে" : "Config copied", "ok")}
               />
               <CopyBlock
@@ -643,8 +903,8 @@ Product details: [Paste name, price, variants, and notes here]`;
             <div className="space-y-3">
               <p className="text-xs text-slate-600 dark:text-slate-300">
                 {isBn
-                  ? "Codex, Cursor, Windsurf বা যেকোনো কোডিং এজেন্টে STORE_AGENT_API_KEY এনভায়রনমেন্ট ভ্যারিয়েবল সেট করে নিচের কনফিগ ব্যবহার করুন:"
-                  : "Set STORE_AGENT_API_KEY in your shell/IDE environment, then paste this MCP config into Codex, Cursor, or Windsurf:"}
+                  ? "Codex, Cursor, Windsurf বা ডেস্কটপ ক্লায়েন্টে STORE_AGENT_API_KEY env সেট করুন (অথবা ai-plugins/local-mcp-bridge/index.mjs stdio ব্রিজ ব্যবহার করুন):"
+                  : "Set STORE_AGENT_API_KEY in your OS env (or use ai-plugins/local-mcp-bridge/index.mjs for stdio desktop clients), then paste into Codex/Cursor/Windsurf:"}
               </p>
               <CopyBlock
                 label="MCP HTTP Config (Env-based Secret)"
@@ -680,12 +940,20 @@ Product details: [Paste name, price, variants, and notes here]`;
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                 <span>
                   {isBn
-                    ? "যেকোনো নতুন AI, Computer-Use এজেন্ট, Python স্ক্রিপ্ট বা n8n-এ নিচের Universal Master SKILL.md দিন।"
-                    : "Give this Universal Master SKILL.md to any AI agent, computer-use assistant, Python script, or n8n workflow."}
+                    ? "মাস্কড সেটআপ স্ক্রিপ্ট ডাউনলোড করে একবার চালান — API Key নিরাপদে OS Environment-এ সেভ হবে (চ্যাটে নয়)।"
+                    : "Download and run the masked setup script once to store your API key safely in your OS environment (never in chat)."}
                 </span>
-                <Button size="sm" variant="primary" icon={<Download size={13} />} onClick={handleDownloadSkill}>
-                  {isBn ? "SKILL.md ডাউনলোড" : "Download SKILL.md"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="primary" icon={<Download size={13} />} onClick={handleDownloadSkill}>
+                    SKILL.md
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={() => downloadTextFile("setup-env.ps1", setupPs1Content)}>
+                    setup-env.ps1
+                  </Button>
+                  <Button size="sm" variant="secondary" icon={<Download size={13} />} onClick={() => downloadTextFile("setup-env.sh", setupShContent)}>
+                    setup-env.sh
+                  </Button>
+                </div>
               </div>
               <CopyBlock
                 label="Universal Master SKILL.md"

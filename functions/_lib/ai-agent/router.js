@@ -13,6 +13,7 @@ import {
 import { executeAgentTool, getAgentTool } from './tools.js';
 import { buildOpenApiSpec } from './openapi.js';
 import { handleMcpJsonRpc } from './mcp.js';
+import { oauthWwwAuthenticateHeader } from './oauth.js';
 
 function handlePreflight() {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -192,9 +193,14 @@ export async function handleMcpRequest(request, env, ctx = {}) {
     // Zero-D1 authentication runs before any quota or database access.
     const auth = await verifyAgentAuth(request, env);
     if (!auth.ok) {
+        const extraHeaders =
+            auth.status === 401
+                ? { 'WWW-Authenticate': oauthWwwAuthenticateHeader(new URL(request.url).origin) }
+                : {};
         return jsonResponse(
             { ok: false, code: auth.code, error: auth.error },
-            auth.status
+            auth.status,
+            extraHeaders
         );
     }
 

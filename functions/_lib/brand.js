@@ -11,7 +11,7 @@
 import { hasEnvFeature } from './feature-flags.js';
 
 export const RESERVED_SLUGS = new Set([
-    'api', 'admin', 'assets', 'functions', 'migrations', 'scripts', 'supabase', 'worker', 'wp', '3d',
+    '.well-known', 'api', 'admin', 'assets', 'functions', 'migrations', 'scripts', 'supabase', 'worker', 'wp', '3d',
     'stup-site', 'setup-site', 'stup-site.html', 'setup-site.html', 'proxy-hosting',
     'public-data', 'checkout-data', 'public-reviews',
     'shop', 'product', 'cart', 'checkout', 'track', 'policies', 'return-policy', 'return-policy.html', 'team', 'profile',

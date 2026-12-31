@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "store-ai-manager": {
+      "name": "Store AI Manager",
+      "type": "streamableHttp",
+      "baseUrl": "https://your-store.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_AGENT_API_KEY"
+      },
+      "isActive": true
+    }
+  }
+}

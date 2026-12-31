@@ -1,0 +1,27 @@
+{
+  "name": "store-ai-manager",
+  "version": "1.0.0",
+  "description": "Manage your e-commerce store catalog, orders, batch sorting, and SEO via Zero-D1 API Key auth (stored in extension secret settings, never in chat).",
+  "mcpServers": {
+    "store-ai-manager": {
+      "httpUrl": "${STORE_URL}/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${STORE_AGENT_API_KEY}"
+      }
+    }
+  },
+  "settings": [
+    {
+      "name": "Store URL",
+      "description": "Storefront base URL (example: https://your-store.com, no trailing slash).",
+      "envVar": "STORE_URL",
+      "sensitive": false
+    },
+    {
+      "name": "Store Agent API Key",
+      "description": "Zero-D1 AGENT_API_KEY configured in Cloudflare Pages Environment Variables.",
+      "envVar": "STORE_AGENT_API_KEY",
+      "sensitive": true
+    }
+  ]
+}

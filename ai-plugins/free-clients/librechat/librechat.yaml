@@ -1,0 +1,18 @@
+# ai-plugins/free-clients/librechat/librechat.yaml
+# Free & Open-Source Web/Mobile-Browser AI Client (MIT License)
+# Deploy LibreChat once on Docker/Render/VPS, add your free Gemini API key (or OpenAI/Claude/Ollama),
+# and manage your store from ANY mobile browser using Streamable HTTP MCP.
+#
+# Set STORE_URL and STORE_AGENT_API_KEY in LibreChat's server environment (.env) — never in chat.
+
+version: 1.2.1
+cache: true
+
+mcpServers:
+  store-ai-manager:
+    type: streamable-http
+    url: "${STORE_URL}/api/mcp"
+    headers:
+      Authorization: "Bearer ${STORE_AGENT_API_KEY}"
+    timeout: 30000
+    startup: false

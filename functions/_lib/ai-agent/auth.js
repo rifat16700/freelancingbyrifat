@@ -2,6 +2,8 @@
 // Zero-D1 authentication and daily quota enforcement for the portable AI Agent & MCP Gateway.
 // Why Zero-D1: invalid or unauthenticated requests must fail at the edge without touching D1.
 
+import { verifyOAuthAccessToken } from './oauth.js';
+
 export const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
@@ -153,6 +155,27 @@ export async function verifyAgentAuth(request, env) {
                 mode: 'env_key',
                 scopes: ['*'],
                 exp: null,
+            };
+        }
+    }
+
+    if (token.startsWith('rx_oauth_')) {
+        const oauthRes = await verifyOAuthAccessToken(token, env);
+        if (oauthRes.valid) {
+            return {
+                ok: true,
+                mode: 'oauth_bearer',
+                scopes: oauthRes.scopes,
+                exp: oauthRes.exp,
+                client_id: oauthRes.client_id,
+            };
+        }
+        if (oauthRes.reason === 'expired') {
+            return {
+                ok: false,
+                status: 401,
+                code: 'TOKEN_EXPIRED',
+                error: 'OAuth access token expired. Re-authorize your MCP connector.',
             };
         }
     }

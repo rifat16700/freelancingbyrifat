@@ -109,9 +109,26 @@ All responses include `Cache-Control: no-store`.
 
 ---
 
-## 6. Required Cloudflare Cache Rule
+## 6. Zero-D1 OAuth 2.1 Bridge (for Google Gemini & Strict MCP Clients)
 
-Add `/api/agent/*` and `/api/mcp` to your **Bypass Cache** rule in Cloudflare Dashboard → *Caching → Cache Rules* so authenticated AI calls and quota responses are never cached at the CDN edge.
+Some clients (such as **Google Gemini** at `gemini.google.com/customize/connectors` and strict OAuth MCP connectors) reject raw Bearer keys and require OAuth 2.1 discovery + `Client ID` / `Client Secret`.
+
+| Endpoint | Standard | Purpose |
+| --- | --- | --- |
+| `GET /.well-known/oauth-protected-resource` *(and `/api/mcp` suffix)* | RFC 9728 | Protected resource metadata discovery |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 | Authorization server metadata discovery |
+| `GET/POST /api/oauth/authorize` | OAuth 2.1 + PKCE | Consent page & stateless HMAC code redirect (`rx_code_*`) |
+| `POST /api/oauth/token` | OAuth 2.1 | Exchanges `client_secret === AGENT_API_KEY` + PKCE verifier for `rx_oauth_*` Bearer token |
+
+- **No extra env vars needed** — `client_secret` is validated strictly against `env.AGENT_API_KEY` (**0 D1 calls**).
+- Unauthenticated `401` responses from `/api/mcp` include `WWW-Authenticate: Bearer realm="mcp", resource_metadata="<origin>/.well-known/oauth-protected-resource"`.
+- In **Gemini → Connectors → + Custom**: use `https://<your-store>/api/mcp`, `Client ID: store-mcp` (any non-empty value unless `AGENT_OAUTH_CLIENT_ID` is set), and `Client Secret: <your AGENT_API_KEY>`.
+
+---
+
+## 7. Required Cloudflare Cache Rule
+
+Add `/api/agent/*`, `/api/mcp`, and `/api/oauth/*` to your **Bypass Cache** rule in Cloudflare Dashboard → *Caching → Cache Rules* so authenticated AI calls, OAuth tokens, and quota responses are never cached at the CDN edge.
 
 ---
 
@@ -126,7 +143,38 @@ When you want a separate Worker quota or exact KV-backed daily counting:
 
 ---
 
-## 8. Platform Notes & Future Roadmap
+## 8. Ready-to-Install Zero-Chat-Key Plugins & Skills (`ai-plugins/`)
+
+Never paste `AGENT_API_KEY` inside an AI chat window. Use the packaged plugins and masked setup scripts under `ai-plugins/`:
+
+- **`ai-plugins/setup-env.ps1`** (Windows) & **`ai-plugins/setup-env.sh`** (macOS/Linux): Masked password prompt that tests `GET <STORE_URL>/api/agent/me` before saving `STORE_URL` and `STORE_AGENT_API_KEY` to Windows User Env or `~/.store-agent.env` (`chmod 600`).
+- **`ai-plugins/local-mcp-bridge/index.mjs`**: Zero-dependency Node.js (>=18) stdio-to-HTTP MCP bridge for desktop clients (Claude Desktop, Cursor, Windsurf, Codex). Reads env vars or a local `.env` next to the script.
+- **`ai-plugins/claude-plugin/`**: Claude Code plugin manifest (`.claude-plugin/plugin.json`), HTTP MCP config (`.mcp.json`), zero-chat-key `skills/store-manager/SKILL.md`, and `README.md`.
+- **`ai-plugins/gemini-plugin/`**: Gemini CLI extension manifest (`gemini-extension.json` with `sensitive: true` secret setting), `skills/store-manager/SKILL.md`, and Antigravity setup `README.md`.
+- **`ai-plugins/chatgpt-gpt/`**: Dual setup `README.md` (Method A: Custom GPT Actions via `/api/agent/openapi.json` encrypted Bearer vault; Method B: Custom MCP Connector / Developer Mode via `/api/mcp`) and `instructions.md`.
+- **`ai-plugins/free-clients/`** *(100% free & open-source AI clients for mobile/web/desktop)*:
+  - `librechat/librechat.yaml`: Streamable HTTP MCP config for mobile & PC browser (MIT, BYOK Gemini/GPT/Claude/Ollama).
+  - `open-webui/README.md`: Native OpenAPI Tool Server setup (`/api/agent/openapi.json`, zero bridge, mobile PWA).
+  - `n8n/README.md`: Free self-hosted n8n + Telegram Bot + free Gemini API key + MCP Client Tool (mobile Telegram control).
+  - `cherry-studio/mcp-config.json` & `README.md`: Free desktop MCP client (Win/Mac/Linux, BYOK).
+
+### Mobile & Browser Compatibility Matrix
+
+| Client | Mobile App | Mobile Browser | Free Tier Supports Custom API/MCP? | Recommended Method |
+| --- | --- | --- | --- | --- |
+| **ChatGPT** | Yes | Yes | No (Plus/Pro/Biz required) | Method A: OpenAPI Actions (`/api/agent/openapi.json`) |
+| **Claude** | Yes | Yes | Limited / Paid for custom connectors | Remote MCP (`/api/mcp`) or `local-mcp-bridge` |
+| **Gemini Web/App** | Draft only | Draft only | No custom Bearer POST | Smart Draft Prompt (or Gemini CLI/Antigravity on PC) |
+| **LibreChat** | PWA | Yes | **Yes (100% Free OSS)** | `librechat.yaml` → `/api/mcp` |
+| **Open WebUI** | PWA | Yes | **Yes (100% Free OSS)** | Native OpenAPI Tool → `/api/agent/openapi.json` |
+| **n8n + Telegram** | Telegram App | Yes | **Yes (100% Free OSS)** | MCP Client Tool → `/api/mcp` |
+| **Cherry Studio** | Desktop only | No | **Yes (100% Free OSS)** | `mcp-config.json` → `/api/mcp` |
+
+All config files are also downloadable directly from **Admin → AI Agent & MCP** (`#/ai-agent`) alongside the built-in **5-Step Admin Setup Guide** (pre-filled with the live store origin, never the API key).
+
+---
+
+## 9. Platform Notes & Future Roadmap
 
 - **Claude / ChatGPT Custom GPT / Gemini CLI / Antigravity / Codex / Cursor / Windsurf:** Direct live automation supported via `/api/mcp` or `/api/agent/openapi.json`.
 - **Gemini Web (`gemini.google.com`):** Consumer web chat cannot send custom `Authorization` headers or `POST` requests to private MCP endpoints; use the **Smart Product & SEO Draft Prompt** in Admin → AI Agent & MCP (`#/ai-agent`) or use Gemini CLI / Antigravity for live automation.

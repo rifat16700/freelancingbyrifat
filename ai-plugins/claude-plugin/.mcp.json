@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "store-ai-manager": {
+      "type": "http",
+      "url": "${STORE_URL}/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${STORE_AGENT_API_KEY}"
+      }
+    }
+  }
+}

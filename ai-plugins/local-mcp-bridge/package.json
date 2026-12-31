@@ -1,0 +1,13 @@
+{
+  "name": "store-ai-local-mcp-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency stdio-to-HTTP MCP bridge for Store AI Agent Gateway (zero chat secrets).",
+  "bin": {
+    "store-mcp-bridge": "./index.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
