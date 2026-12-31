@@ -1,8 +1,10 @@
 // functions/_lib/ai-agent/oauth.js
-// Stateless Zero-D1 OAuth 2.1 (RFC 9728 + RFC 8414 + PKCE) bridge for /api/mcp.
-// Why: Google Gemini (gemini.google.com/customize/connectors) and strict MCP clients
-// require standard OAuth 2.1 discovery + Client ID / Client Secret instead of raw Bearer keys.
-// Security: validates client_secret strictly against env.AGENT_API_KEY (0 D1 reads, no extra env vars).
+// Hardened stateless Zero-D1 OAuth 2.1 (RFC 9728 + RFC 8414 + PKCE) bridge for /api/mcp.
+// Validates client_secret strictly against env.AGENT_API_KEY (0 D1 reads, zero extra env vars).
+// Includes bounded body parsing (16 KB), fixed-length SHA-256 constant-time compares,
+// strict redirect_uri matching, single-use authorization code jti tracking, and refresh client binding.
+
+import { MAX_OAUTH_BODY_BYTES, SECURITY_HEADERS, readBoundedBodyText, timingSafeEqualHash } from './http-utils.js';
 
 const OAUTH_CORS = {
     'Access-Control-Allow-Origin': '*',
@@ -14,12 +16,16 @@ const CODE_TTL_MS = 5 * 60 * 1000;          // 5 minutes for authorization code
 const ACCESS_TTL_SEC = 30 * 24 * 60 * 60;   // 30 days for access token
 const REFRESH_TTL_SEC = 90 * 24 * 60 * 60;  // 90 days for refresh token
 
+const _memUsedCodes = new Set();
+
 function jsonResp(data, status = 200, extraHeaders = {}) {
     return new Response(JSON.stringify(data), {
         status,
         headers: {
             ...OAUTH_CORS,
+            ...SECURITY_HEADERS,
             'Cache-Control': 'no-store',
+            'Pragma': 'no-cache',
             'Content-Type': 'application/json; charset=utf-8',
             ...extraHeaders,
         },
@@ -40,38 +46,22 @@ function getSigningSecret(env) {
     return keys[0] || '';
 }
 
-function timingSafeEqual(a, b) {
-    const enc = new TextEncoder();
-    const ba = enc.encode(String(a || ''));
-    const bb = enc.encode(String(b || ''));
-    if (ba.length !== bb.length) {
-        let dummy = 0;
-        for (let i = 0; i < Math.max(ba.length, bb.length); i++) {
-            dummy |= (ba[i % (ba.length || 1)] || 0) ^ (bb[i % (bb.length || 1)] || 0);
-        }
-        return false && dummy === 0;
-    }
-    let diff = 0;
-    for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i];
-    return diff === 0;
-}
-
-function matchesClientSecret(secret, env) {
+async function matchesClientSecret(secret, env) {
     const s = String(secret || '').trim();
-    if (!s) return false;
+    if (!s || s.length > 4096) return false;
     const keys = getEnvApiKeys(env);
     for (const candidate of keys) {
-        if (timingSafeEqual(s, candidate)) return true;
+        if (await timingSafeEqualHash(s, candidate)) return true;
     }
     return false;
 }
 
-function matchesClientId(clientId, env) {
+async function matchesClientId(clientId, env) {
     const expected = String((env && env.AGENT_OAUTH_CLIENT_ID) || '').trim();
     const got = String(clientId || '').trim();
-    if (!got) return false;
-    if (!expected) return true; // Accept any non-empty client_id (e.g. "store-mcp") when not restricted.
-    return timingSafeEqual(got, expected);
+    if (!got || got.length > 128) return false;
+    if (!expected) return true;
+    return timingSafeEqualHash(got, expected);
 }
 
 function bytesToBase64Url(bytes) {
@@ -127,11 +117,38 @@ async function hmacVerify(token, secret, prefix) {
         );
         if (!valid) return null;
         const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(payloadB64)));
-        if (payload.exp && Date.now() > Number(payload.exp)) return { expired: true };
+        if (payload.exp !== undefined && payload.exp !== null) {
+            const expNum = Number(payload.exp);
+            if (!Number.isFinite(expNum) || Date.now() > expNum) return { expired: true };
+        }
         return payload;
     } catch {
         return null;
     }
+}
+
+async function consumeCodeJti(jti) {
+    if (!jti) return true;
+    const safeJti = String(jti).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+    if (cache) {
+        try {
+            const req = new Request(`https://agent-oauth-used.internal/v1/${safeJti}`);
+            const hit = await cache.match(req);
+            if (hit) return false;
+            await cache.put(req, new Response('1', { headers: { 'Cache-Control': 'public, max-age=360' } }));
+            return true;
+        } catch {
+            // Fall through to in-memory set.
+        }
+    }
+    if (_memUsedCodes.has(safeJti)) return false;
+    _memUsedCodes.add(safeJti);
+    if (_memUsedCodes.size > 500) {
+        const first = _memUsedCodes.values().next().value;
+        _memUsedCodes.delete(first);
+    }
+    return true;
 }
 
 async function verifyPkce(codeVerifier, codeChallenge, method = 'S256') {
@@ -139,11 +156,11 @@ async function verifyPkce(codeVerifier, codeChallenge, method = 'S256') {
     if (!codeVerifier) return false;
     const m = String(method || 'S256').toUpperCase();
     if (m === 'PLAIN') {
-        return timingSafeEqual(codeVerifier, codeChallenge);
+        return timingSafeEqualHash(codeVerifier, codeChallenge);
     }
     if (m === 'S256') {
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(codeVerifier)));
-        return timingSafeEqual(bytesToBase64Url(digest), String(codeChallenge));
+        return timingSafeEqualHash(bytesToBase64Url(digest), String(codeChallenge));
     }
     return false;
 }
@@ -158,8 +175,10 @@ function escapeHtml(str) {
 }
 
 function isSafeRedirectUri(uri) {
+    if (typeof uri !== 'string' || !uri || uri.length > 2048) return false;
     try {
-        const u = new URL(String(uri || ''));
+        const u = new URL(uri);
+        if (u.hash || u.username || u.password) return false;
         if (u.protocol === 'https:') return true;
         if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) return true;
         return false;
@@ -168,18 +187,37 @@ function isSafeRedirectUri(uri) {
     }
 }
 
-/**
- * Standard WWW-Authenticate header returned on unauthenticated 401 responses from /api/mcp
- * so Gemini and strict MCP clients immediately discover /.well-known/oauth-protected-resource.
- */
+async function parseOAuthParams(request) {
+    const bodyRes = await readBoundedBodyText(request, MAX_OAUTH_BODY_BYTES);
+    if (!bodyRes.ok) return { ok: false, status: bodyRes.status, error: 'invalid_request', error_description: bodyRes.error };
+
+    const ct = (request.headers.get('Content-Type') || '').toLowerCase();
+    const params = new URLSearchParams();
+    if (ct.includes('application/json')) {
+        if (!bodyRes.text) return { ok: true, params };
+        try {
+            const parsed = JSON.parse(bodyRes.text);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                return { ok: false, status: 400, error: 'invalid_request', error_description: 'JSON body must be an object.' };
+            }
+            for (const [k, v] of Object.entries(parsed)) {
+                if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+                    params.set(k, String(v));
+                }
+            }
+            return { ok: true, params };
+        } catch {
+            return { ok: false, status: 400, error: 'invalid_request', error_description: 'Invalid JSON body.' };
+        }
+    }
+    return { ok: true, params: new URLSearchParams(bodyRes.text) };
+}
+
 export function oauthWwwAuthenticateHeader(origin) {
     const base = String(origin || '').replace(/\/+$/, '');
     return `Bearer realm="mcp", resource_metadata="${base}/.well-known/oauth-protected-resource"`;
 }
 
-/**
- * RFC 9728 — OAuth 2.0 Protected Resource Metadata
- */
 export function handleProtectedResourceMetadata(request) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: OAUTH_CORS });
     const origin = new URL(request.url).origin;
@@ -192,9 +230,6 @@ export function handleProtectedResourceMetadata(request) {
     });
 }
 
-/**
- * RFC 8414 — OAuth 2.0 Authorization Server Metadata
- */
 export function handleAuthServerMetadata(request) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: OAUTH_CORS });
     const origin = new URL(request.url).origin;
@@ -210,9 +245,6 @@ export function handleAuthServerMetadata(request) {
     });
 }
 
-/**
- * Verifies an OAuth Bearer access token minted by handleToken() purely in RAM (0 D1 reads).
- */
 export async function verifyOAuthAccessToken(token, env) {
     const secret = getSigningSecret(env);
     if (!secret) return { valid: false, reason: 'disabled' };
@@ -220,6 +252,9 @@ export async function verifyOAuthAccessToken(token, env) {
     if (!payload) return { valid: false, reason: 'invalid' };
     if (payload.expired) return { valid: false, reason: 'expired' };
     if (payload.typ !== 'access') return { valid: false, reason: 'invalid' };
+    const minVersion = parseInt((env && env.AGENT_MIN_TOKEN_VERSION) || '1', 10) || 1;
+    const version = Number(payload.v ?? 1);
+    if (!Number.isFinite(version) || version < minVersion) return { valid: false, reason: 'revoked' };
     return {
         valid: true,
         scopes: ['*'],
@@ -228,40 +263,34 @@ export async function verifyOAuthAccessToken(token, env) {
     };
 }
 
-/**
- * GET/POST /api/oauth/authorize — PKCE consent page & stateless HMAC code redirect.
- * Does NOT leak AGENT_API_KEY; real security is enforced during /api/oauth/token secret exchange.
- */
 export async function handleAuthorize(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: OAUTH_CORS });
 
     const secret = getSigningSecret(env);
-    if (!secret) {
-        return new Response('AI Agent Gateway is disabled. Set AGENT_API_KEY in Cloudflare Environment Variables.', {
+    if (getEnvApiKeys(env).length === 0 || !secret) {
+        return new Response('AI Agent Gateway is currently disabled.', {
             status: 503,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS },
         });
     }
 
     if (request.method === 'GET') {
         const sp = new URL(request.url).searchParams;
-        const clientId = sp.get('client_id') || '';
-        const redirectUri = sp.get('redirect_uri') || '';
+        const clientId = (sp.get('client_id') || '').trim();
+        const redirectUri = (sp.get('redirect_uri') || '').trim();
         const state = sp.get('state') || '';
         const responseType = sp.get('response_type') || 'code';
-        const scope = sp.get('scope') || 'store:manage';
+        const scope = (sp.get('scope') || 'store:manage').slice(0, 128);
         const codeChallenge = sp.get('code_challenge') || '';
-        const codeChallengeMethod = sp.get('code_challenge_method') || 'S256';
+        const codeChallengeMethod = (sp.get('code_challenge_method') || 'S256').toUpperCase();
 
-        if (responseType !== 'code') {
-            return new Response('Unsupported response_type (expected "code").', { status: 400 });
+        if (responseType !== 'code') return new Response('Unsupported response_type.', { status: 400 });
+        if (state.length > 512 || codeChallenge.length > 256) return new Response('Parameter too long.', { status: 400 });
+        if (codeChallenge && codeChallengeMethod !== 'S256' && codeChallengeMethod !== 'PLAIN') {
+            return new Response('Unsupported code_challenge_method.', { status: 400 });
         }
-        if (!redirectUri || !isSafeRedirectUri(redirectUri)) {
-            return new Response('Invalid or missing HTTPS redirect_uri.', { status: 400 });
-        }
-        if (!matchesClientId(clientId, env)) {
-            return new Response('Invalid or missing client_id.', { status: 400 });
-        }
+        if (!isSafeRedirectUri(redirectUri)) return new Response('Invalid redirect_uri.', { status: 400 });
+        if (!(await matchesClientId(clientId, env))) return new Response('Invalid client_id.', { status: 400 });
 
         let hostDisplay = redirectUri;
         try { hostDisplay = new URL(redirectUri).hostname; } catch {}
@@ -292,7 +321,7 @@ export async function handleAuthorize(request, env) {
   <div class="card">
     <div class="badge">Zero-D1 OAuth 2.1</div>
     <h1>Connect AI Assistant to Store MCP</h1>
-    <p>This app is requesting permission to connect to your store's AI Agent Gateway (products, orders, sorting &amp; SEO — <strong>delete is disabled</strong>).</p>
+    <p>Grant access to your store's MCP tools, built-in Skill, and prompts (<strong>delete operations are disabled</strong>).</p>
     <div class="meta">
       <div><span>Client ID</span><code>${escapeHtml(clientId)}</code></div>
       <div><span>Redirect Host</span><code>${escapeHtml(hostDisplay)}</code></div>
@@ -307,7 +336,7 @@ export async function handleAuthorize(request, env) {
       <input type="hidden" name="code_challenge_method" value="${escapeHtml(codeChallengeMethod)}" />
       <button type="submit">Approve Connection</button>
     </form>
-    <div class="note">Access token exchange requires your secret AGENT_API_KEY as Client Secret.</div>
+    <div class="note">Token exchange still requires your secret Client Secret.</div>
   </div>
 </body>
 </html>`;
@@ -317,35 +346,44 @@ export async function handleAuthorize(request, env) {
                 'Content-Type': 'text/html; charset=utf-8',
                 'Cache-Control': 'no-store',
                 'X-Frame-Options': 'DENY',
+                'X-Content-Type-Options': 'nosniff',
+                'Referrer-Policy': 'no-referrer',
+                'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
             },
         });
     }
 
     if (request.method === 'POST') {
-        let params;
-        const ct = (request.headers.get('Content-Type') || '').toLowerCase();
-        if (ct.includes('application/json')) {
-            const json = await request.json().catch(() => ({}));
-            params = new URLSearchParams(json);
-        } else {
-            const text = await request.text();
-            params = new URLSearchParams(text);
+        const parsed = await parseOAuthParams(request);
+        if (!parsed.ok) {
+            return jsonResp({ error: parsed.error, error_description: parsed.error_description }, parsed.status);
         }
-
-        const clientId = params.get('client_id') || '';
-        const redirectUri = params.get('redirect_uri') || '';
+        const params = parsed.params;
+        const clientId = (params.get('client_id') || '').trim();
+        const redirectUri = (params.get('redirect_uri') || '').trim();
         const state = params.get('state') || '';
-        const scope = params.get('scope') || 'store:manage';
+        const scope = (params.get('scope') || 'store:manage').slice(0, 128);
         const codeChallenge = params.get('code_challenge') || '';
-        const codeChallengeMethod = params.get('code_challenge_method') || 'S256';
+        const codeChallengeMethod = (params.get('code_challenge_method') || 'S256').toUpperCase();
 
-        if (!redirectUri || !isSafeRedirectUri(redirectUri) || !matchesClientId(clientId, env)) {
+        if (!isSafeRedirectUri(redirectUri) || !(await matchesClientId(clientId, env))) {
             return jsonResp({ error: 'invalid_request', error_description: 'Invalid client_id or redirect_uri.' }, 400);
         }
+        if (state.length > 512 || codeChallenge.length > 256) {
+            return jsonResp({ error: 'invalid_request', error_description: 'Parameter length exceeded.' }, 400);
+        }
+        if (codeChallenge && codeChallengeMethod !== 'S256' && codeChallengeMethod !== 'PLAIN') {
+            return jsonResp({ error: 'invalid_request', error_description: 'Unsupported code_challenge_method.' }, 400);
+        }
+
+        const jti = typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
         const code = await hmacSign(
             {
                 typ: 'code',
+                jti,
                 cid: clientId,
                 ru: redirectUri,
                 sc: scope,
@@ -366,9 +404,6 @@ export async function handleAuthorize(request, env) {
     return jsonResp({ error: 'invalid_request', error_description: 'Method not allowed.' }, 405);
 }
 
-/**
- * POST /api/oauth/token — Validates Client Secret === AGENT_API_KEY and issues stateless Bearer tokens.
- */
 export async function handleToken(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: OAUTH_CORS });
     if (request.method !== 'POST') {
@@ -376,90 +411,88 @@ export async function handleToken(request, env) {
     }
 
     const secret = getSigningSecret(env);
-    if (!secret) {
-        return jsonResp({ error: 'temporarily_unavailable', error_description: 'AGENT_API_KEY not configured.' }, 503);
+    if (getEnvApiKeys(env).length === 0 || !secret) {
+        return jsonResp({ error: 'temporarily_unavailable', error_description: 'OAuth service is disabled.' }, 503);
     }
 
-    let bodyParams = new URLSearchParams();
-    const ct = (request.headers.get('Content-Type') || '').toLowerCase();
-    if (ct.includes('application/json')) {
-        const json = await request.json().catch(() => ({}));
-        for (const [k, v] of Object.entries(json || {})) {
-            if (v !== undefined && v !== null) bodyParams.set(k, String(v));
-        }
-    } else {
-        bodyParams = new URLSearchParams(await request.text());
+    const parsed = await parseOAuthParams(request);
+    if (!parsed.ok) {
+        return jsonResp({ error: parsed.error, error_description: parsed.error_description }, parsed.status);
     }
+    const bodyParams = parsed.params;
 
-    let clientId = bodyParams.get('client_id') || '';
+    let clientId = (bodyParams.get('client_id') || '').trim();
     let clientSecret = bodyParams.get('client_secret') || '';
 
-    // Support HTTP Basic authentication (client_secret_basic) used by Google Gemini & OpenAI.
     const authHeader = request.headers.get('Authorization') || '';
     if (authHeader.toLowerCase().startsWith('basic ')) {
         try {
             const decoded = atob(authHeader.slice(6).trim());
             const sep = decoded.indexOf(':');
             if (sep !== -1) {
-                if (!clientId) clientId = decodeURIComponent(decoded.slice(0, sep));
+                if (!clientId) clientId = decodeURIComponent(decoded.slice(0, sep)).trim();
                 if (!clientSecret) clientSecret = decodeURIComponent(decoded.slice(sep + 1));
             }
         } catch {
-            // Fall through to invalid_client check.
+            return jsonResp({ error: 'invalid_client', error_description: 'Malformed client authentication header.' }, 401);
         }
     }
 
-    if (!matchesClientId(clientId, env) || !matchesClientSecret(clientSecret, env)) {
-        return jsonResp(
-            {
-                error: 'invalid_client',
-                error_description: 'Invalid client_id or client_secret (use your AGENT_API_KEY as Client Secret).',
-            },
-            401
-        );
+    if (!(await matchesClientId(clientId, env)) || !(await matchesClientSecret(clientSecret, env))) {
+        return jsonResp({ error: 'invalid_client', error_description: 'Invalid client credentials.' }, 401);
     }
 
     const grantType = bodyParams.get('grant_type') || '';
-    const scope = bodyParams.get('scope') || 'store:manage';
+    const minVersion = parseInt((env && env.AGENT_MIN_TOKEN_VERSION) || '1', 10) || 1;
+    let scope = (bodyParams.get('scope') || 'store:manage').slice(0, 128);
 
     if (grantType === 'authorization_code') {
         const code = bodyParams.get('code') || '';
-        const redirectUri = bodyParams.get('redirect_uri') || '';
+        const redirectUri = (bodyParams.get('redirect_uri') || '').trim();
         const codeVerifier = bodyParams.get('code_verifier') || '';
 
         const codePayload = await hmacVerify(code, secret, 'rx_code_');
         if (!codePayload || codePayload.expired || codePayload.typ !== 'code') {
             return jsonResp({ error: 'invalid_grant', error_description: 'Authorization code is invalid or expired.' }, 400);
         }
-        if (codePayload.cid !== clientId) {
+        if (!(await timingSafeEqualHash(codePayload.cid, clientId))) {
             return jsonResp({ error: 'invalid_grant', error_description: 'client_id mismatch.' }, 400);
         }
-        if (redirectUri && codePayload.ru && redirectUri !== codePayload.ru) {
+        if (codePayload.ru && redirectUri !== codePayload.ru) {
             return jsonResp({ error: 'invalid_grant', error_description: 'redirect_uri mismatch.' }, 400);
         }
         const pkceOk = await verifyPkce(codeVerifier, codePayload.cc, codePayload.ccm);
         if (!pkceOk) {
             return jsonResp({ error: 'invalid_grant', error_description: 'PKCE code_verifier check failed.' }, 400);
         }
+        const fresh = await consumeCodeJti(codePayload.jti);
+        if (!fresh) {
+            return jsonResp({ error: 'invalid_grant', error_description: 'Authorization code has already been used.' }, 400);
+        }
+        scope = codePayload.sc || scope;
     } else if (grantType === 'refresh_token') {
         const rt = bodyParams.get('refresh_token') || '';
         const rtPayload = await hmacVerify(rt, secret, 'rx_ref_');
         if (!rtPayload || rtPayload.expired || rtPayload.typ !== 'refresh') {
             return jsonResp({ error: 'invalid_grant', error_description: 'Refresh token is invalid or expired.' }, 400);
         }
+        if (!(await timingSafeEqualHash(rtPayload.cid, clientId))) {
+            return jsonResp({ error: 'invalid_grant', error_description: 'client_id mismatch.' }, 400);
+        }
+        scope = rtPayload.sc || scope;
     } else if (grantType === 'client_credentials') {
-        // Secret already verified above against env.AGENT_API_KEY.
+        // Already authenticated via client_secret above.
     } else {
-        return jsonResp({ error: 'unsupported_grant_type', error_description: `Unsupported grant_type: ${grantType}` }, 400);
+        return jsonResp({ error: 'unsupported_grant_type', error_description: 'Unsupported grant_type.' }, 400);
     }
 
     const accessToken = await hmacSign(
-        { typ: 'access', cid: clientId, sc: scope, exp: Date.now() + ACCESS_TTL_SEC * 1000 },
+        { typ: 'access', v: minVersion, cid: clientId, sc: scope, exp: Date.now() + ACCESS_TTL_SEC * 1000 },
         secret,
         'rx_oauth_'
     );
     const refreshToken = await hmacSign(
-        { typ: 'refresh', cid: clientId, sc: scope, exp: Date.now() + REFRESH_TTL_SEC * 1000 },
+        { typ: 'refresh', v: minVersion, cid: clientId, sc: scope, exp: Date.now() + REFRESH_TTL_SEC * 1000 },
         secret,
         'rx_ref_'
     );

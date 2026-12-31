@@ -1,9 +1,10 @@
 // functions/_lib/ai-agent/tools.js
 // Runtime-agnostic store operations shared by REST (/api/agent/*) and MCP (/api/mcp).
-// Safe MVP: supports read, create, partial update, batch sort, order status updates, and SEO. Delete is disabled.
+// 17 Safe Power Tools — ZERO delete operations anywhere.
 
 import { purgeAndWarmup } from '../../api/cache-helper.js';
 import { ensureBrandSchema, autoShareCategoriesForProduct, resolveBrand } from '../brand.js';
+import { isSafeHttpUrl, sanitizeCsvArray } from './http-utils.js';
 
 export const ALLOWED_ORDER_STATUSES = [
     'Pending',
@@ -20,11 +21,12 @@ export const ALLOWED_PAYMENT_STATUSES = [
     'Paid',
 ];
 
+export const ALLOWED_DEL_REWARDS = ['none', 'free', 'amount', 'percent'];
+
 let _prodColsEnsured = false;
 
 async function ensureProductColumns(env) {
     if (_prodColsEnsured || !env?.DB) return;
-    _prodColsEnsured = true;
     const cols = [
         'sort_order INTEGER DEFAULT 0',
         'flash_sale_end TEXT DEFAULT NULL',
@@ -48,6 +50,7 @@ async function ensureProductColumns(env) {
             // Column already exists.
         }
     }
+    _prodColsEnsured = true;
 }
 
 function schedulePurge(ctx, env, origin, urls) {
@@ -80,9 +83,10 @@ function slugifyId(text) {
 
 function assertDb(env) {
     if (!env || !env.DB) {
-        const err = new Error('D1 database binding (DB) is not configured on this runtime.');
+        const err = new Error('Store database is not configured on this runtime.');
         err.status = 500;
         err.code = 'DB_NOT_BOUND';
+        err.expose = true;
         throw err;
     }
 }
@@ -97,6 +101,73 @@ function clampOffset(val) {
     const n = parseInt(String(val ?? 0), 10);
     if (!Number.isFinite(n) || n < 0) return 0;
     return n;
+}
+
+function clampSearch(val, maxLen = 100) {
+    return String(val || '').trim().slice(0, maxLen);
+}
+
+function parseStrictBool(val) {
+    if (typeof val === 'boolean') return val;
+    if (val === 1 || val === '1' || val === 'true') return true;
+    if (val === 0 || val === '0' || val === 'false') return false;
+    return null;
+}
+
+function normalizeGalleryImages(raw) {
+    let arr = raw;
+    if (typeof raw === 'string') {
+        try {
+            arr = JSON.parse(raw);
+        } catch {
+            return { ok: false, error: 'gallery_images must be a JSON array of http(s) URLs.' };
+        }
+    }
+    if (!Array.isArray(arr)) return { ok: false, error: 'gallery_images must be an array of http(s) URLs.' };
+    if (arr.length > 50) return { ok: false, error: 'gallery_images cannot exceed 50 items.' };
+    const out = [];
+    for (const item of arr) {
+        if (typeof item !== 'string' || !isSafeHttpUrl(item)) {
+            return { ok: false, error: 'All gallery_images entries must be valid http:// or https:// URLs.' };
+        }
+        out.push(item.trim());
+    }
+    return { ok: true, value: JSON.stringify(out) };
+}
+
+function normalizeVariants(raw) {
+    let arr = raw;
+    if (typeof raw === 'string') {
+        try {
+            arr = JSON.parse(raw);
+        } catch {
+            return { ok: false, error: 'variants must be a valid JSON array.' };
+        }
+    }
+    if (!Array.isArray(arr)) return { ok: false, error: 'variants must be an array.' };
+    if (arr.length > 100) return { ok: false, error: 'variants cannot exceed 100 entries.' };
+    return { ok: true, value: JSON.stringify(arr) };
+}
+
+function toUtcSqlTimestamp(dateObj) {
+    return dateObj.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function computePromoUsageCount(promoCode, countsMap) {
+    const target = String(promoCode || '').trim().toUpperCase();
+    if (!target) return 0;
+    let total = 0;
+    for (const [rawOrderCode, cnt] of countsMap.entries()) {
+        if (rawOrderCode === target) {
+            total += cnt;
+        } else if (rawOrderCode.startsWith(`${target}|`)) {
+            total += cnt;
+        } else if (rawOrderCode.includes('+')) {
+            const tokens = rawOrderCode.split('+').map((t) => t.split('|')[0].trim());
+            if (tokens.includes(target)) total += cnt;
+        }
+    }
+    return total;
 }
 
 async function buildProductPurgeUrls(env, origin, productId, brandIds = []) {
@@ -157,16 +228,30 @@ function formatProductRow(row, categoryIds = undefined) {
     return out;
 }
 
+function formatOrderRow(o) {
+    return {
+        ...o,
+        cart_total: Number(o.cart_total || 0),
+        delivery_charge: Number(o.delivery_charge || 0),
+        discount: Number(o.discount || 0),
+        subtotal: Number(o.subtotal || 0),
+        addon_total: Number(o.addon_total || 0),
+        promo_discount: Number(o.promo_discount || 0),
+        grand_total: Number(o.grand_total || 0),
+        advance_payable: Number(o.advance_payable || 0),
+        final_total: Number(o.final_total || 0),
+        paid_amount: Number(o.paid_amount || 0),
+        items: parseJsonSafe(o.items, []),
+        addons: parseJsonSafe(o.addons, []),
+    };
+}
+
 export const AGENT_TOOLS = [
     {
         name: 'verify_connection',
-        description: 'Verify API key validity, inspect daily quota usage, store name, and available tools.',
+        description: 'ALWAYS CALL to verify live store connection, API key validity, remaining daily quota, store name, and available tools (use whenever user asks "connected?" or "how many tokens left").',
         scope: 'meta:read',
-        inputSchema: {
-            type: 'object',
-            properties: {},
-            additionalProperties: false,
-        },
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         async execute(_args, ctx) {
             assertDb(ctx.env);
             const row = await ctx.env.DB.prepare('SELECT store_name, currency, site_url FROM settings WHERE id = 1').first().catch(() => null);
@@ -181,30 +266,159 @@ export const AGENT_TOOLS = [
                 scopes: ctx.auth?.scopes || ['*'],
                 quota: ctx.quota || null,
                 runtime: ctx.runtime || 'cf-pages',
+                tools_count: AGENT_TOOLS.length,
                 tools: AGENT_TOOLS.map((t) => ({ name: t.name, scope: t.scope })),
             };
         },
     },
     {
-        name: 'list_categories',
-        description: 'List active store categories with their IDs (call before creating/updating products with categories).',
-        scope: 'catalog:read',
+        name: 'get_store_analytics',
+        description: 'Store Action: Get live sales KPIs (today & 7-day orders/revenue excluding cancelled, pending orders, active/inactive/featured products, pending reviews, and top categories).',
+        scope: 'orders:read',
         inputSchema: {
             type: 'object',
-            properties: {},
+            properties: {
+                tz_offset_hours: { type: 'integer', minimum: -12, maximum: 14, default: 6, description: 'Timezone offset from UTC (6 = Asia/Dhaka).' },
+                top_categories_limit: { type: 'integer', minimum: 1, maximum: 20, default: 5 },
+                brand_id: { type: 'string', description: 'Optional brand ID filter, or "main" for main store only.' },
+            },
             additionalProperties: false,
         },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            await ensureBrandSchema(ctx.env);
+            const rawTz = parseInt(String(args.tz_offset_hours ?? 6), 10);
+            const tzOffset = Number.isFinite(rawTz) ? Math.max(-12, Math.min(14, rawTz)) : 6;
+            const catLimit = clampLimit(args.top_categories_limit, 5, 20);
+            const brandId = args.brand_id ? String(args.brand_id).trim() : '';
+
+            // Compute UTC boundaries matching SQLite CURRENT_TIMESTAMP ('YYYY-MM-DD HH:MM:SS').
+            const nowMs = Date.now();
+            const shifted = new Date(nowMs + tzOffset * 3600 * 1000);
+            const todayStartLocalMs = Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate());
+            const todayStartUtc = toUtcSqlTimestamp(new Date(todayStartLocalMs - tzOffset * 3600 * 1000));
+            const sevenDaysStartUtc = toUtcSqlTimestamp(new Date(todayStartLocalMs - 6 * 86400 * 1000 - tzOffset * 3600 * 1000));
+
+            let orderWhere = '';
+            const orderExtra = [];
+            let prodWhere = '';
+            const prodExtra = [];
+            if (brandId === 'main') {
+                orderWhere = `WHERE (brand_id IS NULL OR brand_id = '')`;
+                prodWhere = `WHERE (brand_id IS NULL OR brand_id = '')`;
+            } else if (brandId) {
+                orderWhere = `WHERE brand_id = ?`;
+                orderExtra.push(brandId);
+                prodWhere = `WHERE brand_id = ?`;
+                prodExtra.push(brandId);
+            }
+
+            const orderSql = `
+                SELECT
+                    COUNT(CASE WHEN datetime(created_at) >= datetime(?) AND LOWER(COALESCE(status, '')) != 'cancelled' THEN 1 END) AS today_orders,
+                    COALESCE(SUM(CASE WHEN datetime(created_at) >= datetime(?) AND LOWER(COALESCE(status, '')) != 'cancelled' THEN COALESCE(grand_total, 0) ELSE 0 END), 0) AS today_revenue,
+                    COUNT(CASE WHEN datetime(created_at) >= datetime(?) AND LOWER(COALESCE(status, '')) = 'cancelled' THEN 1 END) AS today_cancelled,
+                    COUNT(CASE WHEN datetime(created_at) >= datetime(?) AND LOWER(COALESCE(status, '')) != 'cancelled' THEN 1 END) AS last_7d_orders,
+                    COALESCE(SUM(CASE WHEN datetime(created_at) >= datetime(?) AND LOWER(COALESCE(status, '')) != 'cancelled' THEN COALESCE(grand_total, 0) ELSE 0 END), 0) AS last_7d_revenue,
+                    COUNT(CASE WHEN datetime(created_at) >= datetime(?) AND LOWER(COALESCE(status, '')) = 'cancelled' THEN 1 END) AS last_7d_cancelled,
+                    COUNT(CASE WHEN LOWER(COALESCE(status, '')) = 'pending' THEN 1 END) AS pending_orders,
+                    COUNT(*) AS total_orders
+                FROM orders ${orderWhere}`;
+            const orderBinds = [todayStartUtc, todayStartUtc, todayStartUtc, sevenDaysStartUtc, sevenDaysStartUtc, sevenDaysStartUtc, ...orderExtra];
+
+            const prodSql = `
+                SELECT
+                    COUNT(CASE WHEN is_active = 1 THEN 1 END) AS active_products,
+                    COUNT(CASE WHEN COALESCE(is_active, 0) = 0 THEN 1 END) AS inactive_products,
+                    COUNT(CASE WHEN is_active = 1 AND is_featured = 1 THEN 1 END) AS featured_products,
+                    COUNT(*) AS total_products
+                FROM products ${prodWhere}`;
+
+            const catSql = `
+                SELECT c.id, c.name,
+                    COUNT(CASE WHEN p.is_active = 1 THEN 1 END) AS active_product_count,
+                    COUNT(p.id) AS total_product_count
+                FROM categories c
+                LEFT JOIN product_categories pc ON pc.category_id = c.id
+                LEFT JOIN products p ON p.id = pc.product_id
+                WHERE c.is_active = 1
+                GROUP BY c.id, c.name
+                ORDER BY active_product_count DESC, c.name ASC
+                LIMIT ?`;
+
+            const revSql = `SELECT COUNT(*) AS pending_reviews FROM reviews WHERE COALESCE(is_approved, 0) = 0`;
+            const settingsSql = `SELECT store_name, currency FROM settings WHERE id = 1`;
+
+            let orderRow, prodRow, catRes, revRow, settingsRow;
+            try {
+                const batch = await ctx.env.DB.batch([
+                    ctx.env.DB.prepare(orderSql).bind(...orderBinds),
+                    ctx.env.DB.prepare(prodSql).bind(...prodExtra),
+                    ctx.env.DB.prepare(catSql).bind(catLimit),
+                    ctx.env.DB.prepare(revSql),
+                    ctx.env.DB.prepare(settingsSql),
+                ]);
+                orderRow = batch[0]?.results?.[0] || {};
+                prodRow = batch[1]?.results?.[0] || {};
+                catRes = batch[2]?.results || [];
+                revRow = batch[3]?.results?.[0] || {};
+                settingsRow = batch[4]?.results?.[0] || {};
+            } catch {
+                // Fallback without brand_id filter for older schemas.
+                orderRow = await ctx.env.DB.prepare(orderSql.replace(orderWhere, '')).bind(todayStartUtc, todayStartUtc, todayStartUtc, sevenDaysStartUtc, sevenDaysStartUtc, sevenDaysStartUtc).first().catch(() => ({}));
+                prodRow = await ctx.env.DB.prepare(prodSql.replace(prodWhere, '')).first().catch(() => ({}));
+                catRes = (await ctx.env.DB.prepare(catSql).bind(catLimit).all().catch(() => ({ results: [] }))).results || [];
+                revRow = await ctx.env.DB.prepare(revSql).first().catch(() => ({}));
+                settingsRow = await ctx.env.DB.prepare(settingsSql).first().catch(() => ({}));
+            }
+
+            return {
+                ok: true,
+                store_name: settingsRow?.store_name || '',
+                currency: settingsRow?.currency || '৳',
+                tz_offset_hours: tzOffset,
+                today: {
+                    orders: Number(orderRow.today_orders || 0),
+                    revenue: Number(orderRow.today_revenue || 0),
+                    cancelled: Number(orderRow.today_cancelled || 0),
+                },
+                last_7_days: {
+                    orders: Number(orderRow.last_7d_orders || 0),
+                    revenue: Number(orderRow.last_7d_revenue || 0),
+                    cancelled: Number(orderRow.last_7d_cancelled || 0),
+                },
+                pending_orders: Number(orderRow.pending_orders || 0),
+                total_orders: Number(orderRow.total_orders || 0),
+                pending_reviews: Number(revRow.pending_reviews || 0),
+                products: {
+                    active: Number(prodRow.active_products || 0),
+                    inactive: Number(prodRow.inactive_products || 0),
+                    featured: Number(prodRow.featured_products || 0),
+                    total: Number(prodRow.total_products || 0),
+                },
+                top_categories: catRes.map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    active_product_count: Number(c.active_product_count || 0),
+                    total_product_count: Number(c.total_product_count || 0),
+                })),
+                generated_at: new Date().toISOString(),
+            };
+        },
+    },
+    {
+        name: 'list_categories',
+        description: 'Store Action: List active store categories with their IDs (always call before creating/updating products with categories).',
+        scope: 'catalog:read',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         async execute(_args, ctx) {
             assertDb(ctx.env);
             await ensureBrandSchema(ctx.env);
             const res = await ctx.env.DB.prepare(
                 'SELECT id, name, icon_url, sort_order, is_active, brand_id FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC'
-            ).all().catch(async () => {
-                // Fallback if brand_id column is unavailable on older schema.
-                return ctx.env.DB.prepare(
-                    'SELECT id, name, icon_url, sort_order, is_active FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC'
-                ).all();
-            });
+            ).all().catch(async () => ctx.env.DB.prepare(
+                'SELECT id, name, icon_url, sort_order, is_active FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, name ASC'
+            ).all());
             const categories = (res?.results || []).map((c) => ({
                 id: c.id,
                 name: c.name,
@@ -218,7 +432,7 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_products',
-        description: 'Search, filter, and paginate store products.',
+        description: 'Store Action: Search, filter, and paginate live store products (English or Bangla queries).',
         scope: 'catalog:read',
         inputSchema: {
             type: 'object',
@@ -239,8 +453,9 @@ export const AGENT_TOOLS = [
 
             const where = [];
             const params = [];
-            if (args.search) {
-                const q = `%${String(args.search).trim()}%`;
+            const search = clampSearch(args.search);
+            if (search) {
+                const q = `%${search}%`;
                 where.push('(p.name LIKE ? OR p.sku LIKE ? OR p.slug LIKE ? OR p.tags LIKE ?)');
                 params.push(q, q, q, q);
             }
@@ -248,13 +463,13 @@ export const AGENT_TOOLS = [
                 where.push('EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id = p.id AND pc.category_id = ?)');
                 params.push(String(args.category_id).trim());
             }
-            if (typeof args.is_active === 'boolean') {
-                where.push('p.is_active = ?');
-                params.push(args.is_active ? 1 : 0);
+            if (args.is_active !== undefined) {
+                const b = parseStrictBool(args.is_active);
+                if (b !== null) { where.push('p.is_active = ?'); params.push(b ? 1 : 0); }
             }
-            if (typeof args.is_featured === 'boolean') {
-                where.push('p.is_featured = ?');
-                params.push(args.is_featured ? 1 : 0);
+            if (args.is_featured !== undefined) {
+                const b = parseStrictBool(args.is_featured);
+                if (b !== null) { where.push('p.is_featured = ?'); params.push(b ? 1 : 0); }
             }
 
             const sortMap = {
@@ -279,13 +494,11 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'get_product',
-        description: 'Fetch full details of a single product by id, slug, or sku.',
+        description: 'Store Action: Fetch full details of a single live product by id, slug, or sku.',
         scope: 'catalog:read',
         inputSchema: {
             type: 'object',
-            properties: {
-                id: { type: 'string', description: 'Product ID, slug, or SKU' },
-            },
+            properties: { id: { type: 'string', description: 'Product ID, slug, or SKU' } },
             required: ['id'],
             additionalProperties: false,
         },
@@ -293,25 +506,20 @@ export const AGENT_TOOLS = [
             assertDb(ctx.env);
             await ensureProductColumns(ctx.env);
             const key = String(args.id || '').trim();
-            if (!key) {
-                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Product id is required.' };
-            }
+            if (!key) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Product id is required.' };
             const row = await ctx.env.DB.prepare(
                 'SELECT * FROM products WHERE id = ? OR slug = ? OR sku = ? LIMIT 1'
             ).bind(key, key, key).first();
-            if (!row) {
-                return { ok: false, status: 404, code: 'NOT_FOUND', error: `Product "${key}" not found.` };
-            }
+            if (!row) return { ok: false, status: 404, code: 'NOT_FOUND', error: `Product "${key}" not found.` };
             const catRes = await ctx.env.DB.prepare(
                 'SELECT category_id FROM product_categories WHERE product_id = ?'
             ).bind(row.id).all().catch(() => ({ results: [] }));
-            const categoryIds = (catRes?.results || []).map((c) => c.category_id);
-            return { ok: true, product: formatProductRow(row, categoryIds) };
+            return { ok: true, product: formatProductRow(row, (catRes?.results || []).map((c) => c.category_id)) };
         },
     },
     {
         name: 'create_product',
-        description: 'Create a new product in the catalog. Validates name and non-negative base_price, assigns categories, and purges storefront cache.',
+        description: 'Store Action: Create and publish a new live product in the store catalog. Validates name, base_price >= 0, http(s) media URLs, assigns categories, and purges cache.',
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -348,11 +556,47 @@ export const AGENT_TOOLS = [
 
             const name = String(args.name || '').trim();
             const basePrice = Number(args.base_price);
-            if (!name) {
-                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Product name is required.' };
-            }
+            if (!name) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Product name is required.' };
             if (!Number.isFinite(basePrice) || basePrice < 0) {
                 return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'base_price must be a number >= 0.' };
+            }
+
+            let flashSalePrice = 0;
+            if (args.flash_sale_price !== undefined) {
+                const fsp = Number(args.flash_sale_price);
+                if (!Number.isFinite(fsp) || fsp < 0) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'flash_sale_price must be a number >= 0.' };
+                }
+                flashSalePrice = fsp;
+            }
+
+            let galleryStr = '[]';
+            if (args.gallery_images !== undefined) {
+                const gal = normalizeGalleryImages(args.gallery_images);
+                if (!gal.ok) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: gal.error };
+                galleryStr = gal.value;
+            }
+
+            let variantsStr = '[]';
+            if (args.variants !== undefined) {
+                const vr = normalizeVariants(args.variants);
+                if (!vr.ok) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: vr.error };
+                variantsStr = vr.value;
+            }
+
+            let videoUrl = '';
+            if (args.video_url !== undefined && String(args.video_url).trim() !== '') {
+                if (!isSafeHttpUrl(String(args.video_url))) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'video_url must be a valid http:// or https:// URL.' };
+                }
+                videoUrl = String(args.video_url).trim();
+            }
+
+            let catIds = [];
+            if (args.category_ids !== undefined) {
+                const sanitized = sanitizeCsvArray(args.category_ids, 30);
+                if (!sanitized) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'category_ids must be an array (max 30).' };
+                catIds = sanitized;
             }
 
             let productId = args.id ? slugifyId(args.id) : '';
@@ -360,28 +604,24 @@ export const AGENT_TOOLS = [
                 if (args.sku && String(args.sku).trim() !== '') {
                     productId = slugifyId(args.sku);
                     const existing = await ctx.env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(productId).first().catch(() => null);
-                    if (existing) productId = `${productId}-${Math.floor(100 + Math.random() * 900)}`;
+                    if (existing) productId = `${productId}-${Date.now().toString(36).slice(-4)}`;
                 } else {
-                    const maxRes = await ctx.env.DB.prepare("SELECT id FROM products WHERE id LIKE 'prod_%'").all();
-                    let maxNum = 0;
-                    for (const row of maxRes?.results || []) {
-                        const n = parseInt(String(row.id).replace('prod_', ''), 10);
-                        if (!isNaN(n) && n > maxNum) maxNum = n;
-                    }
-                    productId = `prod_${maxNum + 1}`;
+                    productId = `prod_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
                 }
             }
 
             const brandId = args.brand_id && String(args.brand_id).trim() !== '' ? String(args.brand_id).trim() : null;
-            const showOnMain = brandId && args.show_on_main ? 1 : 0;
-            const flashSalePrice = args.flash_sale_price !== undefined ? Math.max(0, Number(args.flash_sale_price) || 0) : 0;
-            const isActive = args.is_active === undefined ? 1 : (args.is_active ? 1 : 0);
-            const isFeatured = args.is_featured ? 1 : 0;
+            const showOnMainBool = args.show_on_main === undefined ? false : parseStrictBool(args.show_on_main);
+            if (showOnMainBool === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'show_on_main must be boolean.' };
+            const isActiveBool = args.is_active === undefined ? true : parseStrictBool(args.is_active);
+            if (isActiveBool === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_active must be boolean.' };
+            const isFeaturedBool = args.is_featured === undefined ? false : parseStrictBool(args.is_featured);
+            if (isFeaturedBool === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_featured must be boolean.' };
+
+            const showOnMain = brandId && showOnMainBool ? 1 : 0;
             const sortOrder = Number.isFinite(Number(args.sort_order)) ? parseInt(String(args.sort_order), 10) : 0;
             const tags = String(args.tags || '');
             const seoKeywords = String(args.seo_keywords || tags);
-            const galleryStr = typeof args.gallery_images === 'string' ? args.gallery_images : JSON.stringify(args.gallery_images || []);
-            const variantsStr = typeof args.variants === 'string' ? args.variants : JSON.stringify(args.variants || []);
 
             await ctx.env.DB.prepare(`
                 INSERT INTO products (
@@ -392,38 +632,18 @@ export const AGENT_TOOLS = [
                     brand_id, show_on_main, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             `).bind(
-                productId,
-                name,
-                String(args.description || ''),
-                basePrice,
-                flashSalePrice,
-                args.flash_sale_end || null,
-                galleryStr,
-                String(args.video_url || ''),
-                args.sku ? String(args.sku).trim() : null,
-                variantsStr,
-                isActive,
-                isFeatured,
-                sortOrder,
-                tags,
-                seoKeywords,
-                String(args.seo_title || ''),
-                String(args.seo_description || ''),
-                args.slug ? slugifyId(args.slug) : '',
-                brandId,
-                showOnMain
+                productId, name, String(args.description || ''), basePrice, flashSalePrice, args.flash_sale_end || null,
+                galleryStr, videoUrl, args.sku ? String(args.sku).trim() : null, variantsStr,
+                isActiveBool ? 1 : 0, isFeaturedBool ? 1 : 0, sortOrder,
+                tags, seoKeywords, String(args.seo_title || ''), String(args.seo_description || ''),
+                args.slug ? slugifyId(args.slug) : '', brandId, showOnMain
             ).run();
 
-            if (Array.isArray(args.category_ids) && args.category_ids.length > 0) {
-                const catIds = [...new Set(args.category_ids.map((c) => String(c).trim()).filter(Boolean))];
-                if (catIds.length) {
-                    await ctx.env.DB.batch(
-                        catIds.map((cid) =>
-                            ctx.env.DB.prepare('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)').bind(productId, cid)
-                        )
-                    );
-                    await autoShareCategoriesForProduct(ctx.env, catIds, brandId, showOnMain);
-                }
+            if (catIds.length > 0) {
+                await ctx.env.DB.batch(
+                    catIds.map((cid) => ctx.env.DB.prepare('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)').bind(productId, cid))
+                );
+                await autoShareCategoriesForProduct(ctx.env, catIds, brandId, showOnMain);
             }
 
             const purgeUrls = await buildProductPurgeUrls(ctx.env, ctx.origin, productId, [brandId]);
@@ -440,7 +660,7 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'update_product',
-        description: 'Partially update an existing product. Only fields provided in the payload are modified so existing images/variants are preserved.',
+        description: 'Store Action: Partially update an existing live product. Requires exact id. Only provided fields change so images/variants/category_ids are preserved.',
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -476,20 +696,13 @@ export const AGENT_TOOLS = [
             await ensureProductColumns(ctx.env);
 
             const id = String(args.id || '').trim();
-            if (!id) {
-                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Product id is required.' };
-            }
+            if (!id) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Product id is required.' };
             const existing = await ctx.env.DB.prepare('SELECT id, brand_id, show_on_main FROM products WHERE id = ?').bind(id).first();
-            if (!existing) {
-                return { ok: false, status: 404, code: 'NOT_FOUND', error: `Product "${id}" not found.` };
-            }
+            if (!existing) return { ok: false, status: 404, code: 'NOT_FOUND', error: `Product "${id}" not found.` };
 
             const sets = [];
             const params = [];
-            const assign = (col, val) => {
-                sets.push(`${col} = ?`);
-                params.push(val);
-            };
+            const assign = (col, val) => { sets.push(`${col} = ?`); params.push(val); };
 
             if (args.name !== undefined) {
                 const nm = String(args.name).trim();
@@ -502,19 +715,41 @@ export const AGENT_TOOLS = [
                 if (!Number.isFinite(bp) || bp < 0) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'base_price must be >= 0.' };
                 assign('base_price', bp);
             }
-            if (args.flash_sale_price !== undefined) assign('flash_sale_price', Math.max(0, Number(args.flash_sale_price) || 0));
+            if (args.flash_sale_price !== undefined) {
+                const fsp = Number(args.flash_sale_price);
+                if (!Number.isFinite(fsp) || fsp < 0) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'flash_sale_price must be >= 0.' };
+                assign('flash_sale_price', fsp);
+            }
             if (args.flash_sale_end !== undefined) assign('flash_sale_end', args.flash_sale_end || null);
             if (args.sku !== undefined) assign('sku', args.sku ? String(args.sku).trim() : null);
             if (args.slug !== undefined) assign('slug', args.slug ? slugifyId(args.slug) : '');
             if (args.gallery_images !== undefined) {
-                assign('gallery_images', typeof args.gallery_images === 'string' ? args.gallery_images : JSON.stringify(args.gallery_images || []));
+                const gal = normalizeGalleryImages(args.gallery_images);
+                if (!gal.ok) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: gal.error };
+                assign('gallery_images', gal.value);
             }
             if (args.variants !== undefined) {
-                assign('variants', typeof args.variants === 'string' ? args.variants : JSON.stringify(args.variants || []));
+                const vr = normalizeVariants(args.variants);
+                if (!vr.ok) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: vr.error };
+                assign('variants', vr.value);
             }
-            if (args.video_url !== undefined) assign('video_url', String(args.video_url || ''));
-            if (args.is_active !== undefined) assign('is_active', args.is_active ? 1 : 0);
-            if (args.is_featured !== undefined) assign('is_featured', args.is_featured ? 1 : 0);
+            if (args.video_url !== undefined) {
+                const vu = String(args.video_url || '').trim();
+                if (vu && !isSafeHttpUrl(vu)) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'video_url must be a valid http:// or https:// URL.' };
+                }
+                assign('video_url', vu);
+            }
+            if (args.is_active !== undefined) {
+                const b = parseStrictBool(args.is_active);
+                if (b === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_active must be boolean.' };
+                assign('is_active', b ? 1 : 0);
+            }
+            if (args.is_featured !== undefined) {
+                const b = parseStrictBool(args.is_featured);
+                if (b === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_featured must be boolean.' };
+                assign('is_featured', b ? 1 : 0);
+            }
             if (args.sort_order !== undefined) assign('sort_order', parseInt(String(args.sort_order), 10) || 0);
             if (args.tags !== undefined) assign('tags', String(args.tags || ''));
             if (args.seo_title !== undefined) assign('seo_title', String(args.seo_title || ''));
@@ -528,29 +763,29 @@ export const AGENT_TOOLS = [
             }
             let nextShowOnMain = existing.show_on_main;
             if (args.show_on_main !== undefined) {
-                nextShowOnMain = nextBrandId && args.show_on_main ? 1 : 0;
+                const b = parseStrictBool(args.show_on_main);
+                if (b === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'show_on_main must be boolean.' };
+                nextShowOnMain = nextBrandId && b ? 1 : 0;
                 assign('show_on_main', nextShowOnMain);
             }
 
-            if (sets.length > 0) {
-                await ctx.env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).bind(...params, id).run();
-            }
-
-            if (Array.isArray(args.category_ids)) {
+            if (args.category_ids !== undefined) {
+                const catIds = sanitizeCsvArray(args.category_ids, 30);
+                if (!catIds) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'category_ids must be an array (max 30).' };
                 await ctx.env.DB.prepare('DELETE FROM product_categories WHERE product_id = ?').bind(id).run();
-                const catIds = [...new Set(args.category_ids.map((c) => String(c).trim()).filter(Boolean))];
                 if (catIds.length) {
                     await ctx.env.DB.batch(
-                        catIds.map((cid) =>
-                            ctx.env.DB.prepare('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)').bind(id, cid)
-                        )
+                        catIds.map((cid) => ctx.env.DB.prepare('INSERT OR IGNORE INTO product_categories (product_id, category_id) VALUES (?, ?)').bind(id, cid))
                     );
                     await autoShareCategoriesForProduct(ctx.env, catIds, nextBrandId, nextShowOnMain);
                 }
             }
 
-            if (sets.length === 0 && !Array.isArray(args.category_ids)) {
+            if (sets.length === 0 && args.category_ids === undefined) {
                 return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'No updatable fields provided.' };
+            }
+            if (sets.length > 0) {
+                await ctx.env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).bind(...params, id).run();
             }
 
             const purgeUrls = await buildProductPurgeUrls(ctx.env, ctx.origin, id, [existing.brand_id, nextBrandId]);
@@ -559,14 +794,113 @@ export const AGENT_TOOLS = [
             return {
                 ok: true,
                 id,
-                updated_fields: sets.map((s) => s.split(' = ')[0]).concat(Array.isArray(args.category_ids) ? ['category_ids'] : []),
+                updated_fields: sets.map((s) => s.split(' = ')[0]).concat(args.category_ids !== undefined ? ['category_ids'] : []),
                 message: 'Product updated and cache purge scheduled.',
             };
         },
     },
     {
+        name: 'bulk_update_products',
+        description: 'Store Action: Batch update base_price, flash_sale_price (discount amount), is_active, or is_featured for up to 50 products in 1 call.',
+        scope: 'catalog:write',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                items: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 50,
+                    items: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string' },
+                            base_price: { type: 'number', minimum: 0 },
+                            flash_sale_price: { type: 'number', minimum: 0, description: 'Discount amount subtracted from base_price.' },
+                            is_active: { type: 'boolean' },
+                            is_featured: { type: 'boolean' },
+                        },
+                        required: ['id'],
+                        additionalProperties: false,
+                    },
+                },
+            },
+            required: ['items'],
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            await ensureBrandSchema(ctx.env);
+            const items = Array.isArray(args.items) ? args.items : [];
+            if (items.length === 0 || items.length > 50) {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'items must contain between 1 and 50 entries.' };
+            }
+
+            const validItems = [];
+            for (const item of items) {
+                const id = String(item?.id || '').trim();
+                if (!id) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Each item requires a non-empty id.' };
+                const bp = item.base_price !== undefined ? Number(item.base_price) : undefined;
+                const fsp = item.flash_sale_price !== undefined ? Number(item.flash_sale_price) : undefined;
+                if (bp !== undefined && (!Number.isFinite(bp) || bp < 0)) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Invalid base_price for "${id}".` };
+                }
+                if (fsp !== undefined && (!Number.isFinite(fsp) || fsp < 0)) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Invalid flash_sale_price for "${id}".` };
+                }
+                if (bp !== undefined && fsp !== undefined && fsp >= bp && bp > 0) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `flash_sale_price (discount) for "${id}" must be less than base_price.` };
+                }
+                const act = item.is_active !== undefined ? parseStrictBool(item.is_active) : undefined;
+                const feat = item.is_featured !== undefined ? parseStrictBool(item.is_featured) : undefined;
+                if (act === null || feat === null) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Boolean fields must be true/false for "${id}".` };
+                }
+                if (bp === undefined && fsp === undefined && act === undefined && feat === undefined) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `No updatable fields provided for "${id}".` };
+                }
+                validItems.push({ id, bp, fsp, act, feat });
+            }
+
+            const ids = [...new Set(validItems.map((x) => x.id))];
+            const placeholders = ids.map(() => '?').join(', ');
+            const foundRes = await ctx.env.DB.prepare(
+                `SELECT id, brand_id FROM products WHERE id IN (${placeholders})`
+            ).bind(...ids).all().catch(async () => ctx.env.DB.prepare(`SELECT id FROM products WHERE id IN (${placeholders})`).bind(...ids).all());
+
+            const foundMap = new Map((foundRes?.results || []).map((r) => [r.id, r.brand_id || null]));
+            const missingIds = ids.filter((id) => !foundMap.has(id));
+            const stmts = [];
+            const touchedBrands = [];
+            for (const x of validItems) {
+                if (!foundMap.has(x.id)) continue;
+                const sets = [];
+                const params = [];
+                if (x.bp !== undefined) { sets.push('base_price = ?'); params.push(x.bp); }
+                if (x.fsp !== undefined) { sets.push('flash_sale_price = ?'); params.push(x.fsp); }
+                if (x.act !== undefined) { sets.push('is_active = ?'); params.push(x.act ? 1 : 0); }
+                if (x.feat !== undefined) { sets.push('is_featured = ?'); params.push(x.feat ? 1 : 0); }
+                stmts.push(ctx.env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).bind(...params, x.id));
+                const b = foundMap.get(x.id);
+                if (b) touchedBrands.push(b);
+            }
+
+            if (stmts.length === 0) {
+                return { ok: false, status: 404, code: 'NOT_FOUND', error: 'None of the provided product IDs exist.', missing_ids: missingIds };
+            }
+            await ctx.env.DB.batch(stmts);
+            const purgeUrls = await buildProductPurgeUrls(ctx.env, ctx.origin, null, touchedBrands);
+            schedulePurge(ctx, ctx.env, ctx.origin, purgeUrls);
+            return {
+                ok: true,
+                updated_count: stmts.length,
+                missing_ids: missingIds,
+                message: 'Bulk product update completed and cache purge scheduled.',
+            };
+        },
+    },
+    {
         name: 'sort_products',
-        description: 'Batch update sort_order and/or is_featured for up to 100 products in a single request (saves daily quota).',
+        description: 'Store Action: Batch reorder sort_order and/or is_featured for up to 100 live products in 1 API call (saves daily quota).',
         scope: 'catalog:write',
         inputSchema: {
             type: 'object',
@@ -608,16 +942,14 @@ export const AGENT_TOOLS = [
                     params.push(parseInt(String(item.sort_order), 10) || 0);
                 }
                 if (item.is_featured !== undefined) {
-                    sets.push('is_featured = ?');
-                    params.push(item.is_featured ? 1 : 0);
+                    const b = parseStrictBool(item.is_featured);
+                    if (b !== null) { sets.push('is_featured = ?'); params.push(b ? 1 : 0); }
                 }
                 if (sets.length) {
                     stmts.push(ctx.env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).bind(...params, id));
                 }
             }
-            if (stmts.length === 0) {
-                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'No valid sort updates provided.' };
-            }
+            if (stmts.length === 0) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'No valid sort updates provided.' };
             await ctx.env.DB.batch(stmts);
             schedulePurge(ctx, ctx.env, ctx.origin, [`${ctx.origin}/`, `${ctx.origin}/shop`, `${ctx.origin}/api/public-data`]);
             return { ok: true, updated_count: stmts.length, message: 'Batch product sort completed.' };
@@ -625,7 +957,7 @@ export const AGENT_TOOLS = [
     },
     {
         name: 'list_orders',
-        description: 'List recent customer orders with optional status, payment_status, phone, or search filters.',
+        description: 'Store Action: List live customer orders with optional status, payment_status, phone, or search filters.',
         scope: 'orders:read',
         inputSchema: {
             type: 'object',
@@ -643,20 +975,13 @@ export const AGENT_TOOLS = [
             assertDb(ctx.env);
             const where = [];
             const params = [];
-            if (args.status) {
-                where.push('status = ?');
-                params.push(String(args.status));
-            }
-            if (args.payment_status) {
-                where.push('payment_status = ?');
-                params.push(String(args.payment_status));
-            }
-            if (args.phone) {
-                where.push('customer_phone LIKE ?');
-                params.push(`%${String(args.phone).trim()}%`);
-            }
-            if (args.search) {
-                const q = `%${String(args.search).trim()}%`;
+            if (args.status) { where.push('status = ?'); params.push(String(args.status)); }
+            if (args.payment_status) { where.push('payment_status = ?'); params.push(String(args.payment_status)); }
+            const phone = clampSearch(args.phone, 32);
+            if (phone) { where.push('customer_phone LIKE ?'); params.push(`%${phone}%`); }
+            const search = clampSearch(args.search);
+            if (search) {
+                const q = `%${search}%`;
                 where.push('(id LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?)');
                 params.push(q, q, q);
             }
@@ -664,7 +989,7 @@ export const AGENT_TOOLS = [
             const offset = clampOffset(args.offset);
             const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
             const res = await ctx.env.DB.prepare(
-                `SELECT id, customer_name, customer_phone, customer_email, division, district, upazila, address, grand_total, payment_method, payment_status, payment_trx_id, status, promo_code, items, created_at FROM orders ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`
+                `SELECT id, customer_name, customer_phone, customer_email, division, district, upazila, address, grand_total, payment_method, payment_status, payment_trx_id, status, promo_code, items, created_at FROM orders ${whereSql} ORDER BY datetime(created_at) DESC LIMIT ? OFFSET ?`
             ).bind(...params, limit, offset).all();
             const orders = (res?.results || []).map((o) => ({
                 ...o,
@@ -675,8 +1000,66 @@ export const AGENT_TOOLS = [
         },
     },
     {
+        name: 'get_order',
+        description: 'Store Action: Get full details of a single order by exact order id or latest matching customer phone.',
+        scope: 'orders:read',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'string', description: 'Exact order ID.' },
+                phone: { type: 'string', description: 'Customer phone (returns latest matching order when id is omitted).' },
+            },
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            await ensureBrandSchema(ctx.env);
+            const id = String(args.id || '').trim();
+            const phoneRaw = String(args.phone || '').trim();
+            if (!id && !phoneRaw) {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide either order id or phone.' };
+            }
+
+            const baseCols = `id, customer_name, customer_phone, customer_email, division, district, upazila, address,
+                cart_total, delivery_charge, discount, subtotal, addon_total, promo_code, promo_discount,
+                grand_total, advance_payable, final_total, paid_amount, payment_method, payment_status,
+                payment_trx_id, payment_sender, transaction_id, status, verify_note, verified_by, verified_at,
+                order_type, items, addons, created_at`;
+
+            let row = null;
+            if (id) {
+                row = await ctx.env.DB.prepare(`SELECT ${baseCols}, brand_id, order_group_id FROM orders WHERE id = ? LIMIT 1`)
+                    .bind(id).first().catch(async () => ctx.env.DB.prepare(`SELECT ${baseCols} FROM orders WHERE id = ? LIMIT 1`).bind(id).first());
+            } else {
+                const digits = phoneRaw.replace(/\D+/g, '');
+                if (digits.length < 6) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Phone must contain at least 6 digits.' };
+                }
+                const needle = `%${digits.length >= 10 ? digits.slice(-10) : digits}%`;
+                const phoneWhere = `REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(customer_phone, ''), ' ', ''), '-', ''), '+', ''), '(', '') LIKE ?`;
+                row = await ctx.env.DB.prepare(`SELECT ${baseCols}, brand_id, order_group_id FROM orders WHERE ${phoneWhere} ORDER BY datetime(created_at) DESC, rowid DESC LIMIT 1`)
+                    .bind(needle).first().catch(async () => ctx.env.DB.prepare(`SELECT ${baseCols} FROM orders WHERE ${phoneWhere} ORDER BY datetime(created_at) DESC, rowid DESC LIMIT 1`).bind(needle).first());
+            }
+
+            if (!row) return { ok: false, status: 404, code: 'NOT_FOUND', error: 'Order not found.' };
+
+            // Best-effort optional late-migrated columns (never fail base order lookup).
+            let extras = {};
+            try {
+                const extRow = await ctx.env.DB.prepare(
+                    'SELECT payment_proof, secondary_phone, courier_name, tracking_number, tracking_url, admin_note, cancel_reason, fraud_risk_level FROM orders WHERE id = ? LIMIT 1'
+                ).bind(row.id).first();
+                if (extRow) extras = extRow;
+            } catch {
+                // Optional columns not present on this database.
+            }
+
+            return { ok: true, order: { ...formatOrderRow(row), ...extras } };
+        },
+    },
+    {
         name: 'update_order',
-        description: 'Update order status, payment_status, payment_trx_id, or verify_note. Deleting orders is prohibited.',
+        description: 'Store Action: Update live order status, payment_status, payment_trx_id, or verify_note. Deleting orders is prohibited.',
         scope: 'orders:write',
         inputSchema: {
             type: 'object',
@@ -693,13 +1076,9 @@ export const AGENT_TOOLS = [
         async execute(args = {}, ctx) {
             assertDb(ctx.env);
             const id = String(args.id || '').trim();
-            if (!id) {
-                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Order id is required.' };
-            }
+            if (!id) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Order id is required.' };
             const existing = await ctx.env.DB.prepare('SELECT id FROM orders WHERE id = ?').bind(id).first();
-            if (!existing) {
-                return { ok: false, status: 404, code: 'NOT_FOUND', error: `Order "${id}" not found.` };
-            }
+            if (!existing) return { ok: false, status: 404, code: 'NOT_FOUND', error: `Order "${id}" not found.` };
 
             const sets = [];
             const params = [];
@@ -707,39 +1086,378 @@ export const AGENT_TOOLS = [
                 if (!ALLOWED_ORDER_STATUSES.includes(args.status)) {
                     return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Invalid status. Allowed: ${ALLOWED_ORDER_STATUSES.join(', ')}` };
                 }
-                sets.push('status = ?');
-                params.push(args.status);
+                sets.push('status = ?'); params.push(args.status);
             }
             if (args.payment_status !== undefined) {
                 if (!ALLOWED_PAYMENT_STATUSES.includes(args.payment_status)) {
                     return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Invalid payment_status. Allowed: ${ALLOWED_PAYMENT_STATUSES.join(', ')}` };
                 }
-                sets.push('payment_status = ?');
-                params.push(args.payment_status);
+                sets.push('payment_status = ?'); params.push(args.payment_status);
             }
-            if (args.payment_trx_id !== undefined) {
-                sets.push('payment_trx_id = ?');
-                params.push(String(args.payment_trx_id || ''));
-            }
-            if (args.verify_note !== undefined) {
-                sets.push('verify_note = ?');
-                params.push(String(args.verify_note || ''));
-            }
-            if (sets.length === 0) {
-                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide at least one field to update.' };
-            }
+            if (args.payment_trx_id !== undefined) { sets.push('payment_trx_id = ?'); params.push(String(args.payment_trx_id || '')); }
+            if (args.verify_note !== undefined) { sets.push('verify_note = ?'); params.push(String(args.verify_note || '')); }
+            if (!sets.length) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide at least one field to update.' };
+
             await ctx.env.DB.prepare(`UPDATE orders SET ${sets.join(', ')} WHERE id = ?`).bind(...params, id).run();
+            return { ok: true, id, updated_fields: sets.map((s) => s.split(' = ')[0]), message: 'Order updated successfully.' };
+        },
+    },
+    {
+        name: 'list_promos',
+        description: 'Store Action: List coupon/promo codes with dynamic usage count (excludes internal repeat-reward config).',
+        scope: 'promos:read',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                search: { type: 'string', description: 'Match promo code.' },
+                is_active: { type: 'boolean' },
+                type: { type: 'string', enum: ['public', 'private'] },
+                include_expired: { type: 'boolean', default: true },
+                limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+                offset: { type: 'integer', minimum: 0, default: 0 },
+            },
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            await ensureBrandSchema(ctx.env);
+
+            const where = ['COALESCE(p.is_repeated_config, 0) = 0'];
+            const params = [];
+            const search = clampSearch(args.search, 64).toUpperCase();
+            if (search) { where.push('UPPER(p.code) LIKE ?'); params.push(`%${search}%`); }
+            if (args.is_active !== undefined) {
+                const b = parseStrictBool(args.is_active);
+                if (b !== null) { where.push('p.is_active = ?'); params.push(b ? 1 : 0); }
+            }
+            if (args.type === 'public' || args.type === 'private') {
+                where.push("LOWER(COALESCE(p.type, 'public')) = ?");
+                params.push(args.type);
+            }
+            const limit = clampLimit(args.limit, 50, 100);
+            const offset = clampOffset(args.offset);
+            const includeExpired = args.include_expired !== false;
+
+            const baseSelect = `p.id, p.code, p.type, p.discount, p.disc_type, p.disc_val, p.max_cap, p.min_spend,
+                p.del_reward, p.del_disc_amount, p.del_disc_cap, p.applicable_products, p.applicable_categories,
+                p.applicable_districts, p.applicable_payments, p.is_active, p.usage_limit, p.expires_at, p.created_at`;
+
+            const res = await ctx.env.DB.prepare(
+                `SELECT ${baseSelect}, p.brand_id FROM promos p WHERE ${where.join(' AND ')} ORDER BY datetime(p.created_at) DESC, p.id DESC LIMIT ? OFFSET ?`
+            ).bind(...params, includeExpired ? limit : 200, includeExpired ? offset : 0).all().catch(async () =>
+                ctx.env.DB.prepare(
+                    `SELECT ${baseSelect} FROM promos p WHERE ${where.join(' AND ')} ORDER BY datetime(p.created_at) DESC, p.id DESC LIMIT ? OFFSET ?`
+                ).bind(...params, includeExpired ? limit : 200, includeExpired ? offset : 0).all()
+            );
+
+            // Compute used_count dynamically from non-cancelled orders (no usage_count column exists).
+            const usageRes = await ctx.env.DB.prepare(
+                `SELECT UPPER(promo_code) AS promo_code, COUNT(*) AS cnt FROM orders WHERE promo_code IS NOT NULL AND promo_code != '' AND LOWER(COALESCE(status, '')) != 'cancelled' GROUP BY UPPER(promo_code)`
+            ).all().catch(() => ({ results: [] }));
+            const countsMap = new Map((usageRes?.results || []).map((r) => [String(r.promo_code || ''), Number(r.cnt || 0)]));
+
+            const now = Date.now();
+            let promos = (res?.results || []).map((p) => {
+                const expMs = p.expires_at ? Date.parse(p.expires_at) : NaN;
+                const isExpired = Number.isFinite(expMs) && expMs < now;
+                return {
+                    id: p.id,
+                    code: p.code,
+                    type: p.type || 'public',
+                    disc_type: p.disc_type || 'flat',
+                    disc_val: Number(p.disc_val ?? p.discount ?? 0),
+                    max_cap: p.max_cap !== null && p.max_cap !== undefined ? Number(p.max_cap) : null,
+                    min_spend: p.min_spend !== null && p.min_spend !== undefined ? Number(p.min_spend) : 0,
+                    del_reward: p.del_reward || 'none',
+                    del_disc_amount: p.del_disc_amount !== null && p.del_disc_amount !== undefined ? Number(p.del_disc_amount) : null,
+                    del_disc_cap: p.del_disc_cap !== null && p.del_disc_cap !== undefined ? Number(p.del_disc_cap) : null,
+                    applicable_products: parseJsonSafe(p.applicable_products, []),
+                    applicable_categories: parseJsonSafe(p.applicable_categories, []),
+                    applicable_districts: parseJsonSafe(p.applicable_districts, []),
+                    applicable_payments: parseJsonSafe(p.applicable_payments, []),
+                    is_active: Boolean(p.is_active),
+                    is_expired: isExpired,
+                    usage_limit: p.usage_limit !== null && p.usage_limit !== undefined ? Number(p.usage_limit) : null,
+                    used_count: computePromoUsageCount(p.code, countsMap),
+                    expires_at: p.expires_at || null,
+                    brand_id: p.brand_id || null,
+                    created_at: p.created_at || null,
+                };
+            });
+
+            if (!includeExpired) {
+                promos = promos.filter((p) => !p.is_expired).slice(offset, offset + limit);
+            }
+            return { ok: true, count: promos.length, limit, offset, promos };
+        },
+    },
+    {
+        name: 'upsert_promo',
+        description: 'Store Action: Create, partially update, or toggle a coupon/promo code (no delete; protects internal repeat-reward config).',
+        scope: 'promos:write',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'string', description: 'Existing promo ID to update.' },
+                code: { type: 'string', description: 'Unique promo code (uppercased automatically).' },
+                type: { type: 'string', enum: ['public', 'private'], default: 'public' },
+                disc_type: { type: 'string', enum: ['flat', 'percent'] },
+                disc_val: { type: 'number', minimum: 0 },
+                max_cap: { type: ['number', 'null'], minimum: 0 },
+                min_spend: { type: ['number', 'null'], minimum: 0 },
+                del_reward: { type: 'string', enum: ALLOWED_DEL_REWARDS },
+                del_disc_amount: { type: ['number', 'null'], minimum: 0 },
+                del_disc_cap: { type: ['number', 'null'], minimum: 0 },
+                applicable_products: { type: 'array', items: { type: 'string' } },
+                applicable_categories: { type: 'array', items: { type: 'string' } },
+                applicable_districts: { type: 'array', items: { type: 'string' } },
+                applicable_payments: { type: 'array', items: { type: 'string' } },
+                is_active: { type: 'boolean' },
+                usage_limit: { type: ['integer', 'null'], minimum: 0 },
+                expires_at: { type: ['string', 'null'] },
+                brand_id: { type: ['string', 'null'] },
+            },
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            await ensureBrandSchema(ctx.env);
+
+            const reqId = args.id ? String(args.id).trim() : '';
+            const normCode = args.code !== undefined ? String(args.code || '').trim().toUpperCase() : '';
+            if (!reqId && !normCode) {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide either promo id or code.' };
+            }
+            if (normCode) {
+                if (normCode.length > 64 || normCode === '__REPEATED_CFG__' || normCode.includes('|') || normCode.includes('+')) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Invalid promo code format.' };
+                }
+            }
+
+            let existing = null;
+            if (reqId) {
+                existing = await ctx.env.DB.prepare('SELECT id, code, is_repeated_config, brand_id FROM promos WHERE id = ? LIMIT 1').bind(reqId).first();
+            } else {
+                existing = await ctx.env.DB.prepare('SELECT id, code, is_repeated_config, brand_id FROM promos WHERE UPPER(code) = ? LIMIT 1').bind(normCode).first();
+            }
+
+            if (existing && Number(existing.is_repeated_config || 0) === 1) {
+                return { ok: false, status: 403, code: 'PROTECTED_RESOURCE', error: 'Cannot modify internal repeat-customer reward config.' };
+            }
+
+            if (args.type !== undefined && args.type !== 'public' && args.type !== 'private') {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'type must be "public" or "private".' };
+            }
+            if (args.disc_type !== undefined && args.disc_type !== 'flat' && args.disc_type !== 'percent') {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'disc_type must be "flat" or "percent".' };
+            }
+            if (args.del_reward !== undefined && !ALLOWED_DEL_REWARDS.includes(args.del_reward)) {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `del_reward must be one of: ${ALLOWED_DEL_REWARDS.join(', ')}` };
+            }
+            if (args.disc_val !== undefined) {
+                const dv = Number(args.disc_val);
+                if (!Number.isFinite(dv) || dv < 0) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'disc_val must be >= 0.' };
+                if (args.disc_type === 'percent' && dv > 100) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Percentage disc_val must be <= 100.' };
+            }
+            if (args.del_reward === 'percent' && args.del_disc_amount !== undefined && args.del_disc_amount !== null) {
+                const dda = Number(args.del_disc_amount);
+                if (!Number.isFinite(dda) || dda < 0 || dda > 100) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Delivery percent discount must be 0..100.' };
+                }
+            }
+            if (args.expires_at !== undefined && args.expires_at !== null && String(args.expires_at).trim() !== '') {
+                if (isNaN(Date.parse(String(args.expires_at)))) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Invalid expires_at date string.' };
+                }
+            }
+
+            const normBrand = args.brand_id === undefined ? undefined : (['', 'all', 'main'].includes(String(args.brand_id || '').trim().toLowerCase()) ? null : String(args.brand_id).trim());
+
+            const arrFields = ['applicable_products', 'applicable_categories', 'applicable_districts', 'applicable_payments'];
+            const sanitizedArrs = {};
+            for (const f of arrFields) {
+                if (args[f] !== undefined) {
+                    const s = sanitizeCsvArray(args[f], 100);
+                    if (!s) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `${f} must be an array (max 100).` };
+                    sanitizedArrs[f] = JSON.stringify(s);
+                }
+            }
+
+            if (existing) {
+                if (normCode && normCode !== String(existing.code || '').toUpperCase()) {
+                    const clash = await ctx.env.DB.prepare('SELECT id FROM promos WHERE UPPER(code) = ? AND id != ? LIMIT 1').bind(normCode, existing.id).first();
+                    if (clash) return { ok: false, status: 409, code: 'CONFLICT', error: `Promo code "${normCode}" already exists.` };
+                }
+                const sets = [];
+                const params = [];
+                const assign = (col, val) => { sets.push(`${col} = ?`); params.push(val); };
+                if (normCode) assign('code', normCode);
+                if (args.type !== undefined) assign('type', args.type);
+                if (args.disc_type !== undefined) assign('disc_type', args.disc_type);
+                if (args.disc_val !== undefined) {
+                    const dv = Number(args.disc_val);
+                    assign('disc_val', dv);
+                    assign('discount', dv); // Keep synced with legacy column used by checkout/admin.
+                }
+                if (args.max_cap !== undefined) assign('max_cap', args.max_cap === null ? null : Math.max(0, Number(args.max_cap)));
+                if (args.min_spend !== undefined) assign('min_spend', args.min_spend === null ? 0 : Math.max(0, Number(args.min_spend)));
+                if (args.del_reward !== undefined) assign('del_reward', args.del_reward);
+                if (args.del_disc_amount !== undefined) assign('del_disc_amount', args.del_disc_amount === null ? null : Math.max(0, Number(args.del_disc_amount)));
+                if (args.del_disc_cap !== undefined) assign('del_disc_cap', args.del_disc_cap === null ? null : Math.max(0, Number(args.del_disc_cap)));
+                for (const f of arrFields) {
+                    if (sanitizedArrs[f] !== undefined) assign(f, sanitizedArrs[f]);
+                }
+                if (args.is_active !== undefined) {
+                    const b = parseStrictBool(args.is_active);
+                    if (b === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_active must be boolean.' };
+                    assign('is_active', b ? 1 : 0);
+                }
+                if (args.usage_limit !== undefined) assign('usage_limit', args.usage_limit === null ? null : Math.max(0, parseInt(String(args.usage_limit), 10) || 0));
+                if (args.expires_at !== undefined) assign('expires_at', args.expires_at || null);
+                if (normBrand !== undefined) assign('brand_id', normBrand);
+
+                if (!sets.length) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'No updatable fields provided.' };
+                await ctx.env.DB.prepare(`UPDATE promos SET ${sets.join(', ')} WHERE id = ? AND COALESCE(is_repeated_config, 0) = 0`).bind(...params, existing.id).run();
+                schedulePurge(ctx, ctx.env, ctx.origin, [`${ctx.origin}/api/checkout-data`, `${ctx.origin}/api/public-data`]);
+                return { ok: true, action: 'updated', status: 200, id: existing.id, code: normCode || existing.code, updated_fields: sets.map((s) => s.split(' = ')[0]) };
+            }
+
+            // Create new promo
+            if (!normCode) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'code is required when creating a new promo.' };
+            const newId = reqId ? slugifyId(reqId) : `prm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+            const dv = args.disc_val !== undefined ? Number(args.disc_val) : 0;
+            const isActiveBool = args.is_active === undefined ? true : parseStrictBool(args.is_active);
+            if (isActiveBool === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_active must be boolean.' };
+
+            await ctx.env.DB.prepare(`
+                INSERT INTO promos (
+                    id, code, type, discount, disc_type, disc_val, max_cap, min_spend,
+                    del_reward, del_disc_amount, del_disc_cap,
+                    applicable_products, applicable_categories, applicable_districts, applicable_payments,
+                    is_active, usage_limit, expires_at, brand_id, is_repeated_config, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, CURRENT_TIMESTAMP)
+            `).bind(
+                newId, normCode, args.type || 'public', dv, args.disc_type || 'flat', dv,
+                args.max_cap ?? null, args.min_spend ?? 0, args.del_reward || 'none',
+                args.del_disc_amount ?? null, args.del_disc_cap ?? null,
+                sanitizedArrs.applicable_products || '[]', sanitizedArrs.applicable_categories || '[]',
+                sanitizedArrs.applicable_districts || '[]', sanitizedArrs.applicable_payments || '[]',
+                isActiveBool ? 1 : 0, args.usage_limit ?? null, args.expires_at || null, normBrand ?? null
+            ).run();
+
+            schedulePurge(ctx, ctx.env, ctx.origin, [`${ctx.origin}/api/checkout-data`, `${ctx.origin}/api/public-data`]);
+            return { ok: true, action: 'created', status: 201, id: newId, code: normCode, message: 'Promo created and cache purge scheduled.' };
+        },
+    },
+    {
+        name: 'list_reviews',
+        description: 'Store Action: List customer product reviews for moderation (filter by pending/approved/all, product_id, rating, or search).',
+        scope: 'reviews:read',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                status: { type: 'string', enum: ['pending', 'approved', 'all'], default: 'all' },
+                product_id: { type: 'string' },
+                rating: { type: 'integer', minimum: 1, maximum: 5 },
+                search: { type: 'string', description: 'Match customer_name, customer_phone, or review_text.' },
+                limit: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+                offset: { type: 'integer', minimum: 0, default: 0 },
+            },
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            const where = [];
+            const params = [];
+            if (args.status === 'pending') where.push('COALESCE(r.is_approved, 0) = 0');
+            else if (args.status === 'approved') where.push('r.is_approved = 1');
+            if (args.product_id) { where.push('r.product_id = ?'); params.push(String(args.product_id).trim()); }
+            if (args.rating !== undefined) {
+                const rt = parseInt(String(args.rating), 10);
+                if (Number.isFinite(rt) && rt >= 1 && rt <= 5) { where.push('r.rating = ?'); params.push(rt); }
+            }
+            const search = clampSearch(args.search);
+            if (search) {
+                const q = `%${search}%`;
+                where.push('(r.customer_name LIKE ? OR r.customer_phone LIKE ? OR r.review_text LIKE ?)');
+                params.push(q, q, q);
+            }
+            const limit = clampLimit(args.limit, 30, 100);
+            const offset = clampOffset(args.offset);
+            const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+            const res = await ctx.env.DB.prepare(
+                `SELECT r.id, r.product_id, p.name AS product_name, r.customer_name, r.customer_phone, r.rating, r.review_text, r.review_image, r.is_approved, r.created_at FROM reviews r LEFT JOIN products p ON p.id = r.product_id ${whereSql} ORDER BY datetime(r.created_at) DESC, r.rowid DESC LIMIT ? OFFSET ?`
+            ).bind(...params, limit, offset).all();
+            const reviews = (res?.results || []).map((r) => ({
+                ...r,
+                rating: Number(r.rating || 5),
+                is_approved: Boolean(r.is_approved),
+                review_image: r.review_image || null,
+            }));
+            return { ok: true, count: reviews.length, limit, offset, reviews };
+        },
+    },
+    {
+        name: 'moderate_review',
+        description: 'Store Action: Approve/publish or hide customer review(s) (single id or batch ids up to 50). Deleting reviews is disabled.',
+        scope: 'reviews:write',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                id: { type: 'string', description: 'Single review ID.' },
+                ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50, description: 'Batch review IDs (max 50).' },
+                is_approved: { type: 'boolean', description: 'true = approve & publish, false = hide.' },
+            },
+            required: ['is_approved'],
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            assertDb(ctx.env);
+            const approved = parseStrictBool(args.is_approved);
+            if (approved === null) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'is_approved must be boolean.' };
+
+            let targetIds = [];
+            if (args.id) targetIds = [String(args.id).trim()];
+            else if (Array.isArray(args.ids)) targetIds = sanitizeCsvArray(args.ids, 50) || [];
+            if (targetIds.length === 0) {
+                return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide review id or ids (max 50).' };
+            }
+
+            const ph = targetIds.map(() => '?').join(', ');
+            const foundRes = await ctx.env.DB.prepare(`SELECT id, product_id FROM reviews WHERE id IN (${ph})`).bind(...targetIds).all();
+            const found = foundRes?.results || [];
+            const foundIds = new Set(found.map((r) => r.id));
+            const missingIds = targetIds.filter((id) => !foundIds.has(id));
+
+            if (found.length === 0) {
+                return { ok: false, status: 404, code: 'NOT_FOUND', error: 'No matching reviews found.', missing_ids: missingIds };
+            }
+
+            await ctx.env.DB.batch(
+                found.map((r) => ctx.env.DB.prepare('UPDATE reviews SET is_approved = ? WHERE id = ?').bind(approved ? 1 : 0, r.id))
+            );
+
+            const purgeUrls = [
+                `${ctx.origin}/api/public-data?chunk=reviews`,
+                `${ctx.origin}/api/public-reviews?all=1`,
+            ];
+            for (const pid of new Set(found.map((r) => r.product_id).filter(Boolean))) {
+                purgeUrls.push(`${ctx.origin}/api/public-reviews?product_id=${encodeURIComponent(pid)}`);
+            }
+            schedulePurge(ctx, ctx.env, ctx.origin, purgeUrls);
+
             return {
                 ok: true,
-                id,
-                updated_fields: sets.map((s) => s.split(' = ')[0]),
-                message: 'Order updated successfully.',
+                is_approved: approved,
+                updated_count: found.length,
+                missing_ids: missingIds,
+                message: approved ? 'Review(s) approved and cache purge scheduled.' : 'Review(s) hidden and cache purge scheduled.',
             };
         },
     },
     {
         name: 'update_seo',
-        description: 'Update SEO metadata for a specific product or the main store settings.',
+        description: 'Store Action: Update live SEO metadata for a specific product or the main store settings.',
         scope: 'seo:write',
         inputSchema: {
             type: 'object',
@@ -761,13 +1479,9 @@ export const AGENT_TOOLS = [
             if (target === 'product') {
                 await ensureProductColumns(ctx.env);
                 const id = String(args.id || '').trim();
-                if (!id) {
-                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'id is required when target is "product".' };
-                }
+                if (!id) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'id is required when target is "product".' };
                 const existing = await ctx.env.DB.prepare('SELECT id, brand_id FROM products WHERE id = ?').bind(id).first();
-                if (!existing) {
-                    return { ok: false, status: 404, code: 'NOT_FOUND', error: `Product "${id}" not found.` };
-                }
+                if (!existing) return { ok: false, status: 404, code: 'NOT_FOUND', error: `Product "${id}" not found.` };
                 const sets = [];
                 const params = [];
                 if (args.seo_title !== undefined) { sets.push('seo_title = ?'); params.push(String(args.seo_title || '')); }
@@ -775,9 +1489,7 @@ export const AGENT_TOOLS = [
                 if (args.seo_keywords !== undefined) { sets.push('seo_keywords = ?'); params.push(String(args.seo_keywords || '')); }
                 if (args.slug !== undefined) { sets.push('slug = ?'); params.push(slugifyId(args.slug)); }
                 if (args.tags !== undefined) { sets.push('tags = ?'); params.push(String(args.tags || '')); }
-                if (!sets.length) {
-                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide at least one SEO field to update.' };
-                }
+                if (!sets.length) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide at least one SEO field to update.' };
                 await ctx.env.DB.prepare(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`).bind(...params, id).run();
                 const urls = await buildProductPurgeUrls(ctx.env, ctx.origin, id, [existing.brand_id]);
                 schedulePurge(ctx, ctx.env, ctx.origin, urls);
@@ -785,15 +1497,12 @@ export const AGENT_TOOLS = [
             }
 
             if (target === 'store') {
-                // Uses settings.seo_* columns matching d1_full_schema.sql.
                 const sets = [];
                 const params = [];
                 if (args.seo_title !== undefined) { sets.push('seo_title = ?'); params.push(String(args.seo_title || '')); }
                 if (args.seo_description !== undefined) { sets.push('seo_description = ?'); params.push(String(args.seo_description || '')); }
                 if (args.seo_keywords !== undefined) { sets.push('seo_keywords = ?'); params.push(String(args.seo_keywords || '')); }
-                if (!sets.length) {
-                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide at least one SEO field to update.' };
-                }
+                if (!sets.length) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Provide at least one SEO field to update.' };
                 await ctx.env.DB.prepare(`UPDATE settings SET ${sets.join(', ')} WHERE id = 1`).bind(...params).run();
                 schedulePurge(ctx, ctx.env, ctx.origin, [`${ctx.origin}/`, `${ctx.origin}/shop`, `${ctx.origin}/api/public-data`]);
                 return { ok: true, target: 'store', updated_fields: sets.map((s) => s.split(' = ')[0]) };
@@ -818,11 +1527,15 @@ export async function executeAgentTool(name, args, ctx) {
     try {
         return await tool.execute(args || {}, ctx);
     } catch (e) {
+        // Mask internal DB/runtime details on unexpected 500s while keeping explicit validation errors readable.
+        const status = e?.status || 500;
+        const safeError = e?.expose || status < 500 ? (e?.message || 'Request failed.') : 'Internal server error.';
+        if (status >= 500 && !e?.expose) console.error(`[ai-agent:${name}]`, e?.message || e);
         return {
             ok: false,
-            status: e?.status || 500,
+            status,
             code: e?.code || 'INTERNAL_ERROR',
-            error: e?.message || 'Tool execution failed.',
+            error: safeError,
         };
     }
 }

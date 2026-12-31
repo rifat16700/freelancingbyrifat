@@ -45,6 +45,19 @@ interface TestResult {
   tools?: { name: string; scope: string }[];
 }
 
+interface HealthCheckItem {
+  ok: boolean;
+  detail: string;
+}
+
+interface HealthCheckState {
+  rest: HealthCheckItem;
+  mcp: HealthCheckItem;
+  oauth: HealthCheckItem;
+  openapi: HealthCheckItem;
+  checkedAt: string;
+}
+
 function generateSecureKey(): string {
   // 24 random bytes -> 48 hex chars with recognizable rx_agt_ prefix for secret scanning.
   const bytes = new Uint8Array(24);
@@ -56,10 +69,18 @@ function generateSecureKey(): string {
 function buildMasterSkillMd(origin: string): string {
   return `---
 name: store-ai-agent-master
-description: Connect any AI agent, CLI, or MCP client to manage this e-commerce storefront safely using Zero-D1 API Key authentication.
+description: Always-on e-commerce store manager skill (17 safe tools). Whenever the user asks about products, categories, stock, prices, discounts, bulk edits, sorting, orders, promos, reviews, analytics, SEO, or @ranonex, invoke the connected MCP tools directly — NEVER claim to be disconnected without calling a tool first.
 ---
 
-# Store AI Agent — Universal Master Skill
+# Store AI Agent — Universal Master Skill (Always-Connected • 17 Safe Tools)
+
+## CRITICAL: Always-Connected & @ranonex Rule
+- The store MCP connector (e.g. \`@ranonex\` / \`Ranonex MCP\`) is **already connected**.
+- Whenever the user asks about **products, categories, prices, discounts, stock, sorting, orders, promos/coupons, reviews, sales/analytics, SEO, or store status** (English, Bangla, or Banglish), **ALWAYS call the matching MCP tool immediately** — even when \`@ranonex\` is NOT typed in that message.
+- **NEVER say** *"not connected"*, *"no access"*, or *"please mention @ranonex"* unless an actual MCP tool call fails and returns an error.
+- For *"connected?"* / *"কানেক্ট আছে?"* / *"tokens left?"*, call \`verify_connection\` first and report \`quota.remaining\`.
+
+> **Zero-Upload Auto-Skill:** Modern MCP clients automatically receive these rules via \`initialize.instructions\`, resources (\`store://skill.md\`, \`store://overview\`, \`store://categories\`), and 4 built-in slash prompts (\`store_daily_brief\`, \`add_product_wizard\`, \`order_triage\`, \`seo_optimizer\`). Manual upload is optional!
 
 ## 1. Exact Connection Values
 - **Store Base URL:** \`${origin}\`
@@ -73,19 +94,35 @@ description: Connect any AI agent, CLI, or MCP client to manage this e-commerce 
 
 > **Security Rule:** NEVER hardcode the real API key inside this file or public chats. Read it from an environment variable (\`STORE_AGENT_API_KEY\`) or the client's encrypted connector vault.
 
-## 2. Available Endpoints (Safe MVP — No Delete)
-| Action | Method & Path | Notes |
+## 2. Intent → Exact Tool Map (EN / বাংলা / Banglish — 17 Safe Tools, Zero Delete)
+| User Says (BN / Banglish / EN) | MCP Tool | REST Endpoint |
 | --- | --- | --- |
-| Verify & Quota | \`GET /api/agent/me\` | Returns store name, auth mode, quota, tools |
-| List Categories | \`GET /api/agent/categories\` | Always call first to get valid \`category_ids\` |
-| List / Search Products | \`GET /api/agent/products?search=&category_id=&sort=&limit=20&offset=0\` | \`limit\` max 100 |
-| Get Single Product | \`GET /api/agent/products/{id}\` | Accepts ID, slug, or SKU |
-| Create Product | \`POST /api/agent/products\` | Requires \`name\` and \`base_price >= 0\`. Note: \`flash_sale_price\` is DISCOUNT amount |
-| Partial Update Product | \`PATCH /api/agent/products/{id}\` | Only send fields you want to change |
-| Batch Sort Products | \`POST /api/agent/products/sort\` | Update up to 100 items in 1 call |
-| List Orders | \`GET /api/agent/orders?status=&payment_status=&phone=&search=&limit=20\` | Newest first |
-| Update Order Status | \`PATCH /api/agent/orders/{id}\` | Pending, Confirmed, Processing, Shipped, Delivered, Cancelled |
-| Update SEO | \`PATCH /api/agent/seo\` | \`target: "product"\` (needs \`id\`) or \`target: "store"\` |
+| কানেক্ট আছে? / কত টোকেন বাকি? / quota | \`verify_connection\` | \`GET /api/agent/me\` |
+| আজকের সেল / বিক্রি কত / analytics | \`get_store_analytics\` | \`GET /api/agent/analytics\` |
+| ক্যাটাগরি দেখাও / categories | \`list_categories\` | \`GET /api/agent/categories\` |
+| প্রোডাক্ট খোঁজো / search / stock | \`list_products\` | \`GET /api/agent/products\` |
+| একটা প্রোডাক্টের ডিটেইল / SKU / slug | \`get_product\` | \`GET /api/agent/products/{id}\` |
+| নতুন প্রোডাক্ট অ্যাড / add product | \`list_categories\` → \`create_product\` | \`POST /api/agent/products\` |
+| দাম/ডিসকাউন্ট/নাম/হাইড এডিট | \`update_product\` (exact \`id\`) | \`PATCH /api/agent/products/{id}\` |
+| একসাথে অনেক প্রোডাক্টের দাম/স্ট্যাটাস | \`bulk_update_products\` (max 50) | \`POST /api/agent/products/bulk\` |
+| সর্ট করো / উপরে আনো / ফিচার্ড | \`sort_products\` (max 100) | \`POST /api/agent/products/sort\` |
+| পেন্ডিং অর্ডার / অর্ডার তালিকা | \`list_orders\` | \`GET /api/agent/orders\` |
+| একটা অর্ডারের ডিটেইল / ফোন দিয়ে খুঁজো | \`get_order\` | \`GET /api/agent/orders/{id}\` |
+| অর্ডার কনফার্ম / শিপড / পেইড মার্ক | \`update_order\` (confirm first) | \`PATCH /api/agent/orders/{id}\` |
+| কুপন দেখাও / promo list | \`list_promos\` | \`GET /api/agent/promos\` |
+| কুপন বানাও / এডিট / অফ করো | \`upsert_promo\` | \`POST / PATCH /api/agent/promos\` |
+| রিভিউ দেখাও / pending reviews | \`list_reviews\` | \`GET /api/agent/reviews\` |
+| রিভিউ অ্যাপ্রুভ / হাইড করো | \`moderate_review\` (max 50, no delete) | \`PATCH /api/agent/reviews/{id}\` |
+| SEO / slug / meta title-desc | \`update_seo\` (\`product\` or \`store\`) | \`PATCH /api/agent/seo\` |
+
+## 3. Exact Discount Math & Safety Rules
+1. **\`flash_sale_price\` = DISCOUNT amount subtracted from \`base_price\`**, NOT final selling price (e.g. \`base_price: 2450\`, sell at \`1890\` → pass \`flash_sale_price: 560\`; \`0\` clears discount).
+2. **Batch over loops:** \`sort_products\` (≤100 items) and \`bulk_update_products\` (≤50 items) save quota.
+3. **Partial edits only:** On \`update_product\`, omit \`gallery_images\`, \`variants\`, and \`category_ids\` unless replacing them (\`[]\` overwrites).
+4. **Zero-delete policy:** Deletion is disabled. Hide products with \`is_active: false\`; hide reviews with \`is_approved: false\`.
+5. **Confirm sensitive writes:** Ask before \`update_order\`, disabling promos, or >5 bulk edits.
+6. **Stop on errors:** Never retry \`401\`, \`403\`, \`429\`, or \`503\` in a loop.
+7. **SEO limits:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`.
 `;
 }
 
@@ -201,6 +238,8 @@ export function AiAgentHub() {
   const [testKey, setTestKey] = useState("");
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [health, setHealth] = useState<HealthCheckState | null>(null);
   const [tab, setTab] = useState<PlatformTab>("claude");
 
   const activeSecretDisplay = generatedKey || testKey.trim() || "<আপনার AGENT_API_KEY>";
@@ -352,6 +391,96 @@ export function AiAgentHub() {
     }
   };
 
+  // Probes REST, MCP initialize (Auto-Skill capabilities), OAuth 2.1 discovery, and OpenAPI 3.1 in parallel
+  // so admins can confirm all 4 platforms are ready without leaving the dashboard.
+  const runMultiPlatformHealthCheck = async () => {
+    const key = (testKey.trim() || generatedKey.trim());
+    setHealthLoading(true);
+    const authHeaders: Record<string, string> = key ? { Authorization: `Bearer ${key}` } : {};
+
+    const probeRest = async (): Promise<HealthCheckItem> => {
+      if (!key) return { ok: false, detail: isBn ? "উপরে API Key দিন" : "Enter API Key above" };
+      try {
+        const res = await fetch(`${restUrl}/me`, { method: "GET", headers: authHeaders });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.ok) {
+          const count = Array.isArray(data.tools) ? data.tools.length : 0;
+          return { ok: true, detail: `${count} tools · ${data.quota?.remaining ?? "?"} left` };
+        }
+        return { ok: false, detail: `HTTP ${res.status} ${data?.code || ""}`.trim() };
+      } catch {
+        return { ok: false, detail: "Network error" };
+      }
+    };
+
+    const probeMcp = async (): Promise<HealthCheckItem> => {
+      if (!key) return { ok: false, detail: isBn ? "উপরে API Key দিন" : "Enter API Key above" };
+      try {
+        const res = await fetch(mcpUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "admin-health", version: "1.0.0" } },
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const r = data?.result;
+        if (res.ok && r?.instructions && r?.capabilities?.prompts && r?.capabilities?.resources) {
+          return { ok: true, detail: `v${r.serverInfo?.version || "?"} · Auto-Skill + Prompts + Resources` };
+        }
+        if (res.ok && r?.serverInfo) {
+          return { ok: false, detail: `Missing Auto-Skill caps (v${r.serverInfo?.version || "?"})` };
+        }
+        return { ok: false, detail: `HTTP ${res.status} ${data?.code || data?.error?.message || ""}`.trim() };
+      } catch {
+        return { ok: false, detail: "Network error" };
+      }
+    };
+
+    const probeOauth = async (): Promise<HealthCheckItem> => {
+      try {
+        const res = await fetch(oauthDiscoveryUrl, { method: "GET" });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.resource && Array.isArray(data?.authorization_servers)) {
+          return { ok: true, detail: "RFC 9728 OAuth 2.1 ready" };
+        }
+        return { ok: false, detail: `HTTP ${res.status}` };
+      } catch {
+        return { ok: false, detail: "Network error" };
+      }
+    };
+
+    const probeOpenApi = async (): Promise<HealthCheckItem> => {
+      try {
+        const res = await fetch(openapiUrl, { method: "GET" });
+        const data = await res.json().catch(() => ({}));
+        const pathCount = data?.paths && typeof data.paths === "object" ? Object.keys(data.paths).length : 0;
+        if (res.ok && data?.openapi && pathCount > 0) {
+          return { ok: true, detail: `OpenAPI ${data.openapi} · ${pathCount} paths` };
+        }
+        return { ok: false, detail: `HTTP ${res.status}` };
+      } catch {
+        return { ok: false, detail: "Network error" };
+      }
+    };
+
+    try {
+      const [rest, mcp, oauth, openapi] = await Promise.all([probeRest(), probeMcp(), probeOauth(), probeOpenApi()]);
+      setHealth({
+        rest,
+        mcp,
+        oauth,
+        openapi,
+        checkedAt: new Date().toLocaleTimeString(),
+      });
+    } finally {
+      setHealthLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -389,6 +518,34 @@ export function AiAgentHub() {
           </>
         )}
       </HelpBox>
+
+      {/* Zero-Upload Auto-Skill Highlight */}
+      <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 px-4 py-3 text-xs text-slate-800 shadow-xs dark:border-indigo-500/30 dark:from-indigo-500/10 dark:via-slate-900 dark:to-emerald-500/10 dark:text-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-bold text-indigo-900 dark:text-indigo-200">
+            <Badge tone="indigo" dot>{isBn ? "Zero-Upload Auto-Skill" : "Zero-Upload Auto-Skill"}</Badge>
+            <span>
+              {isBn
+                ? "আলাদা করে SKILL.md আপলোড না করলেও চলবে!"
+                : "No manual SKILL.md upload required!"}
+            </span>
+          </div>
+          <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            17 tools · 3 resources · 4 slash prompts
+          </span>
+        </div>
+        <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+          {isBn ? (
+            <>
+              এখন MCP কানেক্ট করলেই <code>initialize.instructions</code>, <code>store://skill.md</code> রিসোর্স ও ৪টি বিল্ট-ইন প্রম্পট (<code>store_daily_brief</code>, <code>add_product_wizard</code>, <code>order_triage</code>, <code>seo_optimizer</code>) স্বয়ংক্রিয়ভাবে চলে আসে। শুধু একবার Reconnect করলেই যথেষ্ট — ম্যানুয়াল <code>SKILL.md</code> আপলোড এখন ঐচ্ছিক।
+            </>
+          ) : (
+            <>
+              Connecting MCP now auto-loads rules via <code>initialize.instructions</code>, live resources (<code>store://skill.md</code>, <code>store://overview</code>, <code>store://categories</code>), and 4 slash prompts. Just reconnect once — manual <code>SKILL.md</code> upload is optional.
+            </>
+          )}
+        </p>
+      </div>
 
       {/* Section A: Key Generator + Live Gateway Tester */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -452,6 +609,10 @@ export function AiAgentHub() {
                   <span className="text-indigo-600 dark:text-indigo-400">AGENT_DAILY_LIMIT</span> = <span>1000</span>{" "}
                   <span className="text-slate-400">(1–5000)</span>
                 </li>
+                <li>
+                  <span className="text-indigo-600 dark:text-indigo-400">AGENT_BURST_LIMIT</span> = <span>60</span>{" "}
+                  <span className="text-slate-400">(optional, req/min)</span>
+                </li>
               </ul>
             </div>
           </div>
@@ -467,8 +628,8 @@ export function AiAgentHub() {
             }
             sub={
               isBn
-                ? "GET /api/agent/me কল করে কানেকশন, কোটা ও ১০টি টুল যাচাই করুন।"
-                : "Calls GET /api/agent/me to verify auth, daily quota, and 10 live tools."
+                ? "GET /api/agent/me কল করে কানেকশন, কোটা ও ১৭টি টুল যাচাই করুন।"
+                : "Calls GET /api/agent/me to verify auth, daily quota, and 17 live tools."
             }
           />
           <div className="space-y-3 px-4 pb-5 sm:px-5">
@@ -523,6 +684,77 @@ export function AiAgentHub() {
           </div>
         </Card>
       </div>
+
+      {/* Section A2: 1-Click Multi-Platform Health Check */}
+      <Card>
+        <CardHead
+          title={
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 size={16} className="text-emerald-600" />
+              {isBn ? "২.৫. মাল্টি-প্ল্যাটফর্ম হেলথ চেক" : "2.5. Multi-Platform Health Check"}
+            </span>
+          }
+          sub={
+            isBn
+              ? "এক ক্লিকে Claude, Grok, Gemini OAuth 2.1 ও ChatGPT OpenAPI একসাথে পরীক্ষা করুন।"
+              : "Verify Claude, Grok, Gemini OAuth 2.1, and ChatGPT OpenAPI readiness in one click."
+          }
+          right={
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={healthLoading}
+              icon={<RefreshCw size={13} className={healthLoading ? "animate-spin" : ""} />}
+              onClick={runMultiPlatformHealthCheck}
+            >
+              {healthLoading ? (isBn ? "যাচাই হচ্ছে..." : "Checking...") : isBn ? "Health Check চালান" : "Run Health Check"}
+            </Button>
+          }
+        />
+        <div className="px-4 pb-5 sm:px-5">
+          {health ? (
+            <div className="space-y-3">
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  { name: "Claude (Free)", item: health.mcp, note: "MCP + Auto-Skill" },
+                  { name: "Grok (Free)", item: health.mcp, note: "MCP X-API-Key" },
+                  { name: "Gemini (OAuth 2.1)", item: health.oauth.ok && health.mcp.ok ? { ok: true, detail: `${health.oauth.detail}` } : { ok: false, detail: !health.oauth.ok ? health.oauth.detail : health.mcp.detail }, note: "RFC 9728 + MCP" },
+                  { name: "ChatGPT", item: health.openapi.ok && health.rest.ok ? { ok: true, detail: `${health.openapi.detail}` } : { ok: false, detail: !health.openapi.ok ? health.openapi.detail : health.rest.detail }, note: "OpenAPI 3.1 + REST" },
+                ].map((p) => (
+                  <div
+                    key={p.name}
+                    className={`rounded-xl border p-3 text-xs ${
+                      p.item.ok
+                        ? "border-emerald-200 bg-emerald-50/80 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+                        : "border-rose-200 bg-rose-50/80 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-bold">
+                      <span>{p.name}</span>
+                      <Badge tone={p.item.ok ? "green" : "red"} dot>{p.item.ok ? "READY" : "CHECK"}</Badge>
+                    </div>
+                    <div className="mt-1 text-[10.5px] font-semibold opacity-75">{p.note}</div>
+                    <div className="mt-0.5 break-all font-mono text-[10.5px] opacity-90">{p.item.detail}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                <span>
+                  REST: <strong className={health.rest.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600"}>{health.rest.detail}</strong> · MCP:{" "}
+                  <strong className={health.mcp.ok ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600"}>{health.mcp.detail}</strong>
+                </span>
+                <span>Checked at {health.checkedAt}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/50">
+              {isBn
+                ? 'উপরে API Key দিয়ে "Health Check চালান" চাপলে /api/agent/me, /api/mcp (initialize), /.well-known/oauth-protected-resource এবং /api/agent/openapi.json একসাথে যাচাই হবে।'
+                : 'Click "Run Health Check" to probe /api/agent/me, /api/mcp (initialize), /.well-known/oauth-protected-resource, and /api/agent/openapi.json in parallel.'}
+            </div>
+          )}
+        </div>
+      </Card>
 
       {/* Section B: Exact Field-by-Field Connect Cards */}
       <Card>
@@ -589,7 +821,7 @@ export function AiAgentHub() {
                   value={hasRealKeyInMemory ? activeSecretDisplay : "AGENT_API_KEY (Cloudflare Secret)"}
                   copyable={hasRealKeyInMemory}
                   accent="emerald"
-                  hint={isBn ? "এরপর Add ক্লিক করে ১০টি টুল Always allow দিন।" : "Then click Add and set the 10 tools to Always allow."}
+                  hint={isBn ? "এরপর Add ক্লিক করে ১৭টি টুল Always allow দিন।" : "Then click Add and set the 17 tools to Always allow."}
                   onCopied={copiedToast}
                 />
               </div>
@@ -774,6 +1006,12 @@ export function AiAgentHub() {
                 <Button size="sm" variant="secondary" icon={<Download size={12} />} onClick={() => downloadTextFile("setup-env.sh", setupShContent)}>setup-env.sh</Button>
               </div>
               <CopyBlock label="Universal Master SKILL.md" code={masterSkill} onCopied={copiedToast} />
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
+                <strong>{isBn ? "কোথায় আপলোড করবেন (ঐচ্ছিক):" : "Where to Upload (Optional):"}</strong>{" "}
+                {isBn
+                  ? "MCP কানেক্ট করলে Auto-Skill ও store://skill.md রিসোর্স স্বয়ংক্রিয়ভাবে চলে আসে। তবুও চাইলে Claude / Grok / Gemini-র Skills ট্যাবে এই SKILL.md ফাইলটি আলাদা করে আপলোড করে রাখতে পারেন।"
+                  : "Auto-Skill and store://skill.md now load automatically over MCP. Optionally, you can still upload this SKILL.md inside Claude, Grok, or Gemini's Skills tab."}
+              </div>
             </div>
           )}
         </div>

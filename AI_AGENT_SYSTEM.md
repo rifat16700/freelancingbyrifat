@@ -20,11 +20,14 @@ A portable, **Flutter-style** AI control layer that lets Claude, ChatGPT, Gemini
          ▼
 ┌─────────────────────────────────────────────────────────────┐
 │ Portable Core — functions/_lib/ai-agent/                    │
-│  • auth.js     → Zero-D1 API Key + Optional HMAC + Quota Cap│
-│  • tools.js    → Validated catalog/order/SEO operations     │
-│  • openapi.js  → Dynamic OpenAPI 3.1.0 schema               │
-│  • mcp.js      → Streamable HTTP MCP JSON-RPC 2.0 handler   │
-│  • router.js   → Unified REST & MCP dispatcher              │
+│  • http-utils.js → Body caps (256/16 KB), SHA-256 compare,  │
+│                    isSafeHttpUrl, security headers          │
+│  • auth.js       → Zero-D1 API Key + Burst Limit + Daily Cap│
+│  • oauth.js      → Hardened Zero-D1 OAuth 2.1 + PKCE bridge │
+│  • tools.js      → 17 validated safe tools (zero delete)    │
+│  • openapi.js    → Dynamic OpenAPI 3.1.0 schema (v1.2.0)    │
+│  • mcp.js        → MCP v1.2.0 + Zero-Upload Auto-Skill      │
+│  • router.js     → Unified REST & MCP dispatcher            │
 └─────────────────────────────────────────────────────────────┘
          │
          ▼
@@ -41,23 +44,25 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 
 | Condition | HTTP Status | Error `code` | D1 Calls |
 | --- | --- | --- | --- |
+| Request body > 256 KB (16 KB on OAuth) | `413` | `PAYLOAD_TOO_LARGE` | **0** |
 | `AGENT_API_KEY` (and `AGENT_MASTER_SECRET`) not set | `503` | `GATEWAY_DISABLED` | **0** |
 | Missing or wrong API key | `401` | `INVALID_TOKEN` | **0** |
 | Expired HMAC token (`rx_agts_*`) | `401` | `TOKEN_EXPIRED` | **0** |
 | Revoked HMAC token version | `401` | `TOKEN_REVOKED` | **0** |
+| Per-minute burst limit exceeded | `429` | `RATE_LIMITED` | **0** |
 | Daily quota cap reached | `429` | `DAILY_LIMIT_EXCEEDED` | **0** |
 
 ### Supported Auth Modes
 1. **Active Mode — Env Secret Key (`AGENT_API_KEY`):**
    - Generate a `rx_agt_<48 hex chars>` key in **Admin → AI Agent & MCP** (`#/ai-agent`).
    - Add it to Cloudflare Pages → *Settings → Environment Variables* as a **Secret** named `AGENT_API_KEY`. (Supports comma-separated keys for rotation.)
-   - Compared using constant-time byte comparison (`timingSafeEqualStr`).
+   - Compared using fixed 32-byte SHA-256 constant-time digest comparison (`timingSafeEqualHash` in `http-utils.js`) so token lengths never leak via timing.
    - Never expires until you rotate or remove `AGENT_API_KEY`.
 2. **Future-Ready Mode — Stateless Signed Tokens (`rx_agts_*`):**
    - Configure optional `AGENT_MASTER_SECRET` (Secret) and `AGENT_MIN_TOKEN_VERSION` (default `1`).
-   - Enables expiring, scoped, per-token quota limits purely via HMAC-SHA256 verification in RAM (**still 0 D1 reads**).
+   - Fail-closed HMAC-SHA256 verification (`Number.isFinite` on `exp`/`v`, rejects empty `scopes` instead of escalating to `*`, **still 0 D1 reads**).
 
-> **Note:** In the Admin Panel (`redesign-admin-dashboard-ui/src/pages/AiAgentHub.tsx`), generated and tested keys stay strictly in ephemeral React state — they are never persisted to D1 or `localStorage`.
+> **Note:** `gallery_images` and `video_url` are strictly validated with `isSafeHttpUrl()` (blocks `javascript:`, `data:`, `vbscript:`, `file:`, `blob:`, `//`). In the Admin Panel (`redesign-admin-dashboard-ui/src/pages/AiAgentHub.tsx`), generated and tested keys stay strictly in ephemeral React state — never persisted to D1 or `localStorage`.
 
 ---
 
@@ -80,32 +85,47 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 | --- | --- | --- | --- |
 | `AGENT_API_KEY` | **Yes** | *(empty → 503 disabled)* | Secret API key(s), comma-separated for rotation |
 | `AGENT_DAILY_LIMIT` | No | `1000` | Daily UTC request cap (clamped `1..5000`) |
+| `AGENT_BURST_LIMIT` | No | `60` | Per-minute burst cap per client/mode (`0` D1 calls) |
 | `AGENT_MASTER_SECRET` | No | *(disabled)* | Optional HMAC secret for future `rx_agts_*` expiring/scoped tokens |
-| `AGENT_MIN_TOKEN_VERSION` | No | `1` | Increment to immediately revoke older `rx_agts_*` tokens |
+| `AGENT_MIN_TOKEN_VERSION` | No | `1` | Increment to immediately revoke older `rx_agts_*` / OAuth tokens |
 | `CLOUDFLARE_ZONE_ID` | No | — | Existing var; used for automatic selective cache purge on writes |
 | `CLOUDFLARE_API_TOKEN` | No | — | Existing var; used for automatic selective cache purge on writes |
 
 ---
 
-## 5. REST Endpoints & MCP Tools (Safe MVP — No Delete)
+## 5. REST Endpoints & MCP Tools (17 Safe Tools — Zero Delete)
 
 | REST Endpoint | MCP Tool | Scope | Purpose |
 | --- | --- | --- | --- |
-| `GET /api/agent/openapi.json` | *(public)* | — | Dynamic OpenAPI 3.1.0 schema (no auth, no DB) |
+| `GET /api/agent/openapi.json` | *(public)* | — | Dynamic OpenAPI 3.1.0 schema (v1.2.0, no auth, no DB) |
 | `GET /api/agent/me` | `verify_connection` | `meta:read` | Verify key, store name, quota, and tool list |
+| `GET /api/agent/analytics` | `get_store_analytics` | `orders:read` | Today & 7-day sales KPIs, pending counts, top categories |
 | `GET /api/agent/categories` | `list_categories` | `catalog:read` | Active category list & IDs |
 | `GET /api/agent/products` | `list_products` | `catalog:read` | Search, filter, sort, paginate (`limit` max 100) |
 | `GET /api/agent/products/{id}` | `get_product` | `catalog:read` | Single product by ID, slug, or SKU |
-| `POST /api/agent/products` | `create_product` | `catalog:write` | Create product + categories + purge cache |
+| `POST /api/agent/products` | `create_product` | `catalog:write` | Create product + categories + URL check + purge cache |
 | `PATCH /api/agent/products/{id}` | `update_product` | `catalog:write` | Partial update (preserves omitted fields) + purge |
+| `POST /api/agent/products/bulk` | `bulk_update_products` | `catalog:write` | **Batch** price/discount/status edits (max 50/call) |
 | `POST /api/agent/products/sort` | `sort_products` | `catalog:write` | **Batch** update `sort_order`/`is_featured` (max 100/call) |
 | `GET /api/agent/orders` | `list_orders` | `orders:read` | Filter/paginate customer orders (newest first) |
+| `GET /api/agent/orders/{id}` | `get_order` | `orders:read` | Single order details (by ID or phone lookup) |
 | `PATCH /api/agent/orders/{id}` | `update_order` | `orders:write` | Update order/payment status, trx ID, or verify note |
+| `GET /api/agent/promos` | `list_promos` | `promos:read` | List promos with dynamic `used_count` (guards internal config) |
+| `POST / PATCH /api/agent/promos` | `upsert_promo` | `promos:write` | Create or update promo code / toggle active |
+| `GET /api/agent/reviews` | `list_reviews` | `reviews:read` | List pending/approved/hidden product reviews |
+| `PATCH /api/agent/reviews/{id}` | `moderate_review` | `reviews:write` | Approve/hide up to 50 reviews (zero delete) |
 | `PATCH /api/agent/seo` | `update_seo` | `seo:write` | Update product or main store `seo_*` metadata |
 
-**Remote MCP Endpoint:** `POST /api/mcp` (JSON-RPC 2.0: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`).
+**Remote MCP Endpoint:** `POST /api/mcp` (Streamable HTTP JSON-RPC 2.0, `serverInfo.version: 1.2.0`, protocol preference `2025-06-18` with `2025-03-26` / `2024-11-05` fallback; batch cap `20`, rejected on `2025-06-18`).
 
-All responses include `Cache-Control: no-store`.
+### Zero-Upload Auto-Skill over MCP
+Connecting `/api/mcp` automatically delivers all store rules and workflows — manual `SKILL.md` upload is now **optional**:
+- **`initialize.instructions`:** Always-connected EN/বাংলা/Banglish routing rule, `flash_sale_price` discount math, batching & zero-delete safety rules.
+- **3 MCP Resources (`resources/list` + `resources/read`):** `store://skill.md`, `store://overview`, `store://categories`.
+- **4 MCP Slash Prompts (`prompts/list` + `prompts/get`):** `store_daily_brief`, `add_product_wizard`, `order_triage`, `seo_optimizer`.
+- **Connection stability fixes:** `Mcp-Session-Id` minted only on `initialize`, `initialize`/`ping`/`notifications/*`/`DELETE`/`GET` do not burn daily quota, `202 Accepted` on all notifications, `405` includes `Allow: POST, DELETE, OPTIONS`, and CORS exposes `Mcp-Session-Id`, `MCP-Protocol-Version`, `Retry-After`, and `WWW-Authenticate`.
+
+All responses include `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 ---
 
@@ -121,6 +141,7 @@ Some clients (such as **Google Gemini** at `gemini.google.com/customize/connecto
 | `POST /api/oauth/token` | OAuth 2.1 | Exchanges `client_secret === AGENT_API_KEY` + PKCE verifier for `rx_oauth_*` Bearer token |
 
 - **No extra env vars needed** — `client_secret` is validated strictly against `env.AGENT_API_KEY` (**0 D1 calls**).
+- **Hardened OAuth 2.1 security:** 16 KB body cap, SHA-256 constant-time secret comparison, strict `redirect_uri` check on `/token`, single-use `jti` authorization code replay protection, `refresh_token` `client_id` binding, rejects `u.hash`/`username`/`password` redirect URLs, checks `AGENT_MIN_TOKEN_VERSION`, and sets CSP/`nosniff`/`Referrer-Policy` headers on the consent page.
 - Unauthenticated `401` responses from `/api/mcp` include `WWW-Authenticate: Bearer realm="mcp", resource_metadata="<origin>/.well-known/oauth-protected-resource"`.
 - In **Gemini → Connectors → + Custom**: use `https://<your-store>/api/mcp`, `Client ID: store-mcp` (any non-empty value unless `AGENT_OAUTH_CLIENT_ID` is set), and `Client Secret: <your AGENT_API_KEY>`.
 

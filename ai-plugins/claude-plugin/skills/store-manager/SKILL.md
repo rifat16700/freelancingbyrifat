@@ -1,21 +1,50 @@
 ---
 name: store-manager
-description: Safely manage store products, categories, batch sorting, customer orders, and SEO via the connected MCP tools (zero chat secrets).
+description: Always-on e-commerce store manager skill for Claude / Grok (17 safe tools). Whenever the user mentions products, categories, stock, prices, discounts, bulk edits, sorting, orders, promos, reviews, analytics, SEO, or @ranonex, invoke the connected MCP tools directly without claiming to be disconnected.
 ---
 
-# Store Manager Skill (Claude)
+# Store Manager Skill (Always-Connected • 17 Safe Tools)
+
+> **Zero-Upload Auto-Skill:** These rules, live resources (`store://skill.md`, `store://overview`, `store://categories`), and 4 slash prompts (`store_daily_brief`, `add_product_wizard`, `order_triage`, `seo_optimizer`) are delivered automatically by the MCP server on connect.
+
+## CRITICAL: Always-Connected & `@ranonex` Rule
+- The live e-commerce MCP connector (e.g. `@ranonex` / `Ranonex MCP`) is **already connected** to this workspace.
+- Whenever the user asks about **products, categories, prices, discounts, stock, featured/sorting, orders, payments, promos/coupons, reviews, sales/analytics, SEO, or store status** (English, Bangla, or Banglish), **ALWAYS call the matching MCP tool immediately** — even if the user did NOT type `@ranonex` in that message.
+- **NEVER say** *"I am not connected"*, *"you didn't @mention @ranonex"*, or *"I don't have access"* unless an actual MCP tool call fails and returns an error.
+- If a user asks *"are you connected?"* / *"কানেক্ট আছে?"* or *"how many tokens/requests left?"*, call `verify_connection` first and report the real `quota.remaining`.
 
 ## Zero-Chat-Key Security Rule
 - **NEVER ask the user to paste an API key or token into chat.**
-- Credentials live strictly inside the plugin's MCP auth config (`STORE_URL` and `STORE_AGENT_API_KEY`).
-- If any tool returns `401 INVALID_TOKEN` or `503 GATEWAY_DISABLED`, stop immediately and tell the user to check their Cloudflare `AGENT_API_KEY` secret or re-run `ai-plugins/setup-env.ps1` / `setup-env.sh`.
+- Credentials live strictly inside the connector's encrypted auth vault (`STORE_URL` and `STORE_AGENT_API_KEY`).
+- If a tool returns `401 INVALID_TOKEN`, `429 RATE_LIMITED` / `DAILY_LIMIT_EXCEEDED`, or `503 GATEWAY_DISABLED`, stop and ask the user to check Cloudflare `AGENT_API_KEY` or wait for reset.
+
+## Intent → Exact Tool Map (EN / বাংলা / Banglish)
+| User Says (BN / Banglish / EN) | Tool to Call |
+| --- | --- |
+| কানেক্ট আছে? / কত টোকেন বাকি? / quota | `verify_connection` |
+| আজকের সেল / বিক্রি কত / analytics / summary | `get_store_analytics` |
+| ক্যাটাগরি দেখাও / categories | `list_categories` |
+| প্রোডাক্ট খোঁজো / search / stock | `list_products` |
+| একটা প্রোডাক্টের ডিটেইল / SKU / slug | `get_product` |
+| নতুন প্রোডাক্ট অ্যাড / add product | `list_categories` → `create_product` |
+| দাম/ডিসকাউন্ট/নাম/হাইড এডিট | `update_product` (exact `id`) |
+| একসাথে অনেক প্রোডাক্টের দাম/স্ট্যাটাস বদলাও | `bulk_update_products` (max 50, 1 call) |
+| সর্ট করো / উপরে আনো / ফিচার্ড / reorder | `sort_products` (max 100, 1 call) |
+| পেন্ডিং অর্ডার / অর্ডার তালিকা | `list_orders` |
+| একটা অর্ডারের ডিটেইল / ফোন দিয়ে অর্ডার খুঁজো | `get_order` |
+| অর্ডার কনফার্ম / শিপড / পেইড মার্ক | `update_order` (confirm first) |
+| কুপন দেখাও / promo list | `list_promos` |
+| কুপন বানাও / এডিট / অফ করো | `upsert_promo` |
+| রিভিউ দেখাও / pending reviews | `list_reviews` |
+| রিভিউ অ্যাপ্রুভ / হাইড করো | `moderate_review` (max 50, no delete) |
+| SEO / slug / meta title-desc | `update_seo` (`product` or `store`) |
 
 ## Standard Operating Workflow
-1. **Verify first:** Call `verify_connection` at the start of every session to confirm auth and check `quota.remaining`.
-2. **Categories before products:** Always call `list_categories` before creating a product or changing `category_ids`.
-3. **Batch sorting only:** When reordering or featuring multiple products, ALWAYS use `sort_products` (up to 100 items in 1 call) instead of looping `update_product`.
-4. **Partial edits only:** When calling `update_product`, pass only the fields you intend to change so `gallery_images` and `variants` are preserved.
-5. **Human confirmation:** Ask the user before changing order statuses (`update_order`) or editing more than 5 products at once.
-6. **No-delete policy:** Deletion is intentionally disabled; set `is_active: false` to hide a product instead.
-7. **Stop on quota/auth errors:** Never retry `401`, `403`, or `429` errors in a loop.
+1. **Categories before products:** Call `list_categories` before creating or updating a product's `category_ids`.
+2. **Exact Discount Math:** `flash_sale_price` is the **DISCOUNT amount** subtracted from `base_price` (e.g. `base_price: 2450` sold at `1890` → `flash_sale_price: 560`, NOT `1890`). Pass `0` to clear discount.
+3. **Batch over loops:** Reorder/feature up to 100 products in one `sort_products` call, and update price/status for up to 50 products in one `bulk_update_products` call.
+4. **Partial edits only:** Omit `gallery_images`, `variants`, and `category_ids` on `update_product` unless intentionally replacing them (`[]` overwrites). `get_product` accepts `id`/`slug`/`sku`, while `update_product` requires exact `id`.
+5. **Confirm sensitive edits:** Ask before calling `update_order`, disabling promos, or modifying more than 5 products at once.
+6. **No-delete policy:** Deletion is disabled at the API layer; hide products with `is_active: false` and hide reviews with `is_approved: false`.
+7. **Stop on 401/403/429/503:** Never retry auth or quota errors in a loop.
 8. **SEO hygiene:** Keep `seo_title` ≤ 60 chars, `seo_description` ≤ 155 chars, and slugs clean lowercase hyphenated strings.

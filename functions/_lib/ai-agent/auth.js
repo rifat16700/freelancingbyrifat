@@ -1,14 +1,15 @@
 // functions/_lib/ai-agent/auth.js
-// Zero-D1 authentication and daily quota enforcement for the portable AI Agent & MCP Gateway.
-// Why Zero-D1: invalid or unauthenticated requests must fail at the edge without touching D1.
+// Zero-D1 authentication, per-minute burst limiting, and UTC-day quota enforcement.
+// Why Zero-D1: invalid, oversized, or abusive requests are rejected at the edge before touching D1.
 
+import { SECURITY_HEADERS, timingSafeEqualHash } from './http-utils.js';
 import { verifyOAuthAccessToken } from './oauth.js';
 
 export const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key, Mcp-Session-Id',
-    'Access-Control-Expose-Headers': 'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Mcp-Session-Id',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key, Mcp-Session-Id, MCP-Protocol-Version, Accept, Last-Event-ID',
+    'Access-Control-Expose-Headers': 'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After, Mcp-Session-Id, MCP-Protocol-Version, WWW-Authenticate',
 };
 
 const NO_STORE_HEADERS = {
@@ -16,8 +17,11 @@ const NO_STORE_HEADERS = {
     'Pragma': 'no-cache',
 };
 
-// Module-level fallback counter when running outside Cloudflare Workers Cache API (e.g. Node tests).
+const MAX_TOKEN_LENGTH = 4096;
+
+// Module-level fallback counters when Cache API is unavailable (e.g. Node unit tests).
 const _memQuota = new Map();
+const _memBurst = new Map();
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {
     return new Response(JSON.stringify(data), {
@@ -25,6 +29,7 @@ export function jsonResponse(data, status = 200, extraHeaders = {}) {
         headers: {
             ...CORS_HEADERS,
             ...NO_STORE_HEADERS,
+            ...SECURITY_HEADERS,
             'Content-Type': 'application/json; charset=utf-8',
             ...extraHeaders,
         },
@@ -33,28 +38,18 @@ export function jsonResponse(data, status = 200, extraHeaders = {}) {
 
 export function extractApiKey(request) {
     const auth = request.headers.get('Authorization') || '';
+    let token = '';
     if (auth.toLowerCase().startsWith('bearer ')) {
-        return auth.slice(7).trim();
+        token = auth.slice(7).trim();
+    } else {
+        token = (request.headers.get('X-API-Key') || request.headers.get('x-api-key') || '').trim();
     }
-    const headerKey = request.headers.get('X-API-Key') || request.headers.get('x-api-key') || '';
-    return headerKey.trim();
+    if (token.length > MAX_TOKEN_LENGTH) return '';
+    return token;
 }
 
-// Constant-time string comparison to reduce timing side-channel leaks against AGENT_API_KEY.
-export function timingSafeEqualStr(a, b) {
-    const enc = new TextEncoder();
-    const ba = enc.encode(String(a || ''));
-    const bb = enc.encode(String(b || ''));
-    if (ba.length !== bb.length) {
-        let dummy = 0;
-        for (let i = 0; i < Math.max(ba.length, bb.length); i++) {
-            dummy |= (ba[i % (ba.length || 1)] || 0) ^ (bb[i % (bb.length || 1)] || 0);
-        }
-        return false && dummy === 0;
-    }
-    let diff = 0;
-    for (let i = 0; i < ba.length; i++) diff |= ba[i] ^ bb[i];
-    return diff === 0;
+export async function timingSafeEqualStr(a, b) {
+    return timingSafeEqualHash(a, b);
 }
 
 function base64UrlToBytes(str) {
@@ -68,7 +63,6 @@ function base64UrlToBytes(str) {
 
 async function verifySignedAgentToken(token, masterSecret, minVersion) {
     // Future-ready Worker format: rx_agts_<base64url(payload)>.<base64url(hmac)>
-    // Allows expiring, scoped tokens with 0 D1 reads when AGENT_MASTER_SECRET is configured.
     try {
         const body = token.slice('rx_agts_'.length);
         const parts = body.split('.');
@@ -83,25 +77,28 @@ async function verifySignedAgentToken(token, masterSecret, minVersion) {
             false,
             ['verify']
         );
-        const sigBytes = base64UrlToBytes(sigB64);
-        const ok = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(payloadB64));
+        const ok = await crypto.subtle.verify('HMAC', key, base64UrlToBytes(sigB64), new TextEncoder().encode(payloadB64));
         if (!ok) return null;
 
-        const payloadJson = new TextDecoder().decode(base64UrlToBytes(payloadB64));
-        const payload = JSON.parse(payloadJson);
-        if (payload.exp && Date.now() > Number(payload.exp)) {
-            return { expired: true };
+        const payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(payloadB64)));
+        if (payload.exp !== undefined && payload.exp !== null) {
+            const expNum = Number(payload.exp);
+            if (!Number.isFinite(expNum) || Date.now() > expNum) return { expired: true };
         }
-        const version = Number(payload.v || 1);
-        if (version < minVersion) {
+        const version = Number(payload.v ?? 1);
+        if (!Number.isFinite(version) || version < minVersion) {
             return { revoked: true };
         }
+        // Fail closed: empty/invalid scopes do NOT escalate to wildcard ['*'].
+        if (!Array.isArray(payload.scopes) || payload.scopes.length === 0) {
+            return null;
+        }
+        const dl = payload.daily_limit !== undefined ? Number(payload.daily_limit) : null;
         return {
             valid: true,
-            scopes: Array.isArray(payload.scopes) && payload.scopes.length ? payload.scopes : ['*'],
+            scopes: payload.scopes.filter((s) => typeof s === 'string' && s.trim()),
             exp: payload.exp || null,
-            label: payload.label || 'Signed Agent Token',
-            daily_limit: payload.daily_limit ? Number(payload.daily_limit) : null,
+            daily_limit: Number.isFinite(dl) && dl > 0 ? dl : null,
         };
     } catch {
         return null;
@@ -118,15 +115,12 @@ export function hasScope(auth, requiredScope) {
 }
 
 /**
- * Validates the incoming request's API key strictly against Cloudflare environment secrets.
+ * Validates the incoming request's API key or OAuth Bearer token strictly against Cloudflare env secrets.
  * Never queries D1 for authentication.
  */
 export async function verifyAgentAuth(request, env) {
     const rawEnvKeys = String((env && env.AGENT_API_KEY) || '').trim();
-    const envKeys = rawEnvKeys
-        .split(',')
-        .map((k) => k.trim())
-        .filter(Boolean);
+    const envKeys = rawEnvKeys.split(',').map((k) => k.trim()).filter(Boolean);
     const masterSecret = String((env && env.AGENT_MASTER_SECRET) || '').trim();
 
     if (envKeys.length === 0 && !masterSecret) {
@@ -134,7 +128,7 @@ export async function verifyAgentAuth(request, env) {
             ok: false,
             status: 503,
             code: 'GATEWAY_DISABLED',
-            error: 'AI Agent Gateway is disabled. Generate a key in Admin → AI Agent & MCP and set AGENT_API_KEY in Cloudflare Environment Variables.',
+            error: 'AI Agent Gateway is currently disabled by server configuration.',
         };
     }
 
@@ -144,18 +138,13 @@ export async function verifyAgentAuth(request, env) {
             ok: false,
             status: 401,
             code: 'INVALID_TOKEN',
-            error: 'Missing API key. Send Authorization: Bearer <API_KEY> or X-API-Key header.',
+            error: 'Missing or oversized API key. Provide Authorization: Bearer or X-API-Key header.',
         };
     }
 
     for (const candidate of envKeys) {
-        if (timingSafeEqualStr(token, candidate)) {
-            return {
-                ok: true,
-                mode: 'env_key',
-                scopes: ['*'],
-                exp: null,
-            };
+        if (await timingSafeEqualHash(token, candidate)) {
+            return { ok: true, mode: 'env_key', scopes: ['*'], exp: null };
         }
     }
 
@@ -175,7 +164,7 @@ export async function verifyAgentAuth(request, env) {
                 ok: false,
                 status: 401,
                 code: 'TOKEN_EXPIRED',
-                error: 'OAuth access token expired. Re-authorize your MCP connector.',
+                error: 'Access token has expired. Please re-authorize the connector.',
             };
         }
     }
@@ -184,20 +173,10 @@ export async function verifyAgentAuth(request, env) {
         const minVersion = parseInt((env && env.AGENT_MIN_TOKEN_VERSION) || '1', 10) || 1;
         const verified = await verifySignedAgentToken(token, masterSecret, minVersion);
         if (verified?.expired) {
-            return {
-                ok: false,
-                status: 401,
-                code: 'TOKEN_EXPIRED',
-                error: 'API token has expired. Generate a new token or switch to AGENT_API_KEY.',
-            };
+            return { ok: false, status: 401, code: 'TOKEN_EXPIRED', error: 'API token has expired.' };
         }
         if (verified?.revoked) {
-            return {
-                ok: false,
-                status: 401,
-                code: 'TOKEN_REVOKED',
-                error: 'API token version has been revoked.',
-            };
+            return { ok: false, status: 401, code: 'TOKEN_REVOKED', error: 'API token has been revoked.' };
         }
         if (verified?.valid) {
             return {
@@ -214,13 +193,63 @@ export async function verifyAgentAuth(request, env) {
         ok: false,
         status: 401,
         code: 'INVALID_TOKEN',
-        error: 'Invalid API key. Check the key configured in AGENT_API_KEY.',
+        error: 'Invalid API key.',
     };
 }
 
 /**
+ * Per-minute burst rate limit (default 60/min, clamped 1..600) with 0 D1 calls.
+ * Runs BEFORE daily quota so bursts do not burn KV write quota.
+ */
+export async function checkBurstRateLimit(env, bucketKey = 'global', overrideLimit = null) {
+    const rawLimit = overrideLimit ?? (env && env.AGENT_BURST_LIMIT) ?? '60';
+    const parsed = parseInt(String(rawLimit), 10);
+    const limit = Math.min(Math.max(Number.isFinite(parsed) && parsed > 0 ? parsed : 60, 1), 600);
+
+    const nowMs = Date.now();
+    const minuteBucket = Math.floor(nowMs / 60000);
+    const resetMs = (minuteBucket + 1) * 60000;
+    const retry_after = Math.max(1, Math.ceil((resetMs - nowMs) / 1000));
+    const reset_at = new Date(resetMs).toISOString();
+    const safeBucket = String(bucketKey || 'global').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+    const memKey = `${safeBucket}:${minuteBucket}`;
+
+    const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+    if (cache) {
+        try {
+            const req = new Request(`https://agent-burst.internal/v1/${safeBucket}/${minuteBucket}`);
+            const cached = await cache.match(req);
+            const current = cached ? parseInt((await cached.text()) || '0', 10) || 0 : 0;
+            if (current >= limit) {
+                return { allowed: false, used: current, limit, remaining: 0, retry_after, reset_at, store: 'edge_cache' };
+            }
+            const used = current + 1;
+            await cache.put(
+                req,
+                new Response(String(used), {
+                    headers: { 'Cache-Control': 'public, max-age=120', 'Content-Type': 'text/plain' },
+                })
+            );
+            return { allowed: true, used, limit, remaining: Math.max(limit - used, 0), retry_after, reset_at, store: 'edge_cache' };
+        } catch {
+            // Fall through to isolate memory counter.
+        }
+    }
+
+    const current = _memBurst.get(memKey) || 0;
+    if (current >= limit) {
+        return { allowed: false, used: current, limit, remaining: 0, retry_after, reset_at, store: 'memory' };
+    }
+    const used = current + 1;
+    _memBurst.set(memKey, used);
+    for (const k of _memBurst.keys()) {
+        if (!k.endsWith(`:${minuteBucket}`)) _memBurst.delete(k);
+    }
+    return { allowed: true, used, limit, remaining: Math.max(limit - used, 0), retry_after, reset_at, store: 'memory' };
+}
+
+/**
  * Enforces a hard UTC-day request cap (default 1000, clamped 1..5000) with 0 D1 calls.
- * Uses KV when AGENT_KV is bound (Standalone Worker), else Cloudflare Cache API + in-memory fallback.
  */
 export async function checkDailyQuota(env, overrideLimit = null) {
     const rawLimit = overrideLimit || (env && env.AGENT_DAILY_LIMIT) || '1000';
@@ -233,15 +262,13 @@ export async function checkDailyQuota(env, overrideLimit = null) {
     const reset_at = nextDay.toISOString();
     const kvKey = `agent_quota:${day}`;
 
-    let used = 0;
-
     if (env && env.AGENT_KV && typeof env.AGENT_KV.get === 'function') {
         try {
             const current = parseInt((await env.AGENT_KV.get(kvKey)) || '0', 10) || 0;
             if (current >= limit) {
                 return { allowed: false, used: current, limit, remaining: 0, reset_at, store: 'kv' };
             }
-            used = current + 1;
+            const used = current + 1;
             await env.AGENT_KV.put(kvKey, String(used), { expirationTtl: 90000 });
             return { allowed: true, used, limit, remaining: Math.max(limit - used, 0), reset_at, store: 'kv' };
         } catch {
@@ -258,7 +285,7 @@ export async function checkDailyQuota(env, overrideLimit = null) {
             if (current >= limit) {
                 return { allowed: false, used: current, limit, remaining: 0, reset_at, store: 'edge_cache' };
             }
-            used = current + 1;
+            const used = current + 1;
             await cache.put(
                 req,
                 new Response(String(used), {
@@ -275,9 +302,8 @@ export async function checkDailyQuota(env, overrideLimit = null) {
     if (current >= limit) {
         return { allowed: false, used: current, limit, remaining: 0, reset_at, store: 'memory' };
     }
-    used = current + 1;
+    const used = current + 1;
     _memQuota.set(day, used);
-    // Keep only current UTC day key to prevent unbounded memory growth.
     for (const k of _memQuota.keys()) {
         if (k !== day) _memQuota.delete(k);
     }
@@ -286,9 +312,11 @@ export async function checkDailyQuota(env, overrideLimit = null) {
 
 export function quotaHeaders(quota) {
     if (!quota) return {};
-    return {
+    const h = {
         'X-RateLimit-Limit': String(quota.limit),
         'X-RateLimit-Remaining': String(quota.remaining),
         'X-RateLimit-Reset': String(quota.reset_at),
     };
+    if (quota.retry_after) h['Retry-After'] = String(quota.retry_after);
+    return h;
 }
