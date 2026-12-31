@@ -17,7 +17,7 @@ import { resolveEnvFeatures } from '../_lib/feature-flags.js';
 //  স্ব-নিয়ন্ত্রিত: হেডারেই বলে দেওয়া হচ্ছে, তাই Dashboard-এ আলাদা Cache Rule
 //  বানাতে হবে না। রুল বানালেও এটা তার সাথে সাংঘর্ষিক নয় (একই মান)।
 const CACHE_TTL = 3600;     // ১ ঘণ্টা (Cloudflare Edge + Workers Cache API)
-const BROWSER_TTL = 3600;   // ১ ঘণ্টা (ব্রাউজার HTTP ক্যাশ — কোনো পুনরায় রিকোয়েস্ট যাবে না)
+const BROWSER_TTL = 0;      // ০ সেকেন্ড (অ্যাডমিন ক্যাশ পার্জের সাথে সাথেই ব্রাউজার আপডেট পাবে; D1 লোড ১ ঘণ্টা এজ ক্যাশে সেভ থাকে)
 const CACHE_HEADERS = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
@@ -34,7 +34,7 @@ const NO_CACHE_HEADERS = {
 
 function buildPublicDataCacheKey(url) {
     const clean = new URL(url.origin + url.pathname);
-    ['brand', 'brand_id', 'chunk', 'product_id', 'all'].forEach((k) => {
+    ['brand', 'brand_id', 'chunk', 'product_id', 'all', 'limit'].forEach((k) => {
         const v = url.searchParams.get(k);
         if (v !== null && v !== '') clean.searchParams.set(k, v.trim());
     });
@@ -177,21 +177,24 @@ export async function onRequestGet(context) {
         // ভিডিও লোড নিশ্চিত করতে (যেখানে ?chunk=1 কখনো কল হয় না) আলাদা এজ-ক্যাশড চাঙ্ক ব্যবহার করা হয়েছে।
         if (chunkParam === "videos") {
             let videoRows = [];
+            let dbFailed = false;
             try {
                 const vRes = await env.DB.prepare(
                     "SELECT id, title, video_url, sort_order, is_active, created_at FROM customer_videos WHERE is_active = 1 ORDER BY sort_order ASC, created_at DESC LIMIT 60"
                 ).all();
                 videoRows = (vRes && Array.isArray(vRes.results)) ? vRes.results : [];
             } catch (err) {
-                // টেবিল এখনো তৈরি না হয়ে থাকলে খালি অ্যারে রিটার্ন করে (500 এরর নয়)
+                // Only treat missing table as empty; avoid caching transient D1 failures for 1h
+                const msg = String((err && err.message) || '');
+                if (!/no such table/i.test(msg)) dbFailed = true;
                 videoRows = [];
             }
-            return respondWithEdgeCache(context, edgeCache, cacheKey, noCache, JSON.stringify({
+            return respondWithEdgeCache(context, edgeCache, cacheKey, noCache || dbFailed, JSON.stringify({
                 success: true,
                 chunk: "videos",
                 count: videoRows.length,
                 videos: videoRows
-            }), { "X-Cache-Mode": noCache ? "bypass" : "edge-1h" });
+            }), { "X-Cache-Mode": (noCache || dbFailed) ? "bypass" : "edge-1h" });
         }
 
         // ── 1c. ⚡ বাল্ক কাস্টমার রিভিউ চাঙ্ক (?chunk=reviews) — ১ ঘণ্টা এজ + ডোমেইন ক্যাশ ──
@@ -212,12 +215,15 @@ export async function onRequestGet(context) {
             const rawLim = parseInt(url.searchParams.get("limit") || "500", 10);
             const revLimit = Number.isFinite(rawLim) && rawLim > 0 ? Math.min(rawLim, 1000) : 500;
             let revRows = [];
+            let dbFailed = false;
             try {
                 const rRes = await env.DB.prepare(
                     "SELECT * FROM reviews WHERE is_approved = 1 ORDER BY created_at DESC LIMIT ?"
                 ).bind(revLimit).all();
                 revRows = (rRes && Array.isArray(rRes.results)) ? rRes.results : [];
             } catch (err) {
+                const msg = String((err && err.message) || '');
+                if (!/no such table/i.test(msg)) dbFailed = true;
                 revRows = [];
             }
             const byProduct = {};
@@ -228,13 +234,13 @@ export async function onRequestGet(context) {
                 if (!byProduct[pid]) byProduct[pid] = [];
                 byProduct[pid].push(row);
             }
-            return respondWithEdgeCache(context, edgeCache, cacheKey, noCache, JSON.stringify({
+            return respondWithEdgeCache(context, edgeCache, cacheKey, noCache || dbFailed, JSON.stringify({
                 success: true,
                 chunk: "reviews",
                 count: revRows.length,
                 data: revRows,
                 by_product: byProduct
-            }), { "X-Cache-Mode": noCache ? "bypass" : "edge-1h" });
+            }), { "X-Cache-Mode": (noCache || dbFailed) ? "bypass" : "edge-1h" });
         }
 
         // ── 2. ⚡ আসল SQL চাঙ্কিং (?chunk=1, ?chunk=2, ...) — পূর্ণ ক্যাটালগের আগেই রিটার্ন! ──

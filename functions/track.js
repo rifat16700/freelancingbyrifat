@@ -14,7 +14,9 @@ export async function onRequestGet(context) {
         if (rawOrigin && !rawOrigin.startsWith('http://') && !rawOrigin.startsWith('https://')) rawOrigin = 'https://' + rawOrigin;
         const canonicalUrl = `${rawOrigin}/track`;
         let favUrl = String(settings?.favicon_url || settings?.logo_url || '').trim();
-        if (favUrl && !favUrl.startsWith('http') && !favUrl.startsWith('data:')) {
+        if (!favUrl || /^data:|^blob:/i.test(favUrl)) {
+            favUrl = '';
+        } else if (!favUrl.startsWith('http')) {
             favUrl = favUrl.startsWith('//') ? ('https:' + favUrl) : (rawOrigin + (favUrl.startsWith('/') ? '' : '/') + favUrl);
         }
         const iconTags = buildDynamicIconTags(favUrl || `${rawOrigin}/favicon.ico`);

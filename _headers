@@ -111,10 +111,12 @@
 /fraud-chack.html
   X-Robots-Tag: noindex, nofollow
 
-# Public 10M load-test benchmark showcase report (Zero Worker / Zero D1; intentionally indexable)
+# Public 10M load-test benchmark showcase report (noindex on client deployments to prevent Ranonex branding leakage)
 /benchmark-report
+  X-Robots-Tag: noindex, nofollow
   Cache-Control: public, max-age=3600, s-maxage=86400
   CDN-Cache-Control: public, max-age=86400
 /benchmark-report/*
+  X-Robots-Tag: noindex, nofollow
   Cache-Control: public, max-age=3600, s-maxage=86400
   CDN-Cache-Control: public, max-age=86400

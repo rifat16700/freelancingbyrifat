@@ -3,7 +3,7 @@ import { AlertTriangle, Bell, ChevronDown, CreditCard, Eye, EyeOff, Globe, Image
 import { useStore } from "../store";
 import { Badge, Button, Card, CardHead, ConfirmButton, Field, Input, MediaPicker, PageHeader, Select, Textarea, Toggle } from "../components/ui";
 import { CustomPaymentModal } from "../components/CustomPaymentModal";
-import { proxyFetch } from "../lib/api";
+import { convertImageUrlToPngUpload, getAdminToken, proxyFetch, uploadImageFile } from "../lib/api";
 import { hasFeature } from "../lib/features";
 import {
   ADMIN_DEEP_MODEL,
@@ -70,6 +70,8 @@ export function Settings() {
   const s = useStore();
   const { settings, setSettings, toast, log, t, products, categories, hasPerm } = s;
   const [tab, setTab] = useState<Tab>("store");
+  const [favConverting, setFavConverting] = useState(false);
+  const [favConvertErr, setFavConvertErr] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
   const [newChatId, setNewChatId] = useState("");
@@ -401,13 +403,62 @@ export function Settings() {
             <Section title="Store information" sub="Shown in the header, footer and invoices.">
               <Field label="Store name"><Input value={draft.storeName} onChange={(e) => d({ storeName: e.target.value })} /></Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Store Logo (Upload or URL)">
-                  <MediaPicker value={draft.logo} onChange={(v) => d({ logo: v })} placeholder="Upload store logo or paste URL…" />
+                <Field label="Store Logo (Upload or URL)" hint="Uploaded directly in original format (no WebP conversion).">
+                  <MediaPicker
+                    value={draft.logo}
+                    onChange={(v) => d({ logo: v })}
+                    onUploadFile={(f) => uploadImageFile(f, { format: "original" })}
+                    placeholder="Upload store logo or paste URL…"
+                  />
                 </Field>
-                <Field label="Favicon (Upload or URL)">
-                  <MediaPicker value={draft.favicon} onChange={(v) => d({ favicon: v })} placeholder="Upload favicon or paste URL…" />
+                <Field label="Favicon (Upload or URL)" hint="Google Search requires PNG/ICO (1:1 square, ≥48px). Uploads auto-save as 192×192 PNG.">
+                  <MediaPicker
+                    value={draft.favicon}
+                    onChange={(v) => { setFavConvertErr(""); d({ favicon: v }); }}
+                    onUploadFile={(f) => uploadImageFile(f, { format: "png", squareSize: 192 })}
+                    placeholder="Upload favicon or paste PNG/ICO URL…"
+                  />
                 </Field>
               </div>
+              {(() => {
+                const activeFav = (draft.favicon || draft.logo || "").trim();
+                const isWebpFav = /\.webp(\?|$)/i.test(activeFav) || /^data:image\/webp/i.test(activeFav);
+                if (!activeFav || !isWebpFav) return null;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                      <div>
+                        <p className="font-semibold">Your current favicon/logo is WebP</p>
+                        <p className="text-amber-800/90">Google Search does not officially support WebP favicons. Convert it to a 192×192 PNG so Google shows your store logo quickly.</p>
+                        {favConvertErr && <p className="mt-1 font-medium text-rose-700">{favConvertErr}</p>}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={favConverting}
+                      onClick={async () => {
+                        setFavConverting(true);
+                        setFavConvertErr("");
+                        try {
+                          const pngUrl = await convertImageUrlToPngUpload(activeFav, 192);
+                          if (pngUrl) {
+                            d({ favicon: pngUrl });
+                            toast("Converted to 192×192 PNG — click Save changes to publish");
+                          }
+                        } catch (err) {
+                          setFavConvertErr(err instanceof Error ? err.message : "Conversion failed");
+                        } finally {
+                          setFavConverting(false);
+                        }
+                      }}
+                    >
+                      {favConverting ? "Converting…" : "Convert to PNG (192×192) for Google"}
+                    </Button>
+                  </div>
+                );
+              })()}
               <Field label="Footer text"><Input value={draft.footer} onChange={(e) => d({ footer: e.target.value })} placeholder="© 2026 Your Store. All rights reserved." /></Field>
             </Section>
           )}
@@ -1042,7 +1093,25 @@ export function Settings() {
               <Section title="Cache & Backup Tools">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4">
                   <div><div className="font-medium">Clear website cache</div><div className="text-sm text-slate-500">Purge Cloudflare edge cache so customers see changes immediately.</div></div>
-                  <Button variant="danger" onClick={() => { proxyFetch("/clear-cache", {}).catch(() => {}); toast("Cloudflare cache purged ✔"); }}>Purge Cache</Button>
+                  <Button
+                    variant="danger"
+                    onClick={async () => {
+                      const tok = getAdminToken();
+                      let cfOk = false;
+                      try {
+                        const r = await fetch("/api/clear-cache", {
+                          method: "POST",
+                          headers: tok ? { Authorization: "Bearer " + tok } : {},
+                        });
+                        const j = await r.json().catch(() => null);
+                        cfOk = Boolean(r.ok && j?.success);
+                      } catch {}
+                      await proxyFetch("/clear-cache", {}).catch(() => {});
+                      toast(cfOk ? "Cloudflare & proxy cache purged ✔" : "Proxy cache purged (Cloudflare credentials/purge failed)");
+                    }}
+                  >
+                    Purge Cache
+                  </Button>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4">
                   <div><div className="font-medium">Backup settings</div><div className="text-sm text-slate-500">Download your settings as a JSON file (API secrets stripped).</div></div>

@@ -21,6 +21,19 @@ export async function onRequestPost(context) {
     }
 
     try {
+        // Evict Workers Cache API keys in the current colo so /favicon.ico and /api/public-data refresh immediately
+        try {
+            if (typeof caches !== 'undefined' && caches.default) {
+                const origin = new URL(request.url).origin;
+                context.waitUntil(Promise.allSettled([
+                    caches.default.delete(new Request(origin + "/favicon.ico", { method: "GET" })),
+                    caches.default.delete(new Request(origin + "/api/public-data", { method: "GET" })),
+                    caches.default.delete(new Request(origin + "/api/public-data?chunk=reviews", { method: "GET" })),
+                    caches.default.delete(new Request(origin + "/api/public-data?chunk=videos", { method: "GET" }))
+                ]));
+            }
+        } catch (e) {}
+
         const zoneId = env.CLOUDFLARE_ZONE_ID;
         const apiToken = env.CLOUDFLARE_API_TOKEN;
 
@@ -80,7 +93,7 @@ export async function onRequestOptions() {
         headers: {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Methods': 'POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token',
         }
     });
 }

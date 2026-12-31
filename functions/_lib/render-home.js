@@ -82,8 +82,11 @@ export async function renderHomePage(context, brand = null) {
         }
 
         const logoUrl = normalizeUrl(settings?.logo_url);
-        const faviconUrl = normalizeUrl(settings?.favicon_url) || logoUrl || (origin + '/favicon.ico');
-        const primarySiteImage = normalizeUrl(settings?.seo_og_image) || logoUrl;
+        const dbFaviconUrl = normalizeUrl(settings?.favicon_url);
+        const faviconUrl = dbFaviconUrl || logoUrl || (origin + '/favicon.ico');
+        // Never emit the 404 /favicon.ico fallback as Organization.logo or og:image in JSON-LD
+        const schemaLogoUrl = logoUrl || dbFaviconUrl || '';
+        const primarySiteImage = normalizeUrl(settings?.seo_og_image) || schemaLogoUrl;
 
         let catsHtml = '';
         if (categories.length > 0) {
@@ -142,10 +145,10 @@ export async function renderHomePage(context, brand = null) {
             "name": storeName,
             "url": canonicalPageUrl,
             "description": desc,
-            ...(logoUrl ? {
+            ...(schemaLogoUrl ? {
                 "logo": {
                     "@type": "ImageObject",
-                    "url": logoUrl,
+                    "url": schemaLogoUrl,
                     "caption": storeName
                 }
             } : {}),

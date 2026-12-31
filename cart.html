@@ -483,7 +483,7 @@
             // Group items by brand_id (__main__ for Main Ranonex store)
             var groupsMap = {};
             var groupOrder = [];
-            var mainStoreName = (window.BRAND && BRAND.main_store_name) ? BRAND.main_store_name : (cartSettings.store_name || 'Ranonex');
+            var mainStoreName = (window.BRAND && BRAND.main_store_name) ? BRAND.main_store_name : (cartSettings.store_name || 'Store');
 
             cart.forEach(function (item, idx) {
                 var bKey = getItemBrandKey(item);

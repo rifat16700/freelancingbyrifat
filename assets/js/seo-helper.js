@@ -284,8 +284,8 @@ window.SEO = (function() {
             ]
         };
 
-        var brandPrefix = (typeof window !== 'undefined' && window.BRAND && typeof window.BRAND.isBrand === 'function' && window.BRAND.isBrand())
-            ? ('/' + window.BRAND.slug())
+        var brandPrefix = (typeof window !== 'undefined' && window.BRAND && typeof window.BRAND.isBrandSite === 'function' && window.BRAND.isBrandSite() && window.BRAND.slug)
+            ? ('/' + window.BRAND.slug)
             : '';
         var mainStoreSuffix = (settings._main_store_name && settings._main_store_name !== storeName && !title.toLowerCase().includes(settings._main_store_name.toLowerCase()))
             ? (' | ' + settings._main_store_name)
@@ -342,8 +342,8 @@ window.SEO = (function() {
             ? allImgs[0]
             : (normalizeHttpUrl(settings.seo_og_image, siteUrl) || normalizeHttpUrl(settings.logo_url, siteUrl) || normalizeHttpUrl(settings.favicon_url, siteUrl));
 
-        var brandPrefix = (typeof window !== 'undefined' && window.BRAND && typeof window.BRAND.isBrand === 'function' && window.BRAND.isBrand())
-            ? ('/' + window.BRAND.slug())
+        var brandPrefix = (typeof window !== 'undefined' && window.BRAND && typeof window.BRAND.isBrandSite === 'function' && window.BRAND.isBrandSite() && window.BRAND.slug)
+            ? ('/' + window.BRAND.slug)
             : '';
         if (settings._main_store_name && settings._main_store_name !== storeName && !title.toLowerCase().includes(settings._main_store_name.toLowerCase())) {
             title += ' | ' + settings._main_store_name;
@@ -448,8 +448,8 @@ window.SEO = (function() {
         if (catName) title = catName + ' Collection — ' + storeName;
         else if (searchTerm) title = 'Search: ' + searchTerm + ' — ' + storeName;
 
-        var brandPrefix = (typeof window !== 'undefined' && window.BRAND && typeof window.BRAND.isBrand === 'function' && window.BRAND.isBrand())
-            ? ('/' + window.BRAND.slug())
+        var brandPrefix = (typeof window !== 'undefined' && window.BRAND && typeof window.BRAND.isBrandSite === 'function' && window.BRAND.isBrandSite() && window.BRAND.slug)
+            ? ('/' + window.BRAND.slug)
             : '';
         if (settings._main_store_name && settings._main_store_name !== storeName && !title.toLowerCase().includes(settings._main_store_name.toLowerCase())) {
             title += ' | ' + settings._main_store_name;

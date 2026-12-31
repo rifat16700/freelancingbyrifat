@@ -7,7 +7,8 @@ import {
     rewriteAnchorHref,
     escapeAttr,
     serveNotFoundPage,
-    applyEdgeCacheHeaders
+    applyEdgeCacheHeaders,
+    buildDynamicIconTags
 } from '../_lib/brand.js';
 import { renderHomePage } from '../_lib/render-home.js';
 import { renderShopPage } from '../_lib/render-shop.js';
@@ -15,6 +16,7 @@ import { renderProductPage } from '../_lib/render-product.js';
 import { onRequestGet as handlePolicies } from '../policies.js';
 import { onRequestGet as handleReturnPolicy } from '../return-policy.js';
 import { onRequestGet as handleTeam } from '../team.js';
+import { onRequestGet as handleTrack } from '../track.js';
 import { onRequestGet as handleSitemap } from '../sitemap.xml.js';
 import { onRequestGet as handleRobots } from '../robots.txt.js';
 import { onRequestGet as handleFaviconGet, onRequestHead as handleFaviconHead } from '../favicon.ico.js';
@@ -89,6 +91,7 @@ export async function onRequest(context) {
         if (slugLower === 'policies') return handlePolicies(context);
         if (slugLower === 'return-policy') return handleReturnPolicy(context);
         if (slugLower === 'team') return handleTeam(context);
+        if (slugLower === 'track') return handleTrack(context);
     }
 
     if (isReservedSlug(rawSlug)) {
@@ -175,15 +178,21 @@ export async function onRequest(context) {
     const canonicalUrl = `${rawOrigin}/${brand.slug}/${subPageRaw}`;
     const brandHeadHtml = buildBrandHeadInjection(brand, rawSettings, env);
 
-    let faviconUrl = settings?.favicon_url || settings?.logo_url || '/favicon.ico';
-    if (faviconUrl && !faviconUrl.startsWith('http') && !faviconUrl.startsWith('/')) {
-        faviconUrl = rawOrigin + '/' + faviconUrl;
+    let rawFav = String(settings?.favicon_url || settings?.logo_url || '').trim();
+    if (!rawFav || /^data:|^blob:/i.test(rawFav)) {
+        rawFav = '';
+    } else if (rawFav.startsWith('//')) {
+        rawFav = 'https:' + rawFav;
+    } else if (!rawFav.startsWith('http://') && !rawFav.startsWith('https://')) {
+        rawFav = rawOrigin + (rawFav.startsWith('/') ? '' : '/') + rawFav;
     }
+    const iconTags = buildDynamicIconTags(rawFav || `${rawOrigin}/favicon.ico`);
 
     const transformed = new HTMLRewriter()
         .on('title', { element(e) { e.setInnerContent(`${subPageConfig.titlePrefix} — ${storeName}`); } })
         .on('link[rel="canonical"]', { element(e) { e.remove(); } })
         .on('link[rel~="icon"]', { element(e) { e.remove(); } })
+        .on('link[rel="apple-touch-icon"]', { element(e) { e.remove(); } })
         .on('#navBrand', { element(e) { e.setInnerContent(storeName); } })
         .on('#footerBrand', { element(e) { e.setInnerContent(storeName); } })
         .on('a[href]', {
@@ -194,7 +203,7 @@ export async function onRequest(context) {
         })
         .on('head', {
             element(e) {
-                e.prepend(`${brandHeadHtml}\n    <link rel="canonical" href="${escapeAttr(canonicalUrl)}">\n    <link rel="icon" type="image/png" href="${escapeAttr(faviconUrl)}">\n`, { html: true });
+                e.prepend(`${brandHeadHtml}\n    <link rel="canonical" href="${escapeAttr(canonicalUrl)}">\n${iconTags}\n`, { html: true });
             }
         })
         .transform(response);

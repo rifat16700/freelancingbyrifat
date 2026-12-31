@@ -169,22 +169,79 @@ export async function d1AdminBatch(queries: { sql: string; params?: unknown[] }[
   return d.result;
 }
 
-// ── Real Image Upload (Auto in-device WebP -> Cloudflare R2 / ImgBB / Compressed WebP DataURL Fallback) ──
-export async function uploadImageFile(file: File, opts?: { provider?: string; imgbbKey?: string }): Promise<string> {
+// Render an image file/blob centered (contain) onto a square transparent PNG for Google Search favicons.
+// Google Search officially requires PNG/ICO/JPEG (not WebP) and recommends >=48px square (e.g. 192x192).
+export function renderImageToSquarePngBlob(fileOrBlob: Blob, size = 192, baseName = "favicon"): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Could not decode image file"));
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas not available"));
+        ctx.clearRect(0, 0, size, size);
+        const scale = Math.min(size / Math.max(1, img.width), size / Math.max(1, img.height));
+        const dw = Math.round(img.width * scale);
+        const dh = Math.round(img.height * scale);
+        const dx = Math.round((size - dw) / 2);
+        const dy = Math.round((size - dh) / 2);
+        ctx.drawImage(img, dx, dy, dw, dh);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return reject(new Error("PNG export failed"));
+            resolve(new File([blob], `${baseName}-${size}x${size}.png`, { type: "image/png" }));
+          },
+          "image/png"
+        );
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(fileOrBlob);
+  });
+}
+
+function fileToDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read blob"));
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── Real Image Upload (Auto in-device WebP, Google-safe PNG, or Original direct upload -> R2 / ImgBB / DataURL Fallback) ──
+export async function uploadImageFile(
+  file: File,
+  opts?: { provider?: string; imgbbKey?: string; format?: "webp" | "png" | "original"; squareSize?: number }
+): Promise<string> {
   const provider = (opts?.provider || "R2").toLowerCase();
   const imgbbKey = (opts?.imgbbKey || "").trim();
+  const targetFormat = opts?.format || "webp";
 
-  // Always convert non-SVG, non-GIF uploads to compact WebP in-device before upload
   let uploadFile = file;
-  const isSvgOrGif =
-    file.type === "image/svg+xml" ||
-    file.type === "image/gif" ||
-    /\.(svg|gif)$/i.test(file.name || "");
-  const isAlreadyCompactWebp =
-    (file.type === "image/webp" || /\.webp$/i.test(file.name || "")) &&
-    file.size <= 300 * 1024;
-  if (!isSvgOrGif && !isAlreadyCompactWebp) {
-    uploadFile = await compressImageToBlob(file, 1280, 0.82, "opt");
+  if (targetFormat === "png") {
+    // Preserve PNG format for favicons so Google Search Favicon crawler accepts the asset
+    uploadFile = await renderImageToSquarePngBlob(file, opts?.squareSize || 192, "favicon");
+  } else if (targetFormat === "original") {
+    // Upload original file directly without WebP conversion (e.g., Store Logo / Brand Logo)
+    uploadFile = file;
+  } else {
+    // Always convert non-SVG, non-GIF uploads to compact WebP in-device before upload
+    const isSvgOrGif =
+      file.type === "image/svg+xml" ||
+      file.type === "image/gif" ||
+      /\.(svg|gif)$/i.test(file.name || "");
+    const isAlreadyCompactWebp =
+      (file.type === "image/webp" || /\.webp$/i.test(file.name || "")) &&
+      file.size <= 300 * 1024;
+    if (!isSvgOrGif && !isAlreadyCompactWebp) {
+      uploadFile = await compressImageToBlob(file, 1280, 0.82, "opt");
+    }
   }
 
   // 1. Try ImgBB if explicitly configured/selected
@@ -227,8 +284,37 @@ export async function uploadImageFile(file: File, opts?: { provider?: string; im
     } catch {}
   }
 
-  // 4. Fallback: Client-side compressed WebP/JPEG data URL
+  // 4. Fallback: Preserve PNG/Original data URL for logos & favicons, otherwise compressed WebP data URL
+  if (targetFormat === "png" || targetFormat === "original") {
+    return await fileToDataUrl(uploadFile);
+  }
   return await compressImageToDataUrl(uploadFile, 960, 0.84);
+}
+
+// Convert an existing logo/favicon URL (e.g., .webp or data:image/webp) into a fresh 192x192 PNG
+// uploaded to R2 so Google Search Favicon crawler picks up the new PNG URL immediately on recrawl.
+export async function convertImageUrlToPngUpload(sourceUrl: string, size = 192): Promise<string> {
+  const clean = (sourceUrl || "").trim();
+  if (!clean) throw new Error("No source image URL");
+  let blob: Blob;
+  if (clean.startsWith("data:")) {
+    const r = await fetch(clean);
+    blob = await r.blob();
+  } else {
+    const tok = getAdminToken();
+    const proxyRes = await fetch(`/api/r2-upload?proxy_url=${encodeURIComponent(clean)}`, {
+      headers: tok ? { Authorization: "Bearer " + tok } : {},
+    });
+    if (proxyRes.ok) {
+      blob = await proxyRes.blob();
+    } else {
+      const directRes = await fetch(clean);
+      if (!directRes.ok) throw new Error(`Could not fetch source image (${directRes.status})`);
+      blob = await directRes.blob();
+    }
+  }
+  const srcFile = new File([blob], "source-favicon", { type: blob.type || "image/webp" });
+  return await uploadImageFile(srcFile, { format: "png", squareSize: size });
 }
 
 export interface R2ImageInspectItem {

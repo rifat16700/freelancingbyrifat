@@ -336,7 +336,7 @@ export async function openRanonexAR(options = {}) {
                 <div class="rx-ar-glass rx-ar-brand">
                     <span class="rx-ar-dot"></span>
                     <div class="rx-ar-title-wrap">
-                        <div class="rx-ar-title">RANONEX VISION AR</div>
+                        <div class="rx-ar-title">${((window.siteSettings && window.siteSettings.store_name) ? String(window.siteSettings.store_name).toUpperCase() + ' ' : '') + 'VISION AR'}</div>
                         <div class="rx-ar-sensor" id="rxArSensorLbl">Initializing sensors...</div>
                     </div>
                 </div>
@@ -802,7 +802,7 @@ export async function openRanonexAR(options = {}) {
                 const pad = Math.round(outW * 0.025);
                 sctx.font = `700 ${Math.max(14, Math.round(outW * 0.018))}px system-ui, sans-serif`;
                 sctx.fillStyle = 'rgba(0,0,0,0.45)';
-                const txt = 'RANONEX VISION AR';
+                const txt = ((window.siteSettings && window.siteSettings.store_name) ? String(window.siteSettings.store_name).toUpperCase() + ' ' : '') + 'VISION AR';
                 const tw = sctx.measureText(txt).width;
                 sctx.fillRect(outW - tw - pad * 2, outH - 36 - pad, tw + pad * 1.2, 28);
                 sctx.fillStyle = '#ffffff';
@@ -811,7 +811,7 @@ export async function openRanonexAR(options = {}) {
                 const url = snap.toDataURL('image/png');
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `ranonex-ar-${Date.now()}.png`;
+                a.download = `ar-preview-${Date.now()}.png`;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();

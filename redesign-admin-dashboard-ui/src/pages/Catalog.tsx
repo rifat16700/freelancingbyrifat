@@ -4,6 +4,7 @@ import { useStore } from "../store";
 import { go } from "../router";
 import { Badge, Button, Card, ConfirmButton, Empty, Field, HelpBox, IconView, Input, MediaPicker, Modal, PageHeader, Select, Textarea, Toggle } from "../components/ui";
 import { money } from "../lib/format";
+import { uploadImageFile } from "../lib/api";
 import type { Brand, Category } from "../types";
 
 export function Categories() {
@@ -300,11 +301,11 @@ export function Brands() {
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Brand Logo (Upload or URL)">
-                <MediaPicker value={edit.logoUrl || ""} onChange={(v) => setEdit({ ...edit, logoUrl: v })} placeholder="Upload brand logo or paste URL…" />
+              <Field label="Brand Logo (Upload or URL)" hint="Uploaded directly in original format.">
+                <MediaPicker value={edit.logoUrl || ""} onChange={(v) => setEdit({ ...edit, logoUrl: v })} onUploadFile={(f) => uploadImageFile(f, { format: "original" })} placeholder="Upload brand logo or paste URL…" />
               </Field>
-              <Field label="Favicon (Upload or URL)">
-                <MediaPicker value={edit.faviconUrl || ""} onChange={(v) => setEdit({ ...edit, faviconUrl: v })} placeholder="Upload brand favicon or paste URL…" />
+              <Field label="Favicon (Upload or URL)" hint="Auto-saved as 192×192 PNG for Google Search.">
+                <MediaPicker value={edit.faviconUrl || ""} onChange={(v) => setEdit({ ...edit, faviconUrl: v })} onUploadFile={(f) => uploadImageFile(f, { format: "png", squareSize: 192 })} placeholder="Upload brand favicon or paste URL…" />
               </Field>
             </div>
 

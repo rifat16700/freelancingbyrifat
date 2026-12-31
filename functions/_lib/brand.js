@@ -480,7 +480,12 @@ export function mergeSettingsWithBrand(globalSettings, brand) {
     base.store_name = brand.name || mainStoreName;
 
     if (brand.logo_url && brand.logo_url.trim()) base.logo_url = brand.logo_url.trim();
-    if (brand.favicon_url && brand.favicon_url.trim()) base.favicon_url = brand.favicon_url.trim();
+    if (brand.favicon_url && brand.favicon_url.trim()) {
+        base.favicon_url = brand.favicon_url.trim();
+    } else if (brand.logo_url && brand.logo_url.trim()) {
+        // Avoid inheriting the main store's favicon when a sub-brand provides its own logo
+        base.favicon_url = brand.logo_url.trim();
+    }
     if (brand.footer_text && brand.footer_text.trim()) base.footer_text = brand.footer_text.trim();
 
     // SEO co-promotion (R4): merge brand + main keywords, format title/description
@@ -850,7 +855,7 @@ export function redirectDuplicateHostPath(request, rawSlug, pathParts = [], env 
  * Pass ?nocache=1 to bypass edge caching during live debugging.
  */
 export function inferIconMimeType(urlStr) {
-    const lower = String(urlStr || '').toLowerCase().split('?')[0];
+    const lower = String(urlStr || '').toLowerCase().split('?')[0].split('#')[0];
     if (lower.endsWith('.webp')) return 'image/webp';
     if (lower.endsWith('.png')) return 'image/png';
     if (lower.endsWith('.svg')) return 'image/svg+xml';
@@ -867,14 +872,14 @@ export function inferIconMimeType(urlStr) {
  */
 export function buildDynamicIconTags(faviconUrl) {
     const clean = String(faviconUrl || '').trim();
-    if (!clean) return '';
+    if (!clean || /^data:|^blob:/i.test(clean)) return '';
     // Omit type="image/x-icon" for dynamic /favicon.ico because functions/favicon.ico.js
     // proxies the real D1 logo (often image/webp or image/png) with its actual Content-Type header.
     const lowerPath = clean.toLowerCase().split('?')[0];
     const mime = lowerPath.endsWith('/favicon.ico') ? '' : inferIconMimeType(clean);
     const typeAttr = mime ? ` type="${mime}"` : '';
     const escUrl = escapeAttr(clean);
-    return `    <link rel="icon"${typeAttr} href="${escUrl}">\n    <link rel="apple-touch-icon" href="${escUrl}">`;
+    return `    <link rel="icon"${typeAttr} href="${escUrl}">\n    <link rel="shortcut icon"${typeAttr} href="${escUrl}">\n    <link rel="apple-touch-icon" href="${escUrl}">`;
 }
 
 export function applyEdgeCacheHeaders(headers, request, sMaxAge = 3600) {

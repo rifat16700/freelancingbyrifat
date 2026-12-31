@@ -5,6 +5,7 @@ import { renderProductPage } from '../_lib/render-product.js';
 import { onRequestGet as handlePolicies } from '../policies.js';
 import { onRequestGet as handleReturnPolicy } from '../return-policy.js';
 import { onRequestGet as handleTeam } from '../team.js';
+import { onRequestGet as handleTrack } from '../track.js';
 import { onRequestGet as handleSitemap } from '../sitemap.xml.js';
 import { onRequestGet as handleRobots } from '../robots.txt.js';
 import { onRequestGet as handleFaviconGet, onRequestHead as handleFaviconHead } from '../favicon.ico.js';
@@ -55,6 +56,7 @@ export async function onRequest(context) {
         if (slugLower === 'policies') return handlePolicies(context);
         if (slugLower === 'return-policy') return handleReturnPolicy(context);
         if (slugLower === 'team') return handleTeam(context);
+        if (slugLower === 'track') return handleTrack(context);
         if (slugLower === 'sitemap.xml') return handleSitemap(context);
         if (slugLower === 'robots.txt') return handleRobots(context);
         // Delegate /favicon.ico explicitly because Cloudflare Pages matches single-segment

@@ -94,18 +94,17 @@ export async function renderShopPage(context, brand = null) {
         }
         products = products.slice(0, 100);
 
-        let logoUrl = settings?.logo_url || '';
-        if (logoUrl && !logoUrl.startsWith('http')) {
-            logoUrl = origin + (logoUrl.startsWith('/') ? '' : '/') + logoUrl;
+        function normalizeUrl(u) {
+            if (!u || typeof u !== 'string') return '';
+            let s = u.trim();
+            if (!s || /^data:|^blob:/i.test(s)) return '';
+            if (s.startsWith('//')) return 'https:' + s;
+            if (s.startsWith('http://') || s.startsWith('https://')) return s;
+            return origin + (s.startsWith('/') ? '' : '/') + s;
         }
-        let faviconUrl = settings?.favicon_url || settings?.logo_url || '/favicon.ico';
-        if (faviconUrl && !faviconUrl.startsWith('http') && !faviconUrl.startsWith('/')) {
-            faviconUrl = origin + '/' + faviconUrl;
-        }
-        let imgUrl = settings?.seo_og_image || settings?.logo_url || '';
-        if (imgUrl && !imgUrl.startsWith('http')) {
-            imgUrl = origin + (imgUrl.startsWith('/') ? '' : '/') + imgUrl;
-        }
+        const logoUrl = normalizeUrl(settings?.logo_url);
+        const faviconUrl = normalizeUrl(settings?.favicon_url) || logoUrl || (origin + '/favicon.ico');
+        const imgUrl = normalizeUrl(settings?.seo_og_image) || logoUrl;
 
         let cardsHtml = '';
         if (products.length > 0) {

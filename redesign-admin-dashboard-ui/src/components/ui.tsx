@@ -401,6 +401,7 @@ export function MediaPicker({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const [svgOpen, setSvgOpen] = useState(false);
   const isSvg = (value || "").trim().startsWith("<svg");
 
@@ -408,9 +409,12 @@ export function MediaPicker({
     const f = e.target.files?.[0];
     if (!f) return;
     setBusy(true);
+    setErr("");
     try {
       const url = onUploadFile ? await onUploadFile(f) : await uploadImageFile(f);
       if (url) onChange(url);
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : "Upload failed");
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -453,6 +457,7 @@ export function MediaPicker({
           placeholder="Paste raw <svg viewBox='...'>...</svg> code here"
         />
       )}
+      {err && <p className="text-xs font-medium text-rose-600">{err}</p>}
     </div>
   );
 }

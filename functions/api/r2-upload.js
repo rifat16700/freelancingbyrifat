@@ -68,26 +68,68 @@ export async function onRequestGet(context) {
     const proxyUrl = (reqUrl.searchParams.get('proxy_url') || '').trim();
     if (proxyUrl) {
         const key = extractOwnedR2Key(proxyUrl, env);
-        if (!key) {
-            return new Response(JSON.stringify({ success: false, error: 'URL does not belong to this store R2 bucket.' }), {
+        if (key) {
+            const obj = await env.storage.get(key);
+            if (!obj) {
+                return new Response(JSON.stringify({ success: false, error: 'Object not found in R2.' }), {
+                    status: 404, headers: { ...CORS, 'Content-Type': 'application/json' }
+                });
+            }
+            const contentType = (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream';
+            return new Response(obj.body, {
+                status: 200,
+                headers: {
+                    ...CORS,
+                    'Content-Type': contentType,
+                    'Cache-Control': 'no-store'
+                }
+            });
+        }
+        // Fallback for authenticated admin: allow proxying external HTTPS image URLs
+        // (e.g., ImgBB or older R2 buckets) for 1-click WebP -> PNG favicon conversion.
+        try {
+            const extUrl = new URL(proxyUrl);
+            const h = extUrl.hostname.toLowerCase();
+            const isPrivate =
+                h === 'localhost' ||
+                h === '0.0.0.0' ||
+                h === '[::1]' ||
+                h.endsWith('.local') ||
+                /^127\./.test(h) ||
+                /^10\./.test(h) ||
+                /^192\.168\./.test(h) ||
+                /^169\.254\./.test(h) ||
+                /^172\.(1[6-9]|2\d|3[0-1])\./.test(h);
+            if (extUrl.protocol !== 'https:' || isPrivate) {
+                return new Response(JSON.stringify({ success: false, error: 'Only public HTTPS image URLs can be proxied.' }), {
+                    status: 400, headers: { ...CORS, 'Content-Type': 'application/json' }
+                });
+            }
+            const extRes = await fetch(extUrl.toString(), { headers: { Accept: 'image/*' } });
+            if (!extRes.ok) {
+                return new Response(JSON.stringify({ success: false, error: `Upstream image returned ${extRes.status}` }), {
+                    status: 502, headers: { ...CORS, 'Content-Type': 'application/json' }
+                });
+            }
+            const extType = (extRes.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+            if (!extType.startsWith('image/')) {
+                return new Response(JSON.stringify({ success: false, error: 'Remote URL did not return an image.' }), {
+                    status: 400, headers: { ...CORS, 'Content-Type': 'application/json' }
+                });
+            }
+            return new Response(extRes.body, {
+                status: 200,
+                headers: {
+                    ...CORS,
+                    'Content-Type': extType,
+                    'Cache-Control': 'no-store'
+                }
+            });
+        } catch (e) {
+            return new Response(JSON.stringify({ success: false, error: 'Invalid or unreachable proxy_url.' }), {
                 status: 400, headers: { ...CORS, 'Content-Type': 'application/json' }
             });
         }
-        const obj = await env.storage.get(key);
-        if (!obj) {
-            return new Response(JSON.stringify({ success: false, error: 'Object not found in R2.' }), {
-                status: 404, headers: { ...CORS, 'Content-Type': 'application/json' }
-            });
-        }
-        const contentType = (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/octet-stream';
-        return new Response(obj.body, {
-            status: 200,
-            headers: {
-                ...CORS,
-                'Content-Type': contentType,
-                'Cache-Control': 'no-store'
-            }
-        });
     }
 
     const single = (reqUrl.searchParams.get('inspect_url') || '').trim();

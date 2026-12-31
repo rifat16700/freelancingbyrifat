@@ -639,7 +639,8 @@ function printOrSavePdf() {
 
 function formatMainShopName(rawName) {
     var n = String(rawName || '').trim();
-    if (!n || /^r[ae]nonex$/i.test(n)) return 'Ranonex Shop';
+    if (!n) return 'Online Store';
+    if (/^r[ae]nonex$/i.test(n)) return 'Ranonex Shop';
     if (/\b(shop|store)\b/i.test(n)) return n;
     return n + ' Shop';
 }
@@ -678,11 +679,11 @@ function buildSingleInvoiceHtml(o, printType, opts) {
     var storeSettings = o._storeSettings || {};
     var brandInfo = o._brandInfo || {};
 
-    // Determine Parent Brand ("Ranonex"), Main Shop ("Ranonex Shop"), or Combined Neutral Identity
-    var rawParentName = (storeSettings.main_store_name || storeSettings.store_name || (window.CONFIG && CONFIG.STORE_NAME) || 'Ranonex').trim();
+    // Determine Parent Store Identity dynamically from DB settings (no hardcoded client brand fallback)
+    var rawParentName = (storeSettings.main_store_name || storeSettings.store_name || (window.CONFIG && CONFIG.STORE_NAME) || 'Online Store').trim();
     var parentBrandName = /^r[ae]nonex(\s+(shop|store))?$/i.test(rawParentName)
         ? 'Ranonex'
-        : (rawParentName.replace(/\s+(shop|store)$/i, '').trim() || 'Ranonex');
+        : (rawParentName.replace(/\s+(shop|store)$/i, '').trim() || 'Store');
     var mainShopName = formatMainShopName(rawParentName);
     var hasCustomBrand = (!isMaster && brandInfo && !brandInfo.is_main && brandInfo.name && !/^brand_\d+$/i.test(String(brandInfo.name).trim()));
 
@@ -979,7 +980,7 @@ function hydrateInvoiceData(o, brandsMap, globalSettings) {
     }
     o._storeSettings = gs;
 
-    var parentName = (gs.store_name || gs.main_store_name || (window.CONFIG && CONFIG.STORE_NAME) || 'Ranonex Shop').trim();
+    var parentName = (gs.store_name || gs.main_store_name || (window.CONFIG && CONFIG.STORE_NAME) || 'Online Store').trim();
     var mainShopLabel = formatMainShopName(parentName);
 
     function resolveBrandForOrder(ord) {

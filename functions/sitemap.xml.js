@@ -119,14 +119,22 @@ export async function onRequestGet(context) {
             prodDate = prod.created_at.split(' ')[0].split('T')[0];
         }
 
+        const normalizeSitemapImg = (u) => {
+            if (!u || typeof u !== 'string') return '';
+            const s = u.trim();
+            if (!s || /^data:|^blob:/i.test(s)) return '';
+            if (s.startsWith('//')) return 'https:' + s;
+            if (s.startsWith('http://') || s.startsWith('https://')) return s;
+            return siteUrl + (s.startsWith('/') ? '' : '/') + s;
+        };
+
         let images = [];
         try {
             const gallery = typeof prod.gallery_images === 'string' ? JSON.parse(prod.gallery_images) : (prod.gallery_images || []);
             if (Array.isArray(gallery)) {
                 gallery.forEach(u => {
-                    if (u && typeof u === 'string') {
-                        images.push(u.startsWith('http') ? u : siteUrl + (u.startsWith('/') ? '' : '/') + u);
-                    }
+                    const vu = normalizeSitemapImg(u);
+                    if (vu && !images.includes(vu)) images.push(vu);
                 });
             }
         } catch (e) {}
@@ -134,11 +142,8 @@ export async function onRequestGet(context) {
             const variants = typeof prod.variants === 'string' ? JSON.parse(prod.variants) : (prod.variants || []);
             if (Array.isArray(variants)) {
                 variants.forEach(v => {
-                    const vImg = v?.imageUrl || v?.image;
-                    if (vImg) {
-                        const vu = vImg.startsWith('http') ? vImg : siteUrl + (vImg.startsWith('/') ? '' : '/') + vImg;
-                        if (!images.includes(vu)) images.push(vu);
-                    }
+                    const vu = normalizeSitemapImg(v?.imageUrl || v?.image);
+                    if (vu && !images.includes(vu)) images.push(vu);
                 });
             }
         } catch (e) {}

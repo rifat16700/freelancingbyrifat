@@ -81,16 +81,25 @@ export async function onRequestPost(context) {
         const stmt = env.DB.prepare(sql);
         const { results } = await stmt.bind(...params.map(v => v === undefined ? null : v)).run();
 
-        // Auto-purge selective Cloudflare Cache
+        // Auto-purge Workers Cache API + selective Cloudflare Zone Cache (including /favicon.ico & /)
+        const origin = new URL(request.url).origin;
+        const filesToPurge = [
+            origin + "/",
+            origin + "/favicon.ico",
+            origin + "/api/public-data",
+            origin + "/api/checkout-data",
+            origin + "/sitemap.xml",
+            origin + "/robots.txt"
+        ];
+        try {
+            if (typeof caches !== 'undefined' && caches.default) {
+                context.waitUntil(Promise.allSettled([
+                    caches.default.delete(new Request(origin + "/favicon.ico", { method: "GET" })),
+                    caches.default.delete(new Request(origin + "/api/public-data", { method: "GET" }))
+                ]));
+            }
+        } catch (e) {}
         if (env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN) {
-            const origin = new URL(request.url).origin;
-            const filesToPurge = [
-                origin + "/api/public-data",
-                origin + "/api/checkout-data",
-                origin + "/sitemap.xml",
-                origin + "/robots.txt"
-            ];
-            
             context.waitUntil(purgeAndWarmup(env, origin, filesToPurge));
         }
 
