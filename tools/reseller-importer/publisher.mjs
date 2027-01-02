@@ -115,6 +115,27 @@ export async function fetchCategories() {
 }
 
 /**
+ * Uploads a local image file or public http(s) URL directly to R2 in WebP format via /api/agent/media/upload.
+ */
+export async function uploadImage({ filePath = '', imageUrl = '', seoSlug = '', productName = '', alt = '', convertWebp = true } = {}) {
+    const body = {
+        ...(seoSlug ? { seo_slug: String(seoSlug).trim() } : {}),
+        ...(productName ? { product_name: String(productName).trim() } : {}),
+        ...(alt ? { alt: String(alt).trim() } : {}),
+        convert_webp: convertWebp !== false,
+    };
+    if (filePath) {
+        const buf = readFileSync(filePath);
+        body.base64_data = buf.toString('base64');
+    } else if (imageUrl) {
+        body.image_url = String(imageUrl).trim();
+    } else {
+        throw new Error('Provide either filePath or imageUrl.');
+    }
+    return agentFetch('/media/upload', { method: 'POST', body });
+}
+
+/**
  * Publishes a draft JSON product to the live store.
  * If source_url is already tracked with a store_product_id, updates via PATCH (avoiding duplicates).
  */

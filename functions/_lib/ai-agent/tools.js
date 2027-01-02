@@ -1,10 +1,10 @@
 // functions/_lib/ai-agent/tools.js
 // Runtime-agnostic store operations shared by REST (/api/agent/*) and MCP (/api/mcp).
-// 17 Safe Power Tools — ZERO delete operations anywhere.
+// 18 Safe Power Tools — ZERO delete operations anywhere.
 
 import { purgeAndWarmup } from '../../api/cache-helper.js';
 import { ensureBrandSchema, autoShareCategoriesForProduct, resolveBrand } from '../brand.js';
-import { isSafeHttpUrl, sanitizeCsvArray } from './http-utils.js';
+import { isPublicHttpUrl, isSafeHttpUrl, sanitizeCsvArray } from './http-utils.js';
 
 export const ALLOWED_ORDER_STATUSES = [
     'Pending',
@@ -749,8 +749,40 @@ export const AGENT_TOOLS = [
 
             const showOnMain = brandId && showOnMainBool ? 1 : 0;
             const sortOrder = Number.isFinite(Number(args.sort_order)) ? parseInt(String(args.sort_order), 10) : 0;
-            const tags = String(args.tags || '');
-            const seoKeywords = String(args.seo_keywords || tags);
+            const tags = String(args.tags || '').trim();
+
+            // Store-aligned Auto-SEO: inherit store_name & store seo_keywords for any omitted SEO field.
+            let storeMeta = { store_name: '', seo_keywords: '' };
+            try {
+                const sRow = await ctx.env.DB.prepare('SELECT store_name, seo_keywords FROM settings WHERE id = 1').first();
+                if (sRow) {
+                    storeMeta.store_name = String(sRow.store_name || '').trim();
+                    storeMeta.seo_keywords = String(sRow.seo_keywords || '').trim();
+                }
+            } catch {
+                // Best-effort settings read for Auto-SEO.
+            }
+
+            const finalSlug = args.slug && String(args.slug).trim() ? slugifyId(args.slug) : slugifyId(name);
+            const rawSeoTitle = String(args.seo_title || '').trim();
+            const finalSeoTitle = (rawSeoTitle || (storeMeta.store_name ? `${name} | ${storeMeta.store_name}` : name)).slice(0, 60);
+
+            const plainDesc = String(args.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            const saleFinal = flashSalePrice > 0 && basePrice > flashSalePrice ? basePrice - flashSalePrice : basePrice;
+            const defaultDesc = [
+                plainDesc ? plainDesc.slice(0, 100) : `Buy ${name} online.`,
+                saleFinal > 0 ? `Price: ${saleFinal} BDT.` : '',
+                storeMeta.store_name ? `Available at ${storeMeta.store_name}.` : '',
+            ].filter(Boolean).join(' ');
+            const finalSeoDesc = (String(args.seo_description || '').trim() || defaultDesc).slice(0, 155);
+
+            const kwParts = [
+                ...String(args.seo_keywords || tags || '').split(','),
+                name,
+                ...(storeMeta.store_name ? [storeMeta.store_name] : []),
+                ...storeMeta.seo_keywords.split(',').slice(0, 4),
+            ].map((k) => k.trim()).filter(Boolean);
+            const finalSeoKeywords = [...new Set(kwParts)].slice(0, 12).join(', ');
 
             const srcNorm = normalizeProductSourceInput(args.product_source, {
                 defaultAddedBy: 'ai',
@@ -790,8 +822,8 @@ export const AGENT_TOOLS = [
                 productId, name, String(args.description || ''), basePrice, flashSalePrice, args.flash_sale_end || null,
                 galleryStr, videoUrl, args.sku ? String(args.sku).trim() : null, variantsStr,
                 isActiveBool ? 1 : 0, isFeaturedBool ? 1 : 0, sortOrder,
-                tags, seoKeywords, String(args.seo_title || ''), String(args.seo_description || ''),
-                args.slug ? slugifyId(args.slug) : '', brandId, showOnMain, srcNorm.value
+                tags, finalSeoKeywords, finalSeoTitle, finalSeoDesc,
+                finalSlug, brandId, showOnMain, srcNorm.value
             ).run();
 
             if (catIds.length > 0) {
@@ -809,7 +841,13 @@ export const AGENT_TOOLS = [
                 status: 201,
                 id: productId,
                 product_url: `${ctx.origin}/product?id=${encodeURIComponent(productId)}`,
-                message: 'Product created and storefront cache purge scheduled.',
+                seo_applied: {
+                    slug: finalSlug,
+                    seo_title: finalSeoTitle,
+                    seo_description: finalSeoDesc,
+                    seo_keywords: finalSeoKeywords,
+                },
+                message: 'Product created with store-aligned Auto-SEO and storefront cache purge scheduled.',
             };
         },
     },
@@ -1699,6 +1737,181 @@ export const AGENT_TOOLS = [
             }
 
             return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'target must be "product" or "store".' };
+        },
+    },
+    {
+        name: 'upload_image',
+        title: 'Upload Image to R2 (WebP)',
+        description: 'Upload a product image directly to Cloudflare R2 in optimized WebP format with an SEO-friendly filename (products/<seo-slug>-<uid>.webp). Accepts either a public http(s) image_url or base64_data. Images only (max 5 MB). For product videos, do NOT upload binaries — ask the user to upload to YouTube and provide the link for video_url.',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+        scope: 'media:write',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                image_url: { type: 'string', description: 'Public http(s) image URL to optimize to WebP and store in R2.' },
+                base64_data: { type: 'string', description: 'Raw base64 or data:image/...;base64,... image payload.' },
+                seo_slug: { type: 'string', description: 'SEO filename slug (e.g. classic-leather-watch).' },
+                product_name: { type: 'string', description: 'Used for SEO filename fallback and R2 customMetadata.' },
+                alt: { type: 'string', description: 'Alt text stored in R2 customMetadata.' },
+                convert_webp: { type: 'boolean', default: true, description: 'Convert remote non-WebP URLs via wsrv.nl (1280px, q=82, webp).' },
+            },
+            additionalProperties: false,
+        },
+        async execute(args = {}, ctx) {
+            const env = ctx.env || {};
+            const publicBase = String(env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+            if (!env.storage || !publicBase) {
+                return {
+                    ok: false,
+                    status: 503,
+                    code: 'R2_NOT_CONFIGURED',
+                    error: "R2 binding 'storage' or R2_PUBLIC_URL is not configured on this runtime.",
+                };
+            }
+
+            const MAX_BYTES = 5 * 1024 * 1024;
+            const EXT_BY_MIME = {
+                'image/webp': 'webp',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/png': 'png',
+                'image/gif': 'gif',
+                'image/avif': 'avif',
+            };
+
+            const rawUrl = String(args.image_url || '').trim();
+            const rawB64 = String(args.base64_data || '').trim();
+            if ((!rawUrl && !rawB64) || (rawUrl && rawB64)) {
+                return {
+                    ok: false,
+                    status: 400,
+                    code: 'VALIDATION_ERROR',
+                    error: 'Provide exactly one of "image_url" or "base64_data".',
+                };
+            }
+
+            let bytes = null;
+            let contentType = 'image/webp';
+            let webpOptimized = false;
+
+            if (rawUrl) {
+                if (!isPublicHttpUrl(rawUrl)) {
+                    return {
+                        ok: false,
+                        status: 400,
+                        code: 'VALIDATION_ERROR',
+                        error: 'image_url must be a valid public http:// or https:// URL.',
+                    };
+                }
+                const wantWebp = args.convert_webp !== false && !/\.webp(\?|$)/i.test(rawUrl);
+                let upstream = null;
+                if (wantWebp) {
+                    const proxyUrl = `https://wsrv.nl/?url=${encodeURIComponent(rawUrl)}&w=1280&q=82&output=webp&we`;
+                    try {
+                        const r = await fetch(proxyUrl, { headers: { Accept: 'image/webp,image/*' } });
+                        const ct = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+                        if (r.ok && ct.startsWith('image/')) {
+                            upstream = r;
+                            contentType = ct;
+                            webpOptimized = ct === 'image/webp';
+                        }
+                    } catch {
+                        // Fall back to direct upstream image fetch below.
+                    }
+                }
+                if (!upstream) {
+                    let r;
+                    try {
+                        r = await fetch(rawUrl, { headers: { Accept: 'image/*' } });
+                    } catch {
+                        return { ok: false, status: 502, code: 'UPSTREAM_ERROR', error: 'Failed to fetch image_url.' };
+                    }
+                    if (!r.ok) {
+                        return { ok: false, status: 502, code: 'UPSTREAM_ERROR', error: `Upstream image returned HTTP ${r.status}.` };
+                    }
+                    const ct = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+                    if (!EXT_BY_MIME[ct]) {
+                        return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Unsupported image content-type: ${ct || 'unknown'}.` };
+                    }
+                    upstream = r;
+                    contentType = ct;
+                    webpOptimized = ct === 'image/webp';
+                }
+                const buf = await upstream.arrayBuffer();
+                if (!buf.byteLength) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Empty image payload.' };
+                if (buf.byteLength > MAX_BYTES) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Image exceeds 5 MB limit (${(buf.byteLength / 1048576).toFixed(2)} MB).` };
+                }
+                bytes = new Uint8Array(buf);
+            } else {
+                let b64 = rawB64;
+                let declaredMime = '';
+                const dataMatch = rawB64.match(/^data:([^;]+);base64,([\s\S]+)$/i);
+                if (dataMatch) {
+                    declaredMime = dataMatch[1].trim().toLowerCase();
+                    b64 = dataMatch[2];
+                }
+                b64 = b64.replace(/\s+/g, '');
+                let bin;
+                try {
+                    bin = atob(b64);
+                } catch {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Invalid base64_data.' };
+                }
+                if (!bin.length) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Empty base64_data.' };
+                if (bin.length > MAX_BYTES) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: `Image exceeds 5 MB limit (${(bin.length / 1048576).toFixed(2)} MB).` };
+                }
+                bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+
+                // Detect MIME from magic bytes so spoofed data URIs cannot upload arbitrary files.
+                let sniffedMime = '';
+                if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+                    sniffedMime = 'image/webp';
+                } else if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+                    sniffedMime = 'image/jpeg';
+                } else if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+                    sniffedMime = 'image/png';
+                } else if (bytes.length >= 4 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+                    sniffedMime = 'image/gif';
+                } else if (declaredMime === 'image/avif' && bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+                    sniffedMime = 'image/avif';
+                }
+                if (!sniffedMime || !EXT_BY_MIME[sniffedMime]) {
+                    return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: 'Unrecognized image format (allowed: webp, jpeg, png, gif, avif).' };
+                }
+                contentType = sniffedMime;
+                webpOptimized = sniffedMime === 'image/webp';
+            }
+
+            const ext = EXT_BY_MIME[contentType] || 'webp';
+            const cleanSlug = slugifyId(args.seo_slug || args.product_name || 'product-image').slice(0, 70) || 'product-image';
+            const uid = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+            const key = `products/${cleanSlug}-${uid}.${ext}`;
+
+            await env.storage.put(key, bytes, {
+                httpMetadata: {
+                    contentType,
+                    cacheControl: 'public, max-age=31536000, immutable',
+                },
+                customMetadata: {
+                    product_name: String(args.product_name || '').slice(0, 120),
+                    alt: String(args.alt || args.product_name || '').slice(0, 160),
+                    uploaded_by: 'ai_agent',
+                },
+            });
+
+            return {
+                ok: true,
+                status: 201,
+                url: `${publicBase}/${key}`,
+                key,
+                content_type: contentType,
+                size_bytes: bytes.byteLength,
+                webp_optimized: webpOptimized,
+                message: 'Image uploaded directly to R2 with immutable edge caching.',
+            };
         },
     },
 ];

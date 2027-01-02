@@ -9,7 +9,7 @@ import {
     jsonResponse,
     verifyAgentAuth,
 } from './auth.js';
-import { MAX_BODY_BYTES, readBoundedBodyText } from './http-utils.js';
+import { MAX_BODY_BYTES, MAX_MEDIA_BODY_BYTES, readBoundedBodyText } from './http-utils.js';
 import { executeAgentTool, getAgentTool } from './tools.js';
 import { buildOpenApiSpec } from './openapi.js';
 import { handleMcpJsonRpc, isLightweightMcpBody } from './mcp.js';
@@ -34,8 +34,8 @@ function normalizeAgentSubpath(pathname) {
     return p || '/';
 }
 
-async function readJsonBody(request) {
-    const raw = await readBoundedBodyText(request, MAX_BODY_BYTES);
+async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
+    const raw = await readBoundedBodyText(request, maxBytes);
     if (!raw.ok) return raw;
     if (!raw.text) return { ok: true, data: {} };
     try {
@@ -236,6 +236,12 @@ export async function handleAgentRequest(request, env, ctx = {}) {
             const body = await readJsonBody(request);
             if (!body.ok) return jsonResponse({ ok: false, code: body.code, error: body.error }, body.status, qHeaders);
             return runToolResponse('update_seo', body.data, toolCtx, qHeaders);
+        }
+
+        if (method === 'POST' && subpath === '/media/upload') {
+            const body = await readJsonBody(request, MAX_MEDIA_BODY_BYTES);
+            if (!body.ok) return jsonResponse({ ok: false, code: body.code, error: body.error }, body.status, qHeaders);
+            return runToolResponse('upload_image', body.data, toolCtx, qHeaders);
         }
 
         return jsonResponse({ ok: false, code: 'NOT_FOUND', error: `Route not found: ${method} ${subpath}` }, 404, qHeaders);

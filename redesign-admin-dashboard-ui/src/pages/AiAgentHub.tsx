@@ -68,10 +68,10 @@ function generateSecureKey(): string {
 function buildMasterSkillMd(origin: string): string {
   return `---
 name: store-ai-agent-master
-description: Always-on e-commerce store manager skill (17 safe tools). Whenever the user asks about products, categories, stock, prices, discounts, bulk edits, sorting, orders, promos, reviews, analytics, SEO, or @ranonex, invoke the connected MCP tools directly — NEVER claim to be disconnected without calling a tool first.
+description: Always-on e-commerce store manager skill (18 safe tools). Whenever the user asks about products, categories, stock, prices, discounts, bulk edits, sorting, orders, promos, reviews, analytics, image uploads, SEO, or @ranonex, invoke the connected MCP tools directly — NEVER claim to be disconnected without calling a tool first.
 ---
 
-# Store AI Agent — Universal Master Skill (Always-Connected • 17 Safe Tools)
+# Store AI Agent — Universal Master Skill (Always-Connected • 18 Safe Tools)
 
 ## CRITICAL: Always-Connected & @ranonex Rule
 - The store MCP connector (e.g. \`@ranonex\` / \`Ranonex MCP\`) is **already connected**.
@@ -93,7 +93,7 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 
 > **Security Rule:** NEVER hardcode the real API key inside this file or public chats. Read it from an environment variable (\`STORE_AGENT_API_KEY\`) or the client's encrypted connector vault.
 
-## 2. Intent → Exact Tool Map (EN / বাংলা / Banglish — 17 Safe Tools, Zero Delete)
+## 2. Intent → Exact Tool Map (EN / বাংলা / Banglish — 18 Safe Tools, Zero Delete)
 | User Says (BN / Banglish / EN) | MCP Tool | REST Endpoint |
 | --- | --- | --- |
 | কানেক্ট আছে? / স্ট্যাটাস / status | \`verify_connection\` | \`GET /api/agent/me\` |
@@ -113,6 +113,7 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 | রিভিউ দেখাও / pending reviews | \`list_reviews\` | \`GET /api/agent/reviews\` |
 | রিভিউ অ্যাপ্রুভ / হাইড করো | \`moderate_review\` (max 50, no delete) | \`PATCH /api/agent/reviews/{id}\` |
 | SEO / slug / meta title-desc | \`update_seo\` (\`product\` or \`store\`) | \`PATCH /api/agent/seo\` |
+| প্রোডাক্টের ছবি R2-তে আপলোড (WebP) | \`upload_image\` (max 5 MB, SEO slug) | \`POST /api/agent/media/upload\` |
 
 ## 3. Exact Discount Math & Safety Rules
 1. **\`flash_sale_price\` = DISCOUNT amount subtracted from \`base_price\`**, NOT final selling price (e.g. \`base_price: 2450\`, sell at \`1890\` → pass \`flash_sale_price: 560\`; \`0\` clears discount).
@@ -121,7 +122,7 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 4. **Zero-delete policy:** Deletion is disabled. Hide products with \`is_active: false\`; hide reviews with \`is_approved: false\`.
 5. **Confirm sensitive writes:** Ask before \`update_order\`, disabling promos, or >5 bulk edits.
 6. **Stop on errors:** Never retry \`401\`, \`403\`, or \`503\` in a loop.
-7. **SEO limits:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`.
+7. **SEO, Auto-SEO & Video Rule:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`. \`create_product\` auto-aligns omitted SEO fields with store SEO settings. For product videos, NEVER upload video binaries to R2 — ask the user to upload to YouTube and share the link for \`video_url\`.
 `;
 }
 
@@ -150,13 +151,13 @@ const PLATFORM_SKILL_META: Record<
   chatgpt: {
     name: "ChatGPT (Custom GPT Instructions)",
     targetNote: "Target platform: ChatGPT Custom GPT Instructions / Actions (/api/agent/openapi.json). Output concise system instructions mapping OpenAPI operationIds.",
-    hintEn: "Paste into ChatGPT to generate optimized Custom GPT Instructions covering all 17 actions and 4 workflows.",
-    hintBn: "ChatGPT-তে পেস্ট করলে ১৭টি Action ও ৪টি ওয়ার্কফ্লোসহ Custom GPT Instructions তৈরি করে দেবে।",
+    hintEn: "Paste into ChatGPT to generate optimized Custom GPT Instructions covering all 18 actions and 4 workflows.",
+    hintBn: "ChatGPT-তে পেস্ট করলে ১৮টি Action ও ৪টি ওয়ার্কফ্লোসহ Custom GPT Instructions তৈরি করে দেবে।",
   },
   free_ai: {
     name: "Free & Open AI (System Prompt)",
     targetNote: "Target platform: Open-source AI client (LibreChat / Open WebUI / n8n / Cherry Studio). Output a clean System Prompt.",
-    hintEn: "Paste into your AI client to generate a clean System Prompt for all 17 store tools.",
+    hintEn: "Paste into your AI client to generate a clean System Prompt for all 18 store tools.",
     hintBn: "LibreChat / Open WebUI / n8n / Cherry Studio-র System Prompt তৈরি করতে এটি পেস্ট করুন।",
   },
   gemini_cli: {
@@ -174,8 +175,8 @@ const PLATFORM_SKILL_META: Record<
   universal: {
     name: "Universal Master SKILL.md",
     targetNote: "Target platform: Any AI assistant supporting MCP or OpenAPI Skills. Output a universal SKILL.md with YAML frontmatter.",
-    hintEn: "Works in any AI chat — generates the complete master SKILL.md with all 17 tools, 4 workflows, and safety rules.",
-    hintBn: "যেকোনো AI চ্যাটে পেস্ট করলেই ১৭টি টুল, ৪টি ওয়ার্কফ্লো ও সব সেফটি রুলসহ মাস্টার SKILL.md তৈরি করে দেবে।",
+    hintEn: "Works in any AI chat — generates the complete master SKILL.md with all 18 tools, 4 workflows, and safety rules.",
+    hintBn: "যেকোনো AI চ্যাটে পেস্ট করলেই ১৮টি টুল, ৪টি ওয়ার্কফ্লো ও সব সেফটি রুলসহ মাস্টার SKILL.md তৈরি করে দেবে।",
   },
 };
 
@@ -196,7 +197,7 @@ Include ALL of the following sections in the Skill you create:
 - **NEVER say** "I cannot access your admin panel/store", "I am not connected", or "please @mention the connector" unless an actual MCP tool call fails and returns an error.
 - For voice answers, keep replies **short, natural, and direct in Bangla** (e.g., customer name, total, status, item summary).
 
-### 2. All 17 Safe Store Tools (Zero Delete)
+### 2. All 18 Safe Store Tools (Zero Delete)
 Map every intent cleanly to these exact tools:
 - **Connection Status:** \`verify_connection\` (use when asked "connected?" / "কানেক্ট আছে?")
 - **Sales & KPIs:** \`get_store_analytics\` (today & 7-day orders/revenue, pending counts, top categories)
@@ -207,6 +208,7 @@ Map every intent cleanly to these exact tools:
 - **Promos / Coupons:** \`list_promos\`, \`upsert_promo\` (create/edit/toggle active; internal repeat-reward config is protected)
 - **Reviews:** \`list_reviews\`, \`moderate_review\` (approve/hide up to 50 reviews, zero delete)
 - **SEO:** \`update_seo\` (\`target: "product"\` or \`target: "store"\`)
+- **Direct R2 Image Upload (WebP):** \`upload_image\` (accepts public \`image_url\` or \`base64_data\`, SEO filename slug, max 5 MB; for videos, ask the user to upload to YouTube and share the link for \`video_url\`)
 
 ### 3. All 4 Built-in Workflows / Sub-Skills
 Embed these 4 reusable workflows directly inside the Skill:
@@ -638,7 +640,7 @@ export function AiAgentHub() {
             </span>
           </div>
           <span className="font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-            17 tools · 3 resources · 4 slash prompts
+            18 tools · 3 resources · 4 slash prompts
           </span>
         </div>
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
@@ -732,8 +734,8 @@ export function AiAgentHub() {
             }
             sub={
               isBn
-                ? "GET /api/agent/me কল করে কানেকশন ও ১৭টি টুল যাচাই করুন।"
-                : "Calls GET /api/agent/me to verify auth and 17 live tools."
+                ? "GET /api/agent/me কল করে কানেকশন ও ১৮টি টুল যাচাই করুন।"
+                : "Calls GET /api/agent/me to verify auth and 18 live tools."
             }
           />
           <div className="space-y-3 px-4 pb-5 sm:px-5">
@@ -925,7 +927,7 @@ export function AiAgentHub() {
                   value={hasRealKeyInMemory ? activeSecretDisplay : "AGENT_API_KEY (Cloudflare Secret)"}
                   copyable={hasRealKeyInMemory}
                   accent="emerald"
-                  hint={isBn ? "এরপর Add ক্লিক করে ১৭টি টুল Always allow দিন।" : "Then click Add and set the 17 tools to Always allow."}
+                  hint={isBn ? "এরপর Add ক্লিক করে ১৮টি টুল Always allow দিন।" : "Then click Add and set the 18 tools to Always allow."}
                   onCopied={copiedToast}
                 />
               </div>
@@ -1145,7 +1147,7 @@ export function AiAgentHub() {
                   ? `AI দিয়ে Skill তৈরির প্রম্পট — ${skillMeta.name}`
                   : `Skill Creator Prompt — ${skillMeta.name}`}
               </div>
-              <Badge tone="indigo">17 Tools · 4 Workflows</Badge>
+              <Badge tone="indigo">18 Tools · 4 Workflows</Badge>
             </div>
             <p className="text-[11.5px] text-slate-600 dark:text-slate-300">
               {isBn ? skillMeta.hintBn : skillMeta.hintEn}

@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs';
 import { discoverSiteProducts, scrapeProductUrl } from './scraper.mjs';
-import { buildMinimalHtmlDescription, fetchCategories, publishProduct, verifyStore } from './publisher.mjs';
+import { buildMinimalHtmlDescription, fetchCategories, publishProduct, uploadImage, verifyStore } from './publisher.mjs';
 import { ALLOWED_STATUSES, listEntries, loadTracker, saveTracker, summarizeTracker, upsertUrlEntry } from './tracker.mjs';
 
 function parseFlags(args) {
@@ -85,6 +85,7 @@ Commands:
   list [--status s] [--host h] [--limit n] List tracked URLs with current data
   mark <url> <pending|skipped> [note]      Manually update a tracked URL status
   publish <draft.json>                     Publish improved product draft to live store
+  upload-image <file|url> [--slug s] [--name n] [--alt a]  Upload image to R2 (WebP)
   preview-html <sections.json>             Print minimal theme-compatible HTML description`);
         return;
     }
@@ -180,6 +181,22 @@ Commands:
         const draft = JSON.parse(readFileSync(draftPath, 'utf8'));
         const res = await publishProduct(draft);
         console.log(JSON.stringify(res, null, 2));
+        if (!res.ok) process.exitCode = 1;
+        return;
+    }
+
+    if (cmd === 'upload-image') {
+        const target = positional[0];
+        if (!target) throw new Error('Usage: upload-image <file-path|http-url> [--slug s] [--name n] [--alt a]');
+        const isUrl = /^https?:\/\//i.test(target);
+        const res = await uploadImage({
+            ...(isUrl ? { imageUrl: target } : { filePath: target }),
+            seoSlug: flags.slug || '',
+            productName: flags.name || '',
+            alt: flags.alt || '',
+            convertWebp: flags['no-webp'] ? false : true,
+        });
+        console.log(JSON.stringify(res.data, null, 2));
         if (!res.ok) process.exitCode = 1;
         return;
     }

@@ -2,7 +2,8 @@
 // Zero-dependency shared HTTP, security, and constant-time comparison helpers.
 // Kept separate from auth.js and oauth.js to prevent circular imports.
 
-export const MAX_BODY_BYTES = 256 * 1024; // 256 KB cap for REST & MCP payloads
+export const MAX_BODY_BYTES = 1024 * 1024; // 1 MB cap for REST & MCP payloads (fits compressed WebP base64)
+export const MAX_MEDIA_BODY_BYTES = 4 * 1024 * 1024; // 4 MB cap for dedicated /api/agent/media/upload
 export const MAX_OAUTH_BODY_BYTES = 16 * 1024; // 16 KB cap for OAuth form payloads
 
 export const SECURITY_HEADERS = {
@@ -84,6 +85,34 @@ export function isSafeHttpUrl(raw) {
         const u = new URL(cleaned);
         if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
         if (u.username || u.password) return false;
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Validates that a URL is a publicly routable http(s) URL (blocks SSRF to localhost/RFC1918/link-local hosts).
+ */
+export function isPublicHttpUrl(raw) {
+    if (!isSafeHttpUrl(raw)) return false;
+    try {
+        const u = new URL(String(raw).replace(/[\u0000-\u001f\u007f]+/g, '').trim());
+        const h = u.hostname.toLowerCase();
+        if (
+            h === 'localhost' ||
+            h === '0.0.0.0' ||
+            h === '[::1]' ||
+            h === '::1' ||
+            h.endsWith('.local') ||
+            /^127\./.test(h) ||
+            /^10\./.test(h) ||
+            /^192\.168\./.test(h) ||
+            /^169\.254\./.test(h) ||
+            /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
+        ) {
+            return false;
+        }
         return true;
     } catch {
         return false;

@@ -24,9 +24,9 @@ A portable, **Flutter-style** AI control layer that lets Claude, ChatGPT, Gemini
 │                    isSafeHttpUrl, security headers          │
 │  • auth.js       → Zero-D1 API Key auth (no quota cap)      │
 │  • oauth.js      → Hardened Zero-D1 OAuth 2.1 + PKCE bridge │
-│  • tools.js      → 17 validated safe tools (zero delete)    │
-│  • openapi.js    → Dynamic OpenAPI 3.1.0 schema (v1.2.0)    │
-│  • mcp.js        → MCP v1.2.0 + Zero-Upload Auto-Skill      │
+│  • tools.js      → 18 validated safe tools (zero delete)    │
+│  • openapi.js    → Dynamic OpenAPI 3.1.0 schema (v1.3.0)    │
+│  • mcp.js        → MCP v1.3.0 + Zero-Upload Auto-Skill      │
 │  • router.js     → Unified REST & MCP dispatcher            │
 └─────────────────────────────────────────────────────────────┘
          │
@@ -83,11 +83,11 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 
 ---
 
-## 5. REST Endpoints & MCP Tools (17 Safe Tools — Zero Delete)
+## 5. REST Endpoints & MCP Tools (18 Safe Tools — Zero Delete)
 
 | REST Endpoint | MCP Tool | Scope | Purpose |
 | --- | --- | --- | --- |
-| `GET /api/agent/openapi.json` | *(public)* | — | Dynamic OpenAPI 3.1.0 schema (v1.2.0, no auth, no DB) |
+| `GET /api/agent/openapi.json` | *(public)* | — | Dynamic OpenAPI 3.1.0 schema (v1.3.0, no auth, no DB) |
 | `GET /api/agent/me` | `verify_connection` | `meta:read` | Verify key, store identity, and tool list |
 | `GET /api/agent/analytics` | `get_store_analytics` | `orders:read` | Today & 7-day sales KPIs, pending counts, top categories |
 | `GET /api/agent/categories` | `list_categories` | `catalog:read` | Active category list & IDs |
@@ -105,8 +105,9 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 | `GET /api/agent/reviews` | `list_reviews` | `reviews:read` | List pending/approved/hidden product reviews |
 | `PATCH /api/agent/reviews/{id}` | `moderate_review` | `reviews:write` | Approve/hide up to 50 reviews (zero delete) |
 | `PATCH /api/agent/seo` | `update_seo` | `seo:write` | Update product or main store `seo_*` metadata |
+| `POST /api/agent/media/upload` | `upload_image` | `media:write` | Direct R2 WebP image upload with SEO filename (max 5 MB; videos use YouTube link) |
 
-**Remote MCP Endpoint:** `POST /api/mcp` (Streamable HTTP JSON-RPC 2.0, `serverInfo.version: 1.2.0`, protocol preference `2025-06-18` with `2025-03-26` / `2024-11-05` fallback; batch cap `20`, rejected on `2025-06-18`).
+**Remote MCP Endpoint:** `POST /api/mcp` (Streamable HTTP JSON-RPC 2.0, `serverInfo.version: 1.3.0`, protocol preference `2025-06-18` with `2025-03-26` / `2024-11-05` fallback; batch cap `20`, rejected on `2025-06-18`).
 
 ### Zero-Upload Auto-Skill over MCP
 Connecting `/api/mcp` automatically delivers all store rules and workflows — manual `SKILL.md` upload is now **optional**:

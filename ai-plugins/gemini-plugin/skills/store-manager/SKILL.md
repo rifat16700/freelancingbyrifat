@@ -1,9 +1,9 @@
 ---
 name: store-manager
-description: Always-on e-commerce store manager skill for Gemini CLI / Antigravity / Gemini Connectors (17 safe tools). Whenever the user mentions products, categories, stock, prices, discounts, bulk edits, sorting, orders, promos, reviews, analytics, SEO, or @ranonex, invoke the connected MCP tools directly without claiming to be disconnected.
+description: Always-on e-commerce store manager skill for Gemini CLI / Antigravity / Gemini Connectors (18 safe tools). Whenever the user mentions products, categories, stock, prices, discounts, bulk edits, sorting, orders, promos, reviews, analytics, image uploads, SEO, or @ranonex, invoke the connected MCP tools directly without claiming to be disconnected.
 ---
 
-# Store Manager Skill (Gemini — Always-Connected • 17 Safe Tools)
+# Store Manager Skill (Gemini — Always-Connected • 18 Safe Tools)
 
 > **Zero-Upload Auto-Skill:** These rules, live resources (`store://skill.md`, `store://overview`, `store://categories`), and 4 slash prompts (`store_daily_brief`, `add_product_wizard`, `order_triage`, `seo_optimizer`) are delivered automatically by the MCP server on connect.
 
@@ -37,6 +37,7 @@ description: Always-on e-commerce store manager skill for Gemini CLI / Antigravi
 | রিভিউ দেখাও / pending reviews | `list_reviews` |
 | রিভিউ অ্যাপ্রুভ / হাইড করো | `moderate_review` (max 50, no delete) |
 | SEO / slug / meta title-desc | `update_seo` (`product` or `store`) |
+| প্রোডাক্টের ছবি R2-তে আপলোড (WebP) | `upload_image` (max 5 MB, SEO slug) |
 
 ## Standard Operating Workflow
 1. **Categories before products:** Call `list_categories` before creating or updating `category_ids`.
@@ -46,4 +47,4 @@ description: Always-on e-commerce store manager skill for Gemini CLI / Antigravi
 5. **Confirm sensitive edits:** Ask before calling `update_order`, disabling promos, or modifying more than 5 products at once.
 6. **No-delete policy:** Deletion is disabled; hide products with `is_active: false` and hide reviews with `is_approved: false`.
 7. **Stop on 401/403/503:** Never retry auth errors in a loop.
-8. **SEO hygiene:** Keep `seo_title` ≤ 60 chars, `seo_description` ≤ 155 chars, and slugs clean lowercase hyphenated strings.
+8. **SEO, Auto-SEO & Video rule:** Keep `seo_title` ≤ 60 chars, `seo_description` ≤ 155 chars, and slugs clean lowercase hyphenated strings. `create_product` auto-aligns omitted SEO fields with store SEO. For product videos, ask the user to upload to YouTube and share the link for `video_url` (never upload video binaries to R2).

@@ -17,6 +17,7 @@ export function buildMcpInstructions() {
         'Reason over the tool titles, descriptions, annotations, and schemas to select and invoke the best matching tool directly for any natural-language store request (text or voice, in any language) covering catalog, pricing, discounts, stock, ordering, sales analytics, promos, reviews, SEO, or gateway status — even without an explicit @mention.',
         'Prefer read-only tools directly for lookups, analytics, and status checks; never claim the store is disconnected or inaccessible unless a real tool call returns an error.',
         'Pricing invariant: flash_sale_price is the DISCOUNT amount subtracted from base_price (not the final selling price; 0 clears discount).',
+        'Media & Auto-SEO: use upload_image to upload product photos directly to R2 in WebP format with SEO filenames (max 5 MB). For product videos, do NOT upload binaries — ask the user to upload the video to YouTube and share the link for video_url. create_product automatically aligns omitted SEO fields (slug, seo_title, seo_description, seo_keywords) with store SEO settings.',
         'Efficiency: prefer sort_products (up to 100) and bulk_update_products (up to 50) over per-item loops, and omit gallery_images/variants/category_ids on partial update_product edits.',
         'Safety: zero-delete policy (hide products via is_active: false, reviews via is_approved: false). Confirm before update_order, disabling promos, or >5 bulk edits. Never request API keys in chat. Stop on 401/403/503.',
         'Exact error reporting (MANDATORY): Whenever ANY tool/API call fails, ALWAYS quote the exact HTTP status, code, error, error_detail, and tool name verbatim to the user. Never invent quota/limit errors.',
@@ -44,7 +45,8 @@ export function buildMasterSkillMarkdown(origin = '') {
 | ক্যাটাগরি দেখাও / categories | \`list_categories\` |
 | প্রোডাক্ট খোঁজো / search / stock | \`list_products\` |
 | একটা প্রোডাক্টের ডিটেইল / SKU / slug | \`get_product\` |
-| নতুন প্রোডাক্ট অ্যাড / add product | \`list_categories\` → \`create_product\` |
+| নতুন প্রোডাক্ট অ্যাড / add product | \`list_categories\` → \`upload_image\` (if needed) → \`create_product\` |
+| প্রোডাক্টের ছবি R2-তে আপলোড | \`upload_image\` (WebP + SEO filename) |
 | দাম/ডিসকাউন্ট/নাম/হাইড এডিট | \`update_product\` (exact \`id\`) |
 | একসাথে অনেক প্রোডাক্টের দাম/স্ট্যাটাস বদলাও | \`bulk_update_products\` (max 50, 1 call) |
 | সর্ট করো / উপরে আনো / ফিচার্ড / reorder | \`sort_products\` (max 100, 1 call) |
@@ -69,7 +71,7 @@ export function buildMasterSkillMarkdown(origin = '') {
 4. **Confirm sensitive writes:** Ask before \`update_order\`, disabling promos, or >5 bulk edits.
 5. **Zero chat secrets:** Never ask for API keys/tokens in chat.
 6. **Stop on errors & quote verbatim:** Never retry \`401\`, \`403\`, or \`503\` in a loop. For ANY error, always show the user the exact \`status\`, \`code\`, \`error\`, \`error_detail\`, and \`tool\` verbatim.
-7. **SEO limits:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`.
+7. **SEO limits & Video rule:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`. Never upload video files to R2 — ask the user to upload the video to YouTube and provide the link for \`video_url\`.
 ${endpointNote}`;
 }
 
@@ -100,7 +102,7 @@ export const MCP_PROMPTS = [
             { name: 'notes', description: 'Description, image URLs, or variants', required: false },
         ],
         buildMessage(args = {}) {
-            return `Add a new product: name="${args.name}", base_price=${args.price}${args.sale_price ? `, final_sale_price=${args.sale_price}` : ''}${args.category_hint ? `, category="${args.category_hint}"` : ''}${args.notes ? `, notes="${args.notes}"` : ''}. First call list_categories to pick real category_ids. Remember flash_sale_price = base_price - final_sale_price (discount amount, NOT final price). Draft clean seo_title (<=60 chars), seo_description (<=155 chars), slug, and tags, then call create_product and return the live product_url.`;
+            return `Add a new product: name="${args.name}", base_price=${args.price}${args.sale_price ? `, final_sale_price=${args.sale_price}` : ''}${args.category_hint ? `, category="${args.category_hint}"` : ''}${args.notes ? `, notes="${args.notes}"` : ''}. First call list_categories to pick real category_ids. If photos are provided, optimize and upload them directly to R2 via upload_image (WebP + SEO filename). For videos, ask the user to upload to YouTube and share the link for video_url. Remember flash_sale_price = base_price - final_sale_price (discount amount, NOT final price). Draft clean seo_title (<=60 chars), seo_description (<=155 chars), slug, and tags aligned with store SEO (create_product also auto-fills omitted SEO), then call create_product and return the live product_url.`;
         },
     },
     {
@@ -268,7 +270,7 @@ async function processSingleRpc(body, request, env, ctx, auth, quota) {
                     serverInfo: {
                         name: 'store-ai-agent-gateway',
                         title: 'Store AI Agent Gateway',
-                        version: '1.2.0',
+                        version: '1.3.0',
                     },
                     instructions: buildMcpInstructions(),
                 },

@@ -1,5 +1,5 @@
 // functions/_lib/ai-agent/openapi.js
-// Generates OpenAPI 3.1.0 schema dynamically for ChatGPT Custom GPT Actions and REST clients (v1.2.0 — 17 Safe Tools).
+// Generates OpenAPI 3.1.0 schema dynamically for ChatGPT Custom GPT Actions and REST clients (v1.3.0 — 18 Safe Tools).
 
 import { ALLOWED_DEL_REWARDS, ALLOWED_ORDER_STATUSES, ALLOWED_PAYMENT_STATUSES } from './tools.js';
 
@@ -9,9 +9,9 @@ export function buildOpenApiSpec(origin) {
         openapi: '3.1.0',
         info: {
             title: 'Store AI Agent Gateway API',
-            version: '1.2.0',
+            version: '1.3.0',
             description:
-                'Hardened Zero-D1 e-commerce management API (17 safe tools, zero delete). Supports analytics, categories, product CRUD, bulk price/status updates, batch sorting, order lookup & status updates, promo codes, review moderation, and SEO updates.',
+                'Hardened Zero-D1 e-commerce management API (18 safe tools, zero delete). Supports analytics, categories, product CRUD with store-aligned Auto-SEO & private product_source, bulk price/status updates, batch sorting, direct R2 WebP image upload, order lookup & status updates, promo codes, review moderation, and SEO updates.',
         },
         servers: [{ url: serverUrl }],
         components: {
@@ -383,6 +383,34 @@ export function buildOpenApiSpec(origin) {
                         },
                     },
                     responses: { '200': { description: 'SEO updated' } },
+                },
+            },
+            '/api/agent/media/upload': {
+                post: {
+                    operationId: 'uploadImage',
+                    summary: 'Upload a product image directly to R2 in optimized WebP format with an SEO filename',
+                    requestBody: {
+                        required: true,
+                        content: {
+                            'application/json': {
+                                schema: {
+                                    type: 'object',
+                                    properties: {
+                                        image_url: { type: 'string', description: 'Public http(s) image URL' },
+                                        base64_data: { type: 'string', description: 'Raw base64 or data URI (webp/jpg/png/gif/avif)' },
+                                        seo_slug: { type: 'string' },
+                                        product_name: { type: 'string' },
+                                        alt: { type: 'string' },
+                                        convert_webp: { type: 'boolean', default: true },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    responses: {
+                        '201': { description: 'Image uploaded to R2' },
+                        '503': { description: 'R2 not configured' },
+                    },
                 },
             },
         },
