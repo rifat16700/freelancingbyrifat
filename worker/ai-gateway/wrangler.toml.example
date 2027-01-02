@@ -13,8 +13,6 @@ enabled = true
 enabled = true
 
 [vars]
-# Default daily request cap (clamped server-side to 1..5000).
-AGENT_DAILY_LIMIT = "1000"
 # Increment to immediately revoke all future rx_agts_* signed tokens (0 D1 cost).
 AGENT_MIN_TOKEN_VERSION = "1"
 
@@ -23,11 +21,6 @@ AGENT_MIN_TOKEN_VERSION = "1"
 # binding = "DB"
 # database_name = "your-d1-db-name"
 # database_id = "your-d1-database-id"
-
-# Optional: Bind a KV namespace for exact cross-edge daily quota counting (0 D1 cost):
-# [[kv_namespaces]]
-# binding = "AGENT_KV"
-# id = "your-kv-namespace-id"
 
 # Secrets (NEVER put in this file — set via `wrangler secret put` or Cloudflare Dashboard):
 #   wrangler secret put AGENT_API_KEY

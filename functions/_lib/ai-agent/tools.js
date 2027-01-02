@@ -42,6 +42,7 @@ async function ensureProductColumns(env) {
         'size_guide TEXT DEFAULT NULL',
         'model_3d_url TEXT DEFAULT ""',
         'model_3d_ios_url TEXT DEFAULT ""',
+        'product_source TEXT DEFAULT NULL',
     ];
     for (const col of cols) {
         try {
@@ -200,6 +201,101 @@ async function buildProductPurgeUrls(env, origin, productId, brandIds = []) {
     return urls;
 }
 
+function normalizeSourceUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+        const u = new URL(s);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+        u.hash = '';
+        for (const k of [...u.searchParams.keys()]) {
+            if (/^(utm_|fbclid|gclid|ref|mc_eid|mc_cid)/i.test(k)) u.searchParams.delete(k);
+        }
+        u.hostname = u.hostname.toLowerCase();
+        if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
+        return u.toString();
+    } catch {
+        return '';
+    }
+}
+
+function parseProductSource(raw) {
+    if (!raw) return null;
+    if (typeof raw === 'object' && !Array.isArray(raw)) {
+        const url = normalizeSourceUrl(raw.url || '') || String(raw.url || '').trim();
+        const added_by = raw.added_by === 'ai' || raw.addedBy === 'ai' ? 'ai' : 'admin';
+        const source_name = String(raw.source_name || raw.sourceName || '').trim();
+        const details = String(raw.details || '').trim();
+        return url || source_name || details ? { url, added_by, source_name, details } : null;
+    }
+    const str = String(raw).trim();
+    if (!str) return null;
+    try {
+        const parsed = JSON.parse(str);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return parseProductSource(parsed);
+        }
+    } catch {
+        // Legacy plain text source value.
+    }
+    return { url: normalizeSourceUrl(str), added_by: 'admin', source_name: '', details: str };
+}
+
+function normalizeProductSourceInput(rawSource, { defaultAddedBy = 'ai', sourceUrlArg = '' } = {}) {
+    let url = '';
+    let addedBy = defaultAddedBy === 'admin' ? 'admin' : 'ai';
+    let sourceName = '';
+    let details = '';
+
+    if (rawSource && typeof rawSource === 'object' && !Array.isArray(rawSource)) {
+        url = normalizeSourceUrl(rawSource.url || '');
+        if (rawSource.added_by === 'admin' || rawSource.addedBy === 'admin') addedBy = 'admin';
+        else if (rawSource.added_by === 'ai' || rawSource.addedBy === 'ai') addedBy = 'ai';
+        sourceName = String(rawSource.source_name || rawSource.sourceName || '').trim();
+        details = String(rawSource.details || '').trim();
+    } else if (typeof rawSource === 'string' && rawSource.trim()) {
+        const trimmed = rawSource.trim();
+        const maybeUrl = normalizeSourceUrl(trimmed);
+        if (maybeUrl) url = maybeUrl;
+        else details = trimmed;
+    }
+
+    if (sourceUrlArg && String(sourceUrlArg).trim()) {
+        const norm = normalizeSourceUrl(sourceUrlArg);
+        if (!norm) return { ok: false, error: 'source_url must be a valid http:// or https:// URL.' };
+        url = norm;
+    }
+
+    if (!url && !sourceName && !details) {
+        return { ok: true, value: null, parsed: null };
+    }
+
+    if (url && !sourceName) {
+        try { sourceName = new URL(url).hostname.replace(/^www\./i, ''); } catch {}
+    }
+    if (!details && url) {
+        details = addedBy === 'ai' ? `Added by AI from ${sourceName || url}` : `Added from ${sourceName || url}`;
+    }
+
+    const parsed = { url, added_by: addedBy, source_name: sourceName, details };
+    return { ok: true, value: JSON.stringify(parsed), parsed };
+}
+
+async function findProductBySourceUrl(env, normalizedUrl, excludeId = null) {
+    if (!normalizedUrl || !env?.DB) return null;
+    const rows = await env.DB.prepare(
+        'SELECT id, name, slug, sku, product_source FROM products WHERE product_source IS NOT NULL AND product_source != "" AND product_source LIKE ?'
+    ).bind(`%${normalizedUrl.slice(0, 180)}%`).all().catch(() => ({ results: [] }));
+    for (const r of (rows?.results || [])) {
+        if (excludeId && r.id === excludeId) continue;
+        const parsed = parseProductSource(r.product_source);
+        if (parsed && parsed.url && normalizeSourceUrl(parsed.url) === normalizedUrl) {
+            return { ...r, parsed_source: parsed };
+        }
+    }
+    return null;
+}
+
 function formatProductRow(row, categoryIds = undefined) {
     const out = {
         id: row.id,
@@ -222,6 +318,7 @@ function formatProductRow(row, categoryIds = undefined) {
         seo_keywords: row.seo_keywords || '',
         brand_id: row.brand_id || null,
         show_on_main: Boolean(row.show_on_main),
+        product_source: parseProductSource(row.product_source),
         created_at: row.created_at || null,
     };
     if (Array.isArray(categoryIds)) out.category_ids = categoryIds;
@@ -250,7 +347,7 @@ export const AGENT_TOOLS = [
     {
         name: 'verify_connection',
         title: 'Verify Store Connection',
-        description: 'Check live store connectivity, authentication validity, store identity, remaining daily API quota, and available tools. Use for any natural-language request (text or voice, any language) asking about connection status, health, or remaining request limits.',
+        description: 'Check live store connectivity, authentication validity, store identity, and available tools. Use for any natural-language request (text or voice, any language) asking about connection status or gateway health.',
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'meta:read',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
@@ -266,7 +363,6 @@ export const AGENT_TOOLS = [
                 origin: ctx.origin,
                 auth_mode: ctx.auth?.mode || 'env_key',
                 scopes: ctx.auth?.scopes || ['*'],
-                quota: ctx.quota || null,
                 runtime: ctx.runtime || 'cf-pages',
                 tools_count: AGENT_TOOLS.length,
                 tools: AGENT_TOOLS.map((t) => ({ name: t.name, scope: t.scope })),
@@ -447,6 +543,7 @@ export const AGENT_TOOLS = [
             properties: {
                 search: { type: 'string', description: 'Match against name, sku, slug, or tags' },
                 category_id: { type: 'string' },
+                source_url: { type: 'string', description: 'Filter by private product_source URL (exact normalized match).' },
                 is_active: { type: 'boolean' },
                 is_featured: { type: 'boolean' },
                 sort: { type: 'string', enum: ['newest', 'price_asc', 'price_desc', 'featured', 'sort_order'] },
@@ -479,6 +576,11 @@ export const AGENT_TOOLS = [
                 const b = parseStrictBool(args.is_featured);
                 if (b !== null) { where.push('p.is_featured = ?'); params.push(b ? 1 : 0); }
             }
+            const sourceUrlFilter = args.source_url ? normalizeSourceUrl(args.source_url) : '';
+            if (args.source_url && sourceUrlFilter) {
+                where.push('p.product_source IS NOT NULL AND p.product_source LIKE ?');
+                params.push(`%${sourceUrlFilter.slice(0, 180)}%`);
+            }
 
             const sortMap = {
                 newest: 'p.created_at DESC',
@@ -496,7 +598,10 @@ export const AGENT_TOOLS = [
                 `SELECT p.* FROM products p ${whereSql} ORDER BY ${orderSql} LIMIT ? OFFSET ?`
             ).bind(...params, limit, offset).all();
 
-            const products = (res?.results || []).map((row) => formatProductRow(row));
+            let products = (res?.results || []).map((row) => formatProductRow(row));
+            if (sourceUrlFilter) {
+                products = products.filter((pr) => pr.product_source?.url && normalizeSourceUrl(pr.product_source.url) === sourceUrlFilter);
+            }
             return { ok: true, count: products.length, limit, offset, products };
         },
     },
@@ -557,6 +662,18 @@ export const AGENT_TOOLS = [
                 seo_keywords: { type: 'string' },
                 brand_id: { type: 'string' },
                 show_on_main: { type: 'boolean', default: false },
+                source_url: { type: 'string', description: 'Private reseller/partner source URL (never exposed publicly; blocks duplicates unless allow_duplicate_source is true).' },
+                product_source: {
+                    type: ['object', 'string', 'null'],
+                    description: 'Private admin/AI metadata: { url, added_by: "ai"|"admin", source_name, details }. Never exposed on public storefront.',
+                    properties: {
+                        url: { type: 'string' },
+                        added_by: { type: 'string', enum: ['ai', 'admin'] },
+                        source_name: { type: 'string' },
+                        details: { type: 'string' },
+                    },
+                },
+                allow_duplicate_source: { type: 'boolean', default: false, description: 'Set true only when intentionally creating another product from the same source URL.' },
             },
             required: ['name', 'base_price'],
             additionalProperties: false,
@@ -635,20 +752,46 @@ export const AGENT_TOOLS = [
             const tags = String(args.tags || '');
             const seoKeywords = String(args.seo_keywords || tags);
 
+            const srcNorm = normalizeProductSourceInput(args.product_source, {
+                defaultAddedBy: 'ai',
+                sourceUrlArg: args.source_url || '',
+            });
+            if (!srcNorm.ok) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: srcNorm.error };
+            const allowDup = parseStrictBool(args.allow_duplicate_source) === true;
+            if (srcNorm.parsed?.url && !allowDup) {
+                const dup = await findProductBySourceUrl(ctx.env, srcNorm.parsed.url);
+                if (dup) {
+                    return {
+                        ok: false,
+                        status: 409,
+                        code: 'DUPLICATE_SOURCE_URL',
+                        error: `A product already exists from this source URL ("${dup.name}", id: ${dup.id}). Pass allow_duplicate_source: true only if intentional.`,
+                        existing_product: {
+                            id: dup.id,
+                            name: dup.name,
+                            slug: dup.slug || '',
+                            sku: dup.sku || null,
+                            product_url: `${ctx.origin}/product?id=${encodeURIComponent(dup.slug || dup.id)}`,
+                            product_source: dup.parsed_source,
+                        },
+                    };
+                }
+            }
+
             await ctx.env.DB.prepare(`
                 INSERT INTO products (
                     id, name, description, base_price, flash_sale_price, flash_sale_end,
                     gallery_images, video_url, video_type, sku, variants,
                     is_active, is_featured, sort_order,
                     tags, seo_keywords, seo_title, seo_description, slug,
-                    brand_id, show_on_main, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    brand_id, show_on_main, product_source, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             `).bind(
                 productId, name, String(args.description || ''), basePrice, flashSalePrice, args.flash_sale_end || null,
                 galleryStr, videoUrl, args.sku ? String(args.sku).trim() : null, variantsStr,
                 isActiveBool ? 1 : 0, isFeaturedBool ? 1 : 0, sortOrder,
                 tags, seoKeywords, String(args.seo_title || ''), String(args.seo_description || ''),
-                args.slug ? slugifyId(args.slug) : '', brandId, showOnMain
+                args.slug ? slugifyId(args.slug) : '', brandId, showOnMain, srcNorm.value
             ).run();
 
             if (catIds.length > 0) {
@@ -700,6 +843,11 @@ export const AGENT_TOOLS = [
                 seo_keywords: { type: 'string' },
                 brand_id: { type: ['string', 'null'] },
                 show_on_main: { type: 'boolean' },
+                source_url: { type: 'string', description: 'Convenience setter for private product_source.url.' },
+                product_source: {
+                    type: ['object', 'string', 'null'],
+                    description: 'Private admin/AI metadata: { url, added_by: "ai"|"admin", source_name, details }. Pass null to clear.',
+                },
             },
             required: ['id'],
             additionalProperties: false,
@@ -769,6 +917,14 @@ export const AGENT_TOOLS = [
             if (args.seo_title !== undefined) assign('seo_title', String(args.seo_title || ''));
             if (args.seo_description !== undefined) assign('seo_description', String(args.seo_description || ''));
             if (args.seo_keywords !== undefined) assign('seo_keywords', String(args.seo_keywords || ''));
+            if (args.product_source !== undefined || args.source_url !== undefined) {
+                const srcNorm = normalizeProductSourceInput(args.product_source, {
+                    defaultAddedBy: 'ai',
+                    sourceUrlArg: args.source_url || '',
+                });
+                if (!srcNorm.ok) return { ok: false, status: 400, code: 'VALIDATION_ERROR', error: srcNorm.error };
+                assign('product_source', srcNorm.value);
+            }
 
             let nextBrandId = existing.brand_id;
             if (args.brand_id !== undefined) {
@@ -816,7 +972,7 @@ export const AGENT_TOOLS = [
     {
         name: 'bulk_update_products',
         title: 'Bulk Update Products',
-        description: 'Batch update base_price, flash_sale_price (discount amount), is_active, or is_featured for up to 50 products in one call. Prefer this over repeated update_product calls to conserve quota.',
+        description: 'Batch update base_price, flash_sale_price (discount amount), is_active, or is_featured for up to 50 products in one call. Prefer this over repeated update_product calls for faster batch updates.',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         scope: 'catalog:write',
         inputSchema: {

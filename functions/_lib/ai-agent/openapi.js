@@ -28,9 +28,9 @@ export function buildOpenApiSpec(origin) {
             '/api/agent/me': {
                 get: {
                     operationId: 'verifyConnection',
-                    summary: 'Verify API key, quota usage, and available tools',
+                    summary: 'Verify API key, store identity, and available tools',
                     responses: {
-                        '200': { description: 'Authenticated connection details and quota' },
+                        '200': { description: 'Authenticated connection details and available tools' },
                         '401': { description: 'Missing or invalid API key' },
                         '503': { description: 'Gateway disabled' },
                     },
@@ -62,6 +62,7 @@ export function buildOpenApiSpec(origin) {
                     parameters: [
                         { name: 'search', in: 'query', schema: { type: 'string' } },
                         { name: 'category_id', in: 'query', schema: { type: 'string' } },
+                        { name: 'source_url', in: 'query', schema: { type: 'string' } },
                         { name: 'is_active', in: 'query', schema: { type: 'boolean' } },
                         { name: 'is_featured', in: 'query', schema: { type: 'boolean' } },
                         { name: 'sort', in: 'query', schema: { type: 'string', enum: ['newest', 'price_asc', 'price_desc', 'featured', 'sort_order'] } },
@@ -98,12 +99,15 @@ export function buildOpenApiSpec(origin) {
                                         seo_title: { type: 'string' },
                                         seo_description: { type: 'string' },
                                         seo_keywords: { type: 'string' },
+                                        source_url: { type: 'string', description: 'Private source URL (never exposed publicly; blocks duplicates).' },
+                                        product_source: { type: 'object', description: 'Private admin/AI metadata: { url, added_by, source_name, details }.' },
+                                        allow_duplicate_source: { type: 'boolean' },
                                     },
                                 },
                             },
                         },
                     },
-                    responses: { '201': { description: 'Product created' } },
+                    responses: { '201': { description: 'Product created' }, '409': { description: 'Duplicate source URL' } },
                 },
             },
             '/api/agent/products/sort': {
@@ -210,6 +214,8 @@ export function buildOpenApiSpec(origin) {
                                         seo_title: { type: 'string' },
                                         seo_description: { type: 'string' },
                                         seo_keywords: { type: 'string' },
+                                        source_url: { type: 'string' },
+                                        product_source: { type: 'object' },
                                     },
                                 },
                             },

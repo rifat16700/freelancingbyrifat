@@ -1,6 +1,6 @@
 // worker/ai-gateway/index.js
 // Standalone Cloudflare Worker adapter reusing the exact same portable core from functions/_lib/ai-agent/.
-// Deploy this only when you want an isolated quota or KV-backed daily counter outside Pages Functions.
+// Deploy this only when you want a standalone Worker entrypoint outside Pages Functions (no hardcoded quota limit).
 
 import { handleAgentRequest, handleMcpRequest } from '../../functions/_lib/ai-agent/router.js';
 import { jsonResponse } from '../../functions/_lib/ai-agent/auth.js';

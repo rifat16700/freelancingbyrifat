@@ -3,6 +3,43 @@ import { notifyIndexNow } from '../_lib/indexnow.js';
 import { ensureBrandSchema, resolveBrand, autoShareCategoriesForProduct } from '../_lib/brand.js';
 import { verifyAdminRequest } from './_auth-helper.js';
 
+function normalizeSourceUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+        const u = new URL(s);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+        u.hash = '';
+        for (const k of [...u.searchParams.keys()]) {
+            if (/^(utm_|fbclid|gclid|ref|mc_eid|mc_cid)/i.test(k)) u.searchParams.delete(k);
+        }
+        u.hostname = u.hostname.toLowerCase();
+        if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
+        return u.toString();
+    } catch {
+        return s;
+    }
+}
+
+function serializeProductSource(raw) {
+    if (!raw) return null;
+    let obj = raw;
+    if (typeof raw === 'string') {
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+        try { obj = JSON.parse(trimmed); } catch {
+            return JSON.stringify({ url: normalizeSourceUrl(trimmed), added_by: 'admin', source_name: '', details: trimmed });
+        }
+    }
+    if (!obj || typeof obj !== 'object') return null;
+    const url = normalizeSourceUrl(obj.url || '');
+    const added_by = obj.added_by === 'ai' || obj.addedBy === 'ai' ? 'ai' : 'admin';
+    const source_name = String(obj.source_name || obj.sourceName || '').trim();
+    const details = String(obj.details || '').trim();
+    if (!url && !source_name && !details) return null;
+    return JSON.stringify({ url, added_by, source_name, details });
+}
+
 export async function onRequestPost(context) {
     const { request, env } = context;
 
@@ -58,7 +95,8 @@ export async function onRequestPost(context) {
             'show_on_main INTEGER DEFAULT 0',
             'size_guide TEXT DEFAULT NULL',
             'model_3d_url TEXT DEFAULT ""',
-            'model_3d_ios_url TEXT DEFAULT ""'
+            'model_3d_ios_url TEXT DEFAULT ""',
+            'product_source TEXT DEFAULT NULL'
         ];
         for (const col of prodCols) {
             try { await env.DB.prepare(`ALTER TABLE products ADD COLUMN ${col}`).run(); } catch (e) {}
@@ -67,6 +105,7 @@ export async function onRequestPost(context) {
         const brandId = (p.brand_id && String(p.brand_id).trim() !== '') ? String(p.brand_id).trim() : null;
         const showOnMain = (brandId && p.show_on_main) ? 1 : 0;
         const sizeGuideStr = p.size_guide ? (typeof p.size_guide === 'string' ? p.size_guide : JSON.stringify(p.size_guide)) : null;
+        const productSourceStr = serializeProductSource(p.product_source);
 
         const sql = `
             INSERT INTO products (
@@ -74,9 +113,9 @@ export async function onRequestPost(context) {
                 gallery_images, video_url, video_type, model_3d_url, model_3d_ios_url, sku, variants, size_guide,
                 is_active, is_featured, is_add_once,
                 tags, seo_keywords, seo_title, seo_description, slug,
-                brand_id, show_on_main,
+                brand_id, show_on_main, product_source,
                 created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
         `;
         const params = [
             productId,
@@ -102,7 +141,8 @@ export async function onRequestPost(context) {
             p.seo_description || null,
             p.slug || null,
             brandId,
-            showOnMain
+            showOnMain,
+            productSourceStr
         ];
 
         const stmt = env.DB.prepare(sql);

@@ -11,17 +11,17 @@ description: Always-on e-commerce store manager skill for Claude / Grok (17 safe
 - The live e-commerce MCP connector (e.g. `@ranonex` / `Ranonex MCP`) is **already connected** to this workspace.
 - Whenever the user asks about **products, categories, prices, discounts, stock, featured/sorting, orders, payments, promos/coupons, reviews, sales/analytics, SEO, or store status** (English, Bangla, or Banglish), **ALWAYS call the matching MCP tool immediately** — even if the user did NOT type `@ranonex` in that message.
 - **NEVER say** *"I am not connected"*, *"you didn't @mention @ranonex"*, or *"I don't have access"* unless an actual MCP tool call fails and returns an error.
-- If a user asks *"are you connected?"* / *"কানেক্ট আছে?"* or *"how many tokens/requests left?"*, call `verify_connection` first and report the real `quota.remaining`.
+- If a user asks *"are you connected?"* / *"কানেক্ট আছে?"*, call `verify_connection` first and report the store name and active tools.
 
 ## Zero-Chat-Key Security Rule
 - **NEVER ask the user to paste an API key or token into chat.**
 - Credentials live strictly inside the connector's encrypted auth vault (`STORE_URL` and `STORE_AGENT_API_KEY`).
-- If a tool returns `401 INVALID_TOKEN`, `429 RATE_LIMITED` / `DAILY_LIMIT_EXCEEDED`, or `503 GATEWAY_DISABLED`, stop and ask the user to check Cloudflare `AGENT_API_KEY` or wait for reset.
+- If a tool returns `401 INVALID_TOKEN` or `503 GATEWAY_DISABLED`, stop and ask the user to check Cloudflare `AGENT_API_KEY`.
 
 ## Intent → Exact Tool Map (EN / বাংলা / Banglish)
 | User Says (BN / Banglish / EN) | Tool to Call |
 | --- | --- |
-| কানেক্ট আছে? / কত টোকেন বাকি? / quota | `verify_connection` |
+| কানেক্ট আছে? / স্ট্যাটাস / status | `verify_connection` |
 | আজকের সেল / বিক্রি কত / analytics / summary | `get_store_analytics` |
 | ক্যাটাগরি দেখাও / categories | `list_categories` |
 | প্রোডাক্ট খোঁজো / search / stock | `list_products` |
@@ -46,5 +46,5 @@ description: Always-on e-commerce store manager skill for Claude / Grok (17 safe
 4. **Partial edits only:** Omit `gallery_images`, `variants`, and `category_ids` on `update_product` unless intentionally replacing them (`[]` overwrites). `get_product` accepts `id`/`slug`/`sku`, while `update_product` requires exact `id`.
 5. **Confirm sensitive edits:** Ask before calling `update_order`, disabling promos, or modifying more than 5 products at once.
 6. **No-delete policy:** Deletion is disabled at the API layer; hide products with `is_active: false` and hide reviews with `is_approved: false`.
-7. **Stop on 401/403/429/503:** Never retry auth or quota errors in a loop.
+7. **Stop on 401/403/503:** Never retry auth errors in a loop.
 8. **SEO hygiene:** Keep `seo_title` ≤ 60 chars, `seo_description` ≤ 155 chars, and slugs clean lowercase hyphenated strings.

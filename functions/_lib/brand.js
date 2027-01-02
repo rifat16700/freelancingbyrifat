@@ -119,6 +119,7 @@ export async function ensureBrandSchema(env, force = false) {
         const alterStmts = [
             "ALTER TABLE products ADD COLUMN brand_id TEXT DEFAULT NULL",
             "ALTER TABLE products ADD COLUMN show_on_main INTEGER DEFAULT 0",
+            "ALTER TABLE products ADD COLUMN product_source TEXT DEFAULT NULL",
             "ALTER TABLE categories ADD COLUMN brand_id TEXT DEFAULT NULL",
             "ALTER TABLE categories ADD COLUMN shared_brand_ids TEXT DEFAULT '[]'",
             "ALTER TABLE categories ADD COLUMN share_include_products INTEGER DEFAULT 0",
@@ -288,8 +289,10 @@ export function filterCatalogForBrandContext({
         if (!p) return p;
         const pCats = prodToCats.get(p.id) || [];
         const { canonicalBrand, urlMode } = resolveProductCanonicalBrand(p, pCats, brandMap, activeBrand);
+        // Strip private admin/AI-only metadata so product_source never leaks to public storefront browsers.
+        const { product_source: _privateSource, ...publicProduct } = p;
         return {
-            ...p,
+            ...publicProduct,
             brand_slug: canonicalBrand ? canonicalBrand.slug : '',
             brand_name: canonicalBrand ? canonicalBrand.name : (mainStoreName || 'Online Store'),
             canonical_url_mode: urlMode

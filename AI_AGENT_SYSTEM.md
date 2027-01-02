@@ -22,7 +22,7 @@ A portable, **Flutter-style** AI control layer that lets Claude, ChatGPT, Gemini
 │ Portable Core — functions/_lib/ai-agent/                    │
 │  • http-utils.js → Body caps (256/16 KB), SHA-256 compare,  │
 │                    isSafeHttpUrl, security headers          │
-│  • auth.js       → Zero-D1 API Key + Burst Limit + Daily Cap│
+│  • auth.js       → Zero-D1 API Key auth (no quota cap)      │
 │  • oauth.js      → Hardened Zero-D1 OAuth 2.1 + PKCE bridge │
 │  • tools.js      → 17 validated safe tools (zero delete)    │
 │  • openapi.js    → Dynamic OpenAPI 3.1.0 schema (v1.2.0)    │
@@ -49,8 +49,6 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 | Missing or wrong API key | `401` | `INVALID_TOKEN` | **0** |
 | Expired HMAC token (`rx_agts_*`) | `401` | `TOKEN_EXPIRED` | **0** |
 | Revoked HMAC token version | `401` | `TOKEN_REVOKED` | **0** |
-| Per-minute burst limit exceeded | `429` | `RATE_LIMITED` | **0** |
-| Daily quota cap reached | `429` | `DAILY_LIMIT_EXCEEDED` | **0** |
 
 ### Supported Auth Modes
 1. **Active Mode — Env Secret Key (`AGENT_API_KEY`):**
@@ -66,16 +64,10 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 
 ---
 
-## 3. Daily Call Quota Cap (1,000–5,000)
+## 3. No Hardcoded Quota or Rate Limit in Functions / Worker
 
-- Controlled by `AGENT_DAILY_LIMIT` (default `1000`, server-clamped to `1..5000`).
-- Tracked per UTC day (`YYYY-MM-DD`) with **0 D1 calls**:
-  - **Standalone Worker with KV:** binds `AGENT_KV` for exact cross-edge counting.
-  - **Pages Functions (default):** uses Cloudflare `caches.default` synthetic key (`https://agent-quota.internal/v1/<YYYY-MM-DD>`) with an isolate-memory fallback.
-- Every authenticated response includes standard headers:
-  - `X-RateLimit-Limit`
-  - `X-RateLimit-Remaining`
-  - `X-RateLimit-Reset` (UTC midnight ISO timestamp)
+- Cloudflare Pages Functions (`functions/_lib/ai-agent/*`) and the standalone Cloudflare Worker (`worker/ai-gateway/index.js`) intentionally enforce **NO daily quota cap and NO per-minute burst limit**.
+- If you ever want request quotas or rate limiting, configure them strictly on your external hosting/proxy server (not in Cloudflare Functions/Worker).
 
 ---
 
@@ -84,8 +76,6 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `AGENT_API_KEY` | **Yes** | *(empty → 503 disabled)* | Secret API key(s), comma-separated for rotation |
-| `AGENT_DAILY_LIMIT` | No | `1000` | Daily UTC request cap (clamped `1..5000`) |
-| `AGENT_BURST_LIMIT` | No | `60` | Per-minute burst cap per client/mode (`0` D1 calls) |
 | `AGENT_MASTER_SECRET` | No | *(disabled)* | Optional HMAC secret for future `rx_agts_*` expiring/scoped tokens |
 | `AGENT_MIN_TOKEN_VERSION` | No | `1` | Increment to immediately revoke older `rx_agts_*` / OAuth tokens |
 | `CLOUDFLARE_ZONE_ID` | No | — | Existing var; used for automatic selective cache purge on writes |
@@ -98,13 +88,13 @@ API keys are **never stored in D1**. Invalid or missing keys are rejected before
 | REST Endpoint | MCP Tool | Scope | Purpose |
 | --- | --- | --- | --- |
 | `GET /api/agent/openapi.json` | *(public)* | — | Dynamic OpenAPI 3.1.0 schema (v1.2.0, no auth, no DB) |
-| `GET /api/agent/me` | `verify_connection` | `meta:read` | Verify key, store name, quota, and tool list |
+| `GET /api/agent/me` | `verify_connection` | `meta:read` | Verify key, store identity, and tool list |
 | `GET /api/agent/analytics` | `get_store_analytics` | `orders:read` | Today & 7-day sales KPIs, pending counts, top categories |
 | `GET /api/agent/categories` | `list_categories` | `catalog:read` | Active category list & IDs |
-| `GET /api/agent/products` | `list_products` | `catalog:read` | Search, filter, sort, paginate (`limit` max 100) |
-| `GET /api/agent/products/{id}` | `get_product` | `catalog:read` | Single product by ID, slug, or SKU |
-| `POST /api/agent/products` | `create_product` | `catalog:write` | Create product + categories + URL check + purge cache |
-| `PATCH /api/agent/products/{id}` | `update_product` | `catalog:write` | Partial update (preserves omitted fields) + purge |
+| `GET /api/agent/products` | `list_products` | `catalog:read` | Search, filter (incl. private `source_url`), sort, paginate (`limit` max 100) |
+| `GET /api/agent/products/{id}` | `get_product` | `catalog:read` | Single product by ID, slug, or SKU (incl. private `product_source`) |
+| `POST /api/agent/products` | `create_product` | `catalog:write` | Create product + categories + private `product_source` (blocks duplicate `source_url` with `409`) |
+| `PATCH /api/agent/products/{id}` | `update_product` | `catalog:write` | Partial update (preserves omitted fields; supports `product_source`/`source_url`) + purge |
 | `POST /api/agent/products/bulk` | `bulk_update_products` | `catalog:write` | **Batch** price/discount/status edits (max 50/call) |
 | `POST /api/agent/products/sort` | `sort_products` | `catalog:write` | **Batch** update `sort_order`/`is_featured` (max 100/call) |
 | `GET /api/agent/orders` | `list_orders` | `orders:read` | Filter/paginate customer orders (newest first) |
@@ -123,7 +113,7 @@ Connecting `/api/mcp` automatically delivers all store rules and workflows — m
 - **`initialize.instructions`:** Always-connected EN/বাংলা/Banglish routing rule, `flash_sale_price` discount math, batching & zero-delete safety rules.
 - **3 MCP Resources (`resources/list` + `resources/read`):** `store://skill.md`, `store://overview`, `store://categories`.
 - **4 MCP Slash Prompts (`prompts/list` + `prompts/get`):** `store_daily_brief`, `add_product_wizard`, `order_triage`, `seo_optimizer`.
-- **Connection stability fixes:** `Mcp-Session-Id` minted only on `initialize`, `initialize`/`ping`/`notifications/*`/`DELETE`/`GET` do not burn daily quota, `202 Accepted` on all notifications, `405` includes `Allow: POST, DELETE, OPTIONS`, and CORS exposes `Mcp-Session-Id`, `MCP-Protocol-Version`, `Retry-After`, and `WWW-Authenticate`.
+- **Connection stability fixes:** `Mcp-Session-Id` minted only on `initialize`, `202 Accepted` on all notifications, `405` includes `Allow: POST, DELETE, OPTIONS`, and CORS exposes `Mcp-Session-Id`, `MCP-Protocol-Version`, and `WWW-Authenticate`.
 
 All responses include `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
@@ -149,15 +139,15 @@ Some clients (such as **Google Gemini** at `gemini.google.com/customize/connecto
 
 ## 7. Required Cloudflare Cache Rule
 
-Add `/api/agent/*`, `/api/mcp`, and `/api/oauth/*` to your **Bypass Cache** rule in Cloudflare Dashboard → *Caching → Cache Rules* so authenticated AI calls, OAuth tokens, and quota responses are never cached at the CDN edge.
+Add `/api/agent/*`, `/api/mcp`, and `/api/oauth/*` to your **Bypass Cache** rule in Cloudflare Dashboard → *Caching → Cache Rules* so authenticated AI calls and OAuth tokens are never cached at the CDN edge.
 
 ---
 
 ## 7. Moving to Standalone Worker Later
 
-When you want a separate Worker quota or exact KV-backed daily counting:
+When you want a standalone Worker entrypoint outside Pages Functions:
 1. Copy `worker/ai-gateway/wrangler.toml.example` → `worker/ai-gateway/wrangler.toml`.
-2. Fill in `database_id` (same D1 DB) and optional `AGENT_KV` namespace ID.
+2. Fill in `database_id` (same D1 DB).
 3. Run `wrangler secret put AGENT_API_KEY` inside `worker/ai-gateway/`.
 4. Deploy with `wrangler deploy`.
 5. Update `BASE_URL` in your AI tool configs from `https://store.com/api/agent` → `https://worker-url/agent` and `https://store.com/api/mcp` → `https://worker-url/mcp`.

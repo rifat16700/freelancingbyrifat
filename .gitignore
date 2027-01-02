@@ -26,3 +26,7 @@ node_modules/
 .dev.vars
 !.env.example
 
+# Reseller product importer runtime state & drafts
+tools/reseller-importer/tracker.json
+tools/reseller-importer/drafts/
+

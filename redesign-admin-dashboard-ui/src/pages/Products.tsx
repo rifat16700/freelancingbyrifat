@@ -468,6 +468,24 @@ const VIDEO_PLATFORMS = [
   { id: "other", label: "Other Web Embed" },
 ];
 
+const normalizeSourceUrlClient = (raw?: string): string => {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    u.hash = "";
+    for (const k of [...u.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|ref|mc_eid|mc_cid)/i.test(k)) u.searchParams.delete(k);
+    }
+    u.hostname = u.hostname.toLowerCase();
+    if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, "");
+    return u.toString();
+  } catch {
+    return "";
+  }
+};
+
 function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: () => void; onSave: (p: Product) => void }) {
   const { brands, categories, products, settings, toast } = useStore();
   const [p, setP] = useState<Product>(() => {
@@ -493,6 +511,17 @@ function ProductForm({ initial, onClose, onSave }: { initial: Product; onClose: 
   // Categories & Presets
   const [newCatName, setNewCatName] = useState("");
   const [newSizeName, setNewSizeName] = useState("");
+
+  // Instant duplicate detection when pasting a private supplier/partner source URL.
+  const normCurrentSourceUrl = normalizeSourceUrlClient(p.productSource?.url);
+  const duplicateSourceProduct = useMemo(() => {
+    if (!normCurrentSourceUrl) return null;
+    return products.items.find((item) => {
+      if (item.id === p.id) return false;
+      const otherNorm = normalizeSourceUrlClient(item.productSource?.url);
+      return Boolean(otherNorm) && otherNorm === normCurrentSourceUrl;
+    }) || null;
+  }, [normCurrentSourceUrl, products.items, p.id]);
   const [imgUrlInput, setImgUrlInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploading3d, setUploading3d] = useState(false);
@@ -1675,6 +1704,109 @@ Required JSON:
               <Button size="sm" data-ai-action="quick_add_category" onClick={quickCreateCat} className="transition-all duration-150">Add</Button>
             </div>
           </Field>
+
+          {/* Private Source (Admin & AI Only — never sent to public storefronts) */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-slate-900">Private Source (Admin Only)</div>
+                <div className="text-[11px] text-slate-500">Private internal metadata — never sent to storefront browsers.</div>
+              </div>
+              {p.productSource?.addedBy === "ai" ? (
+                <Badge tone="indigo">AI Agent</Badge>
+              ) : (
+                <Badge tone="slate">Admin</Badge>
+              )}
+            </div>
+
+            {duplicateSourceProduct && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle size={14} className="shrink-0" />
+                  <span className="truncate">
+                    A product was already added from this source URL: <b>{duplicateSourceProduct.name}</b>
+                    {duplicateSourceProduct.sku ? ` (${duplicateSourceProduct.sku})` : ""}
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    onClose();
+                    go(`/products?id=${encodeURIComponent(duplicateSourceProduct.id)}`);
+                  }}
+                >
+                  Open existing
+                </Button>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Source URL">
+                <Input
+                  value={p.productSource?.url || ""}
+                  onChange={(e) => {
+                    const url = e.target.value;
+                    let nextName = p.productSource?.sourceName || "";
+                    if (!nextName) {
+                      try { nextName = new URL(url.trim()).hostname.replace(/^www\./i, ""); } catch {}
+                    }
+                    set("productSource", {
+                      ...(p.productSource || { addedBy: "admin" }),
+                      url,
+                      sourceName: nextName,
+                      addedBy: p.productSource?.addedBy || "admin",
+                    });
+                  }}
+                  placeholder="https://partner-site.com/products/..."
+                  className="text-xs font-mono"
+                />
+              </Field>
+              <Field label="Source / Supplier Name">
+                <Input
+                  value={p.productSource?.sourceName || ""}
+                  onChange={(e) => set("productSource", {
+                    ...(p.productSource || { addedBy: "admin" }),
+                    sourceName: e.target.value,
+                    addedBy: p.productSource?.addedBy || "admin",
+                  })}
+                  placeholder="e.g. Partner Store / Wholesaler"
+                  className="text-xs"
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Added By">
+                <Select
+                  value={p.productSource?.addedBy || "admin"}
+                  onChange={(e) => set("productSource", {
+                    ...(p.productSource || {}),
+                    addedBy: e.target.value === "ai" ? "ai" : "admin",
+                  })}
+                  className="text-xs"
+                >
+                  <option value="admin">Admin (Manual)</option>
+                  <option value="ai">AI Agent</option>
+                </Select>
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Details / Notes">
+                  <Textarea
+                    rows={2}
+                    value={p.productSource?.details || ""}
+                    onChange={(e) => set("productSource", {
+                      ...(p.productSource || { addedBy: "admin" }),
+                      details: e.target.value,
+                      addedBy: p.productSource?.addedBy || "admin",
+                    })}
+                    placeholder="Private supplier note, buying details, or AI import note..."
+                    className="text-xs"
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

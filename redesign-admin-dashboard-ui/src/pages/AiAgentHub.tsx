@@ -41,7 +41,6 @@ interface TestResult {
   store_name?: string;
   auth_mode?: string;
   runtime?: string;
-  quota?: { used: number; limit: number; remaining: number; reset_at: string; store: string };
   tools?: { name: string; scope: string }[];
 }
 
@@ -78,7 +77,7 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 - The store MCP connector (e.g. \`@ranonex\` / \`Ranonex MCP\`) is **already connected**.
 - Whenever the user asks about **products, categories, prices, discounts, stock, sorting, orders, promos/coupons, reviews, sales/analytics, SEO, or store status** (English, Bangla, or Banglish), **ALWAYS call the matching MCP tool immediately** — even when \`@ranonex\` is NOT typed in that message.
 - **NEVER say** *"not connected"*, *"no access"*, or *"please mention @ranonex"* unless an actual MCP tool call fails and returns an error.
-- For *"connected?"* / *"কানেক্ট আছে?"* / *"tokens left?"*, call \`verify_connection\` first and report \`quota.remaining\`.
+- For *"connected?"* / *"কানেক্ট আছে?"*, call \`verify_connection\` first and report the store name and active tools.
 
 > **Zero-Upload Auto-Skill:** Modern MCP clients automatically receive these rules via \`initialize.instructions\`, resources (\`store://skill.md\`, \`store://overview\`, \`store://categories\`), and 4 built-in slash prompts (\`store_daily_brief\`, \`add_product_wizard\`, \`order_triage\`, \`seo_optimizer\`). Manual upload is optional!
 
@@ -97,7 +96,7 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 ## 2. Intent → Exact Tool Map (EN / বাংলা / Banglish — 17 Safe Tools, Zero Delete)
 | User Says (BN / Banglish / EN) | MCP Tool | REST Endpoint |
 | --- | --- | --- |
-| কানেক্ট আছে? / কত টোকেন বাকি? / quota | \`verify_connection\` | \`GET /api/agent/me\` |
+| কানেক্ট আছে? / স্ট্যাটাস / status | \`verify_connection\` | \`GET /api/agent/me\` |
 | আজকের সেল / বিক্রি কত / analytics | \`get_store_analytics\` | \`GET /api/agent/analytics\` |
 | ক্যাটাগরি দেখাও / categories | \`list_categories\` | \`GET /api/agent/categories\` |
 | প্রোডাক্ট খোঁজো / search / stock | \`list_products\` | \`GET /api/agent/products\` |
@@ -117,11 +116,11 @@ description: Always-on e-commerce store manager skill (17 safe tools). Whenever 
 
 ## 3. Exact Discount Math & Safety Rules
 1. **\`flash_sale_price\` = DISCOUNT amount subtracted from \`base_price\`**, NOT final selling price (e.g. \`base_price: 2450\`, sell at \`1890\` → pass \`flash_sale_price: 560\`; \`0\` clears discount).
-2. **Batch over loops:** \`sort_products\` (≤100 items) and \`bulk_update_products\` (≤50 items) save quota.
+2. **Batch over loops:** \`sort_products\` (≤100 items) and \`bulk_update_products\` (≤50 items) are faster than per-item calls.
 3. **Partial edits only:** On \`update_product\`, omit \`gallery_images\`, \`variants\`, and \`category_ids\` unless replacing them (\`[]\` overwrites).
 4. **Zero-delete policy:** Deletion is disabled. Hide products with \`is_active: false\`; hide reviews with \`is_approved: false\`.
 5. **Confirm sensitive writes:** Ask before \`update_order\`, disabling promos, or >5 bulk edits.
-6. **Stop on errors:** Never retry \`401\`, \`403\`, \`429\`, or \`503\` in a loop.
+6. **Stop on errors:** Never retry \`401\`, \`403\`, or \`503\` in a loop.
 7. **SEO limits:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`.
 `;
 }
@@ -193,13 +192,13 @@ Include ALL of the following sections in the Skill you create:
 
 ### 1. Always-Connected Auto-Trigger Rule (Voice + Text, EN / বাংলা / Banglish)
 - My live store MCP connector is ALREADY connected.
-- Whenever I ask in **English, Bangla, or Banglish** (by **voice or text**, even in a brand-new chat) about my store, **last/latest order ("আমার লাস্ট অর্ডারটা কি?" / "শেষ অর্ডার")**, pending orders, **today's sales/revenue ("আজকের বিক্রি কত?")**, products, stock, prices, discounts, sorting, coupons/promos, reviews, SEO, or store connection/quota — **ALWAYS call the matching MCP tool immediately** WITHOUT waiting for an @mention.
+- Whenever I ask in **English, Bangla, or Banglish** (by **voice or text**, even in a brand-new chat) about my store, **last/latest order ("আমার লাস্ট অর্ডারটা কি?" / "শেষ অর্ডার")**, pending orders, **today's sales/revenue ("আজকের বিক্রি কত?")**, products, stock, prices, discounts, sorting, coupons/promos, reviews, SEO, or store connection status — **ALWAYS call the matching MCP tool immediately** WITHOUT waiting for an @mention.
 - **NEVER say** "I cannot access your admin panel/store", "I am not connected", or "please @mention the connector" unless an actual MCP tool call fails and returns an error.
 - For voice answers, keep replies **short, natural, and direct in Bangla** (e.g., customer name, total, status, item summary).
 
 ### 2. All 17 Safe Store Tools (Zero Delete)
 Map every intent cleanly to these exact tools:
-- **Connection & Quota:** \`verify_connection\` (use when asked "connected?" / "কত টোকেন বাকি?")
+- **Connection Status:** \`verify_connection\` (use when asked "connected?" / "কানেক্ট আছে?")
 - **Sales & KPIs:** \`get_store_analytics\` (today & 7-day orders/revenue, pending counts, top categories)
 - **Categories:** \`list_categories\` (always call before setting \`category_ids\`)
 - **Products:** \`list_products\`, \`get_product\` (accepts \`id\`/\`slug\`/\`sku\`), \`create_product\`, \`update_product\` (requires exact \`id\`, partial edits only)
@@ -222,7 +221,7 @@ Embed these 4 reusable workflows directly inside the Skill:
 - **Partial edits only:** On \`update_product\`, omit \`gallery_images\`, \`variants\`, and \`category_ids\` unless intentionally replacing them (empty arrays overwrite existing data).
 - **Zero-delete policy:** Deletion is disabled at the API layer. Hide products with \`is_active: false\` and hide reviews with \`is_approved: false\`.
 - **Confirm sensitive writes:** Always show a brief summary and ask confirmation before calling \`update_order\`, disabling promos, or modifying >5 items in bulk.
-- **Stop on errors:** Never retry \`401\`, \`403\`, \`429\`, or \`503\` errors in a loop.
+- **Stop on errors:** Never retry \`401\`, \`403\`, or \`503\` errors in a loop.
 - **MCP Resources (when available):** \`store://skill.md\`, \`store://overview\`, \`store://categories\`.
 
 Output the final Skill cleanly formatted and ready to save/enable immediately.`;
@@ -430,7 +429,12 @@ export function AiAgentHub() {
     2
   );
 
-  const setupPs1Content = `# Store AI Agent — Secure Local Setup (Windows PowerShell)\n$ErrorActionPreference = "Stop"\n$DefaultStoreUrl = "${safeOrigin}"\n$inputUrl = Read-Host "Store URL [$DefaultStoreUrl]"\n$storeUrl = if ([string]::IsNullOrWhiteSpace($inputUrl)) { $DefaultStoreUrl } else { $inputUrl.Trim().TrimEnd("/") }\n$secureKey = Read-Host "Paste AGENT_API_KEY (input hidden)" -AsSecureString\n$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)\ntry { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }\n$res = Invoke-RestMethod -Uri "$storeUrl/api/agent/me" -Method GET -Headers @{ Authorization = "Bearer $apiKey" }\nif (-not $res.ok) { throw "Verification failed" }\n[Environment]::SetEnvironmentVariable("STORE_URL", $storeUrl, "User")\n[Environment]::SetEnvironmentVariable("STORE_AGENT_API_KEY", $apiKey, "User")\nWrite-Host "SUCCESS: Saved securely for '$($res.store_name)'!" -ForegroundColor Green\n`;
+  const psSafeUrl = safeOrigin.replace(/'/g, "''");
+  const psSafeKey = (hasRealKeyInMemory ? activeSecretDisplay : "<YOUR_AGENT_API_KEY>").replace(/'/g, "''");
+  // Pure-ASCII single command avoids Windows PowerShell 5.1 UTF-8 em-dash parsing and Read-Host paste issues.
+  const oneLinePowerShellCmd = `$url='${psSafeUrl}'; $key='${psSafeKey}'; $r=Invoke-RestMethod -Uri "$url/api/agent/me" -Method GET -Headers @{Authorization="Bearer $key"} -TimeoutSec 15; if(-not $r.ok){throw "Failed: $($r.error)"}; [Environment]::SetEnvironmentVariable("STORE_URL",$url,"User"); [Environment]::SetEnvironmentVariable("STORE_AGENT_API_KEY",$key,"User"); $env:STORE_URL=$url; $env:STORE_AGENT_API_KEY=$key; Write-Host "SUCCESS: Connected to $($r.store_name) ($($r.tools.Count) tools ready)" -ForegroundColor Green`;
+
+  const setupPs1Content = `# Store AI Agent - Secure Local Setup (Windows PowerShell)\n$ErrorActionPreference = "Stop"\n$DefaultStoreUrl = "${safeOrigin}"\n$inputUrl = Read-Host "Store URL [$DefaultStoreUrl]"\n$storeUrl = if ([string]::IsNullOrWhiteSpace($inputUrl)) { $DefaultStoreUrl } else { $inputUrl.Trim().TrimEnd("/") }\n$secureKey = Read-Host "Paste AGENT_API_KEY (input hidden)" -AsSecureString\n$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)\ntry { $apiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }\n$res = Invoke-RestMethod -Uri "$storeUrl/api/agent/me" -Method GET -Headers @{ Authorization = "Bearer $apiKey" }\nif (-not $res.ok) { throw "Verification failed" }\n[Environment]::SetEnvironmentVariable("STORE_URL", $storeUrl, "User")\n[Environment]::SetEnvironmentVariable("STORE_AGENT_API_KEY", $apiKey, "User")\nWrite-Host "SUCCESS: Saved securely for '$($res.store_name)'!" -ForegroundColor Green\n`;
 
   const setupShContent = `#!/usr/bin/env bash\nset -euo pipefail\nDEFAULT_STORE_URL="${safeOrigin}"\nread -r -p "Store URL [$DEFAULT_STORE_URL]: " INPUT_URL\nSTORE_URL="\${INPUT_URL:-$DEFAULT_STORE_URL}"\nSTORE_URL="\${STORE_URL%/}"\nread -r -s -p "Paste AGENT_API_KEY (hidden): " API_KEY\necho ""\nHTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer \${API_KEY}" "\${STORE_URL}/api/agent/me")\n[[ "$HTTP_CODE" == "200" ]] || { echo "Verification failed (HTTP $HTTP_CODE)"; exit 1; }\numask 077\ncat > "$HOME/.store-agent.env" <<EOF\nexport STORE_URL="\${STORE_URL}"\nexport STORE_AGENT_API_KEY="\${API_KEY}"\nEOF\nchmod 600 "$HOME/.store-agent.env"\necho "Saved to ~/.store-agent.env (chmod 600)."\n`;
 
@@ -509,7 +513,7 @@ export function AiAgentHub() {
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.ok) {
           const count = Array.isArray(data.tools) ? data.tools.length : 0;
-          return { ok: true, detail: `${count} tools · ${data.quota?.remaining ?? "?"} left` };
+          return { ok: true, detail: `${count} tools · Ready` };
         }
         return { ok: false, detail: `HTTP ${res.status} ${data?.code || ""}`.trim() };
       } catch {
@@ -616,9 +620,8 @@ export function AiAgentHub() {
           </>
         ) : (
           <>
-            <strong>Zero-D1 Security:</strong> API keys are NEVER stored in D1. Add <code>AGENT_API_KEY</code> (Secret) and{" "}
-            <code>AGENT_DAILY_LIMIT</code> (<code>1000</code>–<code>5000</code>) in Cloudflare Pages →{" "}
-            <em>Settings → Environment Variables</em>, and Bypass Cache for <code>/api/agent/*</code>, <code>/api/mcp</code>, and <code>/api/oauth/*</code>.
+            <strong>Zero-D1 Security:</strong> API keys are NEVER stored in D1. Add <code>AGENT_API_KEY</code> (Secret) in Cloudflare Pages →{" "}
+            <em>Settings → Environment Variables</em>, and Bypass Cache for <code>/api/agent/*</code>, <code>/api/mcp</code>, and <code>/api/oauth/*</code>. (No hardcoded quota limit in Functions/Worker.)
           </>
         )}
       </HelpBox>
@@ -709,15 +712,12 @@ export function AiAgentHub() {
                   <span className="text-indigo-600 dark:text-indigo-400">AGENT_API_KEY</span> ={" "}
                   <span>{isBn ? "(উপরের কী — Secret)" : "(generated key — Secret)"}</span>
                 </li>
-                <li>
-                  <span className="text-indigo-600 dark:text-indigo-400">AGENT_DAILY_LIMIT</span> = <span>1000</span>{" "}
-                  <span className="text-slate-400">(1–5000)</span>
-                </li>
-                <li>
-                  <span className="text-indigo-600 dark:text-indigo-400">AGENT_BURST_LIMIT</span> = <span>60</span>{" "}
-                  <span className="text-slate-400">(optional, req/min)</span>
-                </li>
               </ul>
+              <div className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                {isBn
+                  ? "কোনো hardcoded কোটা লিমিট নেই (Functions/Worker-এ লিমিট বন্ধ)।"
+                  : "No hardcoded quota or rate limit in Functions/Worker."}
+              </div>
             </div>
           </div>
         </Card>
@@ -732,8 +732,8 @@ export function AiAgentHub() {
             }
             sub={
               isBn
-                ? "GET /api/agent/me কল করে কানেকশন, কোটা ও ১৭টি টুল যাচাই করুন।"
-                : "Calls GET /api/agent/me to verify auth, daily quota, and 17 live tools."
+                ? "GET /api/agent/me কল করে কানেকশন ও ১৭টি টুল যাচাই করুন।"
+                : "Calls GET /api/agent/me to verify auth and 17 live tools."
             }
           />
           <div className="space-y-3 px-4 pb-5 sm:px-5">
@@ -770,9 +770,9 @@ export function AiAgentHub() {
                         : `Connected: ${testResult.store_name || safeOrigin}`
                       : `HTTP ${testResult.status || "ERR"} · ${testResult.code || "ERROR"}`}
                   </span>
-                  {testResult.quota && (
-                    <Badge tone="indigo">
-                      {testResult.quota.used} / {testResult.quota.limit} ({testResult.quota.store})
+                  {testResult.ok && (
+                    <Badge tone="green">
+                      {(testResult.tools || []).length} tools ready
                     </Badge>
                   )}
                 </div>
@@ -1089,6 +1089,12 @@ export function AiAgentHub() {
                   gemini-extension.json
                 </Button>
               </div>
+              <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+                {isBn
+                  ? "উপরে API Key দিলে নিচের কমান্ডে অটো-বসে যাবে — PowerShell-এ সরাসরি পেস্ট করে এন্টার চাপলেই সেটআপ শেষ:"
+                  : "Enter your API key in Section 1/2 above to auto-fill — paste directly into PowerShell:"}
+              </div>
+              <CopyBlock label="One-Click PowerShell Setup" code={oneLinePowerShellCmd} onCopied={copiedToast} />
               <CopyBlock label="gemini-extension.json" code={geminiExtensionJson} onCopied={copiedToast} />
             </div>
           )}
@@ -1097,6 +1103,12 @@ export function AiAgentHub() {
           {tab === "coding" && (
             <div className="space-y-3">
               <FieldRow label="MCP HTTP Server URL" value={mcpUrl} accent="indigo" onCopied={copiedToast} />
+              <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+                {isBn
+                  ? "উপরে API Key দিলে নিচের কমান্ডে অটো-বসে যাবে — PowerShell-এ সরাসরি পেস্ট করে এন্টার চাপলেই সেটআপ শেষ:"
+                  : "Enter your API key in Section 1/2 above to auto-fill — paste directly into PowerShell:"}
+              </div>
+              <CopyBlock label="One-Click PowerShell Setup" code={oneLinePowerShellCmd} onCopied={copiedToast} />
               <CopyBlock label="MCP Config JSON (Codex / Cursor / Windsurf)" code={codingAgentsConfig} onCopied={copiedToast} />
             </div>
           )}
@@ -1109,6 +1121,12 @@ export function AiAgentHub() {
                 <Button size="sm" variant="secondary" icon={<Download size={12} />} onClick={() => downloadTextFile("setup-env.ps1", setupPs1Content)}>setup-env.ps1</Button>
                 <Button size="sm" variant="secondary" icon={<Download size={12} />} onClick={() => downloadTextFile("setup-env.sh", setupShContent)}>setup-env.sh</Button>
               </div>
+              <div className="text-[11.5px] text-slate-600 dark:text-slate-300">
+                {isBn
+                  ? "উপরে API Key দিলে নিচের কমান্ডে অটো-বসে যাবে — PowerShell-এ সরাসরি পেস্ট করে এন্টার চাপলেই সেটআপ শেষ:"
+                  : "Enter your API key in Section 1/2 above to auto-fill — paste directly into PowerShell:"}
+              </div>
+              <CopyBlock label="One-Click PowerShell Setup" code={oneLinePowerShellCmd} onCopied={copiedToast} />
               <CopyBlock label="Universal Master SKILL.md" code={masterSkill} onCopied={copiedToast} />
               <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
                 <strong>{isBn ? "কোথায় আপলোড করবেন (ঐচ্ছিক):" : "Where to Upload (Optional):"}</strong>{" "}

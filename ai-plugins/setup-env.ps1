@@ -11,7 +11,7 @@ if ($DefaultStoreUrl -eq "__DEFAULT_STORE_URL__") {
 }
 
 Write-Host ""
-Write-Host "=== Store AI Agent — Secure Local Setup (Windows) ===" -ForegroundColor Cyan
+Write-Host "=== Store AI Agent - Secure Local Setup (Windows) ===" -ForegroundColor Cyan
 Write-Host "Your API key will be masked and stored only in your Windows User Environment." -ForegroundColor Gray
 Write-Host ""
 
@@ -49,7 +49,7 @@ try {
         Write-Host "Verification failed: $($res.error)" -ForegroundColor Red
         exit 1
     }
-    Write-Host "SUCCESS: Connected to '$($res.store_name)' (Quota: $($res.quota.used)/$($res.quota.limit))" -ForegroundColor Green
+    Write-Host "SUCCESS: Connected to '$($res.store_name)' ($($res.tools_count) tools ready)" -ForegroundColor Green
 } catch {
     Write-Host "ERROR: Connection test failed. Credentials were NOT saved." -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor DarkRed

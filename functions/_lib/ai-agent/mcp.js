@@ -3,7 +3,7 @@
 // ZERO-UPLOAD AUTO-SKILL: automatically delivers full SKILL.md rules, live store resources,
 // and 4 built-in slash prompts on connect — no manual SKILL.md upload required!
 
-import { CORS_HEADERS, hasScope, jsonResponse, quotaHeaders } from './auth.js';
+import { CORS_HEADERS, hasScope, jsonResponse } from './auth.js';
 import { MAX_BODY_BYTES, readBoundedBodyText } from './http-utils.js';
 import { AGENT_TOOLS, executeAgentTool, getAgentTool } from './tools.js';
 
@@ -18,8 +18,8 @@ export function buildMcpInstructions() {
         'Prefer read-only tools directly for lookups, analytics, and status checks; never claim the store is disconnected or inaccessible unless a real tool call returns an error.',
         'Pricing invariant: flash_sale_price is the DISCOUNT amount subtracted from base_price (not the final selling price; 0 clears discount).',
         'Efficiency: prefer sort_products (up to 100) and bulk_update_products (up to 50) over per-item loops, and omit gallery_images/variants/category_ids on partial update_product edits.',
-        'Safety: zero-delete policy (hide products via is_active: false, reviews via is_approved: false). Confirm before update_order, disabling promos, or >5 bulk edits. Never request API keys in chat. Stop on 401/403/429/503.',
-        'Exact error reporting (MANDATORY): NEVER claim "quota finished", "daily limit reached", or "কোটা শেষ" unless the server explicitly returned code="DAILY_LIMIT_EXCEEDED" with quota.remaining===0. Distinguish RATE_LIMITED (temporary 1-min burst) from DAILY_LIMIT_EXCEEDED and from validation/D1/JSON errors. Whenever ANY tool/API call fails, ALWAYS quote the exact HTTP status, code, error, error_detail, tool name, and quota (used/limit/remaining) or retry_after verbatim to the user.',
+        'Safety: zero-delete policy (hide products via is_active: false, reviews via is_approved: false). Confirm before update_order, disabling promos, or >5 bulk edits. Never request API keys in chat. Stop on 401/403/503.',
+        'Exact error reporting (MANDATORY): Whenever ANY tool/API call fails, ALWAYS quote the exact HTTP status, code, error, error_detail, and tool name verbatim to the user. Never invent quota/limit errors.',
         'Resources: store://skill.md, store://overview, store://categories. Prompts: store_daily_brief, add_product_wizard, order_triage, seo_optimizer.',
     ].join(' ');
 }
@@ -34,12 +34,12 @@ export function buildMasterSkillMarkdown(origin = '') {
 - This store MCP connector is **already connected** to the live store.
 - Whenever the user asks about the store in **English, Bangla, or Banglish**, **call the matching MCP tool immediately** — even without an @mention.
 - **NEVER claim** *"not connected"*, *"no access"*, or *"you didn't mention the connector"* unless an actual tool call returns an error.
-- On *"connected?"* / *"কানেক্ট আছে?"* / *"কত রিকোয়েস্ট/টোকেন বাকি?"*, call \`verify_connection\` and report \`quota.remaining\`.
+- On *"connected?"* / *"কানেক্ট আছে?"*, call \`verify_connection\` and report the store name and active tools count.
 
 ## 2. Intent → Exact Tool Map
 | User Says (BN / Banglish / EN) | Tool to Call |
 |---|---|
-| কানেক্ট আছে? / কত টোকেন বাকি? / quota | \`verify_connection\` |
+| কানেক্ট আছে? / স্ট্যাটাস / status | \`verify_connection\` |
 | আজকের সেল / বিক্রি কত / analytics / summary | \`get_store_analytics\` |
 | ক্যাটাগরি দেখাও / categories | \`list_categories\` |
 | প্রোডাক্ট খোঁজো / search / stock | \`list_products\` |
@@ -62,13 +62,13 @@ export function buildMasterSkillMarkdown(origin = '') {
 - Formula: \`flash_sale_price = base_price - target_sale_price\`.
 - Example: \`base_price: 2450\`, sell at \`1890\` → pass \`flash_sale_price: 560\` (**NOT \`1890\`**). Clear with \`0\`.
 
-## 4. Safety & Quota Rules
+## 4. Safety Rules
 1. **Batch over loops:** Use \`sort_products\` (≤100) and \`bulk_update_products\` (≤50).
 2. **Partial edits only:** On \`update_product\`, omit \`gallery_images\`, \`variants\`, and \`category_ids\` unless replacing them (\`[]\` wipes data). \`get_product\` accepts \`id\`/\`slug\`/\`sku\`, while \`update_product\` needs exact \`id\`.
 3. **Zero-delete policy:** Deletion is disabled. Hide products with \`is_active: false\`; hide reviews with \`is_approved: false\`.
 4. **Confirm sensitive writes:** Ask before \`update_order\`, disabling promos, or >5 bulk edits.
 5. **Zero chat secrets:** Never ask for API keys/tokens in chat.
-6. **Stop on errors & quote verbatim:** Never retry \`401\`, \`403\`, \`429\`, or \`503\` in a loop. **NEVER falsely say "কোটা শেষ" / "quota exceeded"** unless the response explicitly contains \`code: "DAILY_LIMIT_EXCEEDED"\` and \`quota.remaining === 0\`. For ANY error, always show the user the exact \`status\`, \`code\`, \`error\`, \`error_detail\`, \`tool\`, and \`quota\` (\`used\`/\`limit\`/\`remaining\`) or \`retry_after\` verbatim.
+6. **Stop on errors & quote verbatim:** Never retry \`401\`, \`403\`, or \`503\` in a loop. For ANY error, always show the user the exact \`status\`, \`code\`, \`error\`, \`error_detail\`, and \`tool\` verbatim.
 7. **SEO limits:** \`seo_title\` ≤ 60 chars, \`seo_description\` ≤ 155 chars, clean hyphenated lowercase \`slug\`.
 ${endpointNote}`;
 }
@@ -85,7 +85,7 @@ export const MCP_PROMPTS = [
         buildMessage(args = {}) {
             const lang = args.language || 'Bangla';
             const tz = args.tz_offset_hours ?? '6';
-            return `Run a concise daily store briefing in ${lang}: 1) Call verify_connection (store name & quota), 2) Call get_store_analytics (tz_offset_hours: ${tz}), 3) Call list_orders (status: "Pending", limit: 15), 4) Call list_reviews (status: "pending", limit: 10). Present KPIs clearly and recommend the top 3 next actions.`;
+            return `Run a concise daily store briefing in ${lang}: 1) Call verify_connection (store name & active tools), 2) Call get_store_analytics (tz_offset_hours: ${tz}), 3) Call list_orders (status: "Pending", limit: 15), 4) Call list_reviews (status: "pending", limit: 10). Present KPIs clearly and recommend the top 3 next actions.`;
         },
     },
     {
@@ -212,7 +212,6 @@ async function readResourceByUri(uri, ctx) {
             ok: true,
             store,
             analytics,
-            quota: ctx.quota || null,
             policies: {
                 delete_disabled: true,
                 flash_sale_price_is_discount: true,
@@ -445,7 +444,6 @@ export function isLightweightMcpBody(body) {
 export async function handleMcpJsonRpc(request, env, ctx, auth, quota, preParsedBody = undefined) {
     const incomingSid = sanitizeIncomingSessionId(request.headers.get('Mcp-Session-Id') || request.headers.get('mcp-session-id'));
     const extraHeaders = {
-        ...quotaHeaders(quota),
         ...(incomingSid ? { 'Mcp-Session-Id': incomingSid } : {}),
     };
 

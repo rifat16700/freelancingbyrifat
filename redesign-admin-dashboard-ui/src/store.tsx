@@ -746,6 +746,32 @@ function useStoreValue() {
           const variants = parseVariantsFromD1(p.variants);
           const id = String(p.id);
           const parsedSg = safeJson<any>(p.size_guide, undefined);
+          let productSource: Product["productSource"] = undefined;
+          if (p.product_source) {
+            const rawSrc = typeof p.product_source === "string" ? p.product_source.trim() : p.product_source;
+            if (rawSrc && typeof rawSrc === "object") {
+              productSource = {
+                url: String(rawSrc.url || ""),
+                addedBy: rawSrc.added_by === "ai" || rawSrc.addedBy === "ai" ? "ai" : "admin",
+                sourceName: String(rawSrc.source_name || rawSrc.sourceName || ""),
+                details: String(rawSrc.details || ""),
+              };
+            } else if (typeof rawSrc === "string") {
+              try {
+                const parsedSrc = JSON.parse(rawSrc);
+                if (parsedSrc && typeof parsedSrc === "object") {
+                  productSource = {
+                    url: String(parsedSrc.url || ""),
+                    addedBy: parsedSrc.added_by === "ai" || parsedSrc.addedBy === "ai" ? "ai" : "admin",
+                    sourceName: String(parsedSrc.source_name || parsedSrc.sourceName || ""),
+                    details: String(parsedSrc.details || ""),
+                  };
+                }
+              } catch {
+                productSource = { url: /^https?:\/\//i.test(rawSrc) ? rawSrc : "", addedBy: "admin", sourceName: "", details: rawSrc };
+              }
+            }
+          }
           return {
             id,
             name: String(p.name || ""),
@@ -770,6 +796,7 @@ function useStoreValue() {
             desc: String(p.description || ""),
             variants,
             sizeGuide: parsedSg && (parsedSg.enabled || (Array.isArray(parsedSg.columns) && parsedSg.columns.length)) ? parsedSg : undefined,
+            productSource,
             tags: String(p.tags || ""),
             seoTitle: String(p.seo_title || ""),
             seoSlug: String(p.slug || ""),
@@ -1455,6 +1482,14 @@ function useStoreValue() {
       slug: p.seoSlug || "",
       brand_id: p.brandId && p.brandId !== "main" ? p.brandId : null,
       show_on_main: p.brandId && p.brandId !== "main" && p.showOnMain ? 1 : 0,
+      product_source: p.productSource && (p.productSource.url?.trim() || p.productSource.sourceName?.trim() || p.productSource.details?.trim())
+        ? {
+          url: (p.productSource.url || "").trim(),
+          added_by: p.productSource.addedBy === "ai" ? "ai" : "admin",
+          source_name: (p.productSource.sourceName || "").trim(),
+          details: (p.productSource.details || "").trim(),
+        }
+        : null,
       category_ids: p.catIds || [],
     };
   };

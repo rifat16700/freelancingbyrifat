@@ -56,6 +56,13 @@ export interface SizeGuide {
   note?: string;
 }
 
+export interface ProductSource {
+  url?: string;
+  addedBy?: "admin" | "ai";
+  sourceName?: string;
+  details?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -80,6 +87,7 @@ export interface Product {
   desc: string;
   variants: Variant[];
   sizeGuide?: SizeGuide;
+  productSource?: ProductSource;
   tags?: string;
   seoTitle?: string;
   seoSlug?: string;

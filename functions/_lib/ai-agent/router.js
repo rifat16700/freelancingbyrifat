@@ -1,14 +1,12 @@
 // functions/_lib/ai-agent/router.js
 // Unified hardened portable router for both REST (/api/agent/*) and MCP (/api/mcp).
-// Enforces Zero-D1 auth, 256 KB body limits, per-minute burst limiting, and daily quota cap.
+// Enforces Zero-D1 auth and 256 KB body limits. No quota/rate limits are enforced here —
+// optional rate limiting belongs strictly on an external hosting/proxy server if used.
 
 import {
     CORS_HEADERS,
-    checkBurstRateLimit,
-    checkDailyQuota,
     hasScope,
     jsonResponse,
-    quotaHeaders,
     verifyAgentAuth,
 } from './auth.js';
 import { MAX_BODY_BYTES, readBoundedBodyText } from './http-utils.js';
@@ -95,28 +93,8 @@ export async function handleAgentRequest(request, env, ctx = {}) {
             return jsonResponse({ ok: false, code: auth.code, error: auth.error }, auth.status);
         }
 
-        // Per-minute burst limiter runs BEFORE daily quota so bursts never burn KV write quota.
-        const burstBucket = auth.client_id || auth.mode || 'global';
-        const burst = await checkBurstRateLimit(env, burstBucket);
-        if (!burst.allowed) {
-            return jsonResponse(
-                { ok: false, code: 'RATE_LIMITED', error: `Per-minute burst limit reached (${burst.used}/${burst.limit}/min) — NOT daily quota. Retry in ${burst.retry_after}s.`, rate_limit: burst },
-                429,
-                quotaHeaders(burst)
-            );
-        }
-
-        const quota = await checkDailyQuota(env, auth.daily_limit || null);
-        const qHeaders = quotaHeaders(quota);
-        if (!quota.allowed) {
-            return jsonResponse(
-                { ok: false, code: 'DAILY_LIMIT_EXCEEDED', error: `Daily AI Agent quota reached (${quota.used}/${quota.limit}/day, remaining: 0). Resets at ${quota.reset_at}.`, quota },
-                429,
-                qHeaders
-            );
-        }
-
-        const toolCtx = { env, origin: url.origin, auth, quota, waitUntil: ctx.waitUntil, runtime: ctx.runtime || 'cf-pages' };
+        const qHeaders = {};
+        const toolCtx = { env, origin: url.origin, auth, waitUntil: ctx.waitUntil, runtime: ctx.runtime || 'cf-pages' };
         const method = request.method.toUpperCase();
         const sp = url.searchParams;
 
@@ -140,6 +118,7 @@ export async function handleAgentRequest(request, env, ctx = {}) {
             const args = {
                 search: sp.get('search') || undefined,
                 category_id: sp.get('category_id') || undefined,
+                source_url: sp.get('source_url') || undefined,
                 sort: sp.get('sort') || undefined,
                 limit: sp.get('limit') ? parseInt(sp.get('limit'), 10) : undefined,
                 offset: sp.get('offset') ? parseInt(sp.get('offset'), 10) : undefined,
@@ -286,12 +265,12 @@ export async function handleMcpRequest(request, env, ctx = {}) {
             return jsonResponse({ ok: false, code: auth.code, error: auth.error }, auth.status, extraHeaders);
         }
 
-        // Skip quota/burst increment on DELETE & GET (405 Allow fallback) so clients can always reconnect cleanly.
+        // Handle DELETE & GET (405 Allow fallback) directly so clients can always reconnect cleanly.
         if (request.method === 'DELETE' || request.method === 'GET') {
             return handleMcpJsonRpc(request, env, ctx, auth, null);
         }
 
-        // Parse body once with 256 KB guard so lightweight initialize/ping/notifications don't burn daily quota.
+        // Enforce 256 KB body size guard before parsing JSON-RPC payloads.
         const raw = await readBoundedBodyText(request, MAX_BODY_BYTES);
         if (!raw.ok) {
             return jsonResponse({ ok: false, code: raw.code, error: raw.error }, raw.status);
@@ -314,40 +293,7 @@ export async function handleMcpRequest(request, env, ctx = {}) {
             );
         }
 
-        if (isLightweightMcpBody(parsedBody)) {
-            return handleMcpJsonRpc(request, env, ctx, auth, null, parsedBody);
-        }
-
-        const burstBucket = auth.client_id || auth.mode || 'global';
-        const burst = await checkBurstRateLimit(env, burstBucket);
-        if (!burst.allowed) {
-            const msg = `Per-minute burst limit reached (${burst.used}/${burst.limit}/min) — NOT daily quota. Retry in ${burst.retry_after}s.`;
-            return jsonResponse(
-                {
-                    jsonrpc: '2.0',
-                    id: (parsedBody && !Array.isArray(parsedBody) && 'id' in parsedBody) ? parsedBody.id : null,
-                    error: { code: -32029, message: msg, data: { ok: false, status: 429, code: 'RATE_LIMITED', error: msg, rate_limit: burst } },
-                },
-                429,
-                quotaHeaders(burst)
-            );
-        }
-
-        const quota = await checkDailyQuota(env, auth.daily_limit || null);
-        if (!quota.allowed) {
-            const msg = `Daily AI Agent quota reached (${quota.used}/${quota.limit}/day, remaining: 0). Resets at ${quota.reset_at}.`;
-            return jsonResponse(
-                {
-                    jsonrpc: '2.0',
-                    id: (parsedBody && !Array.isArray(parsedBody) && 'id' in parsedBody) ? parsedBody.id : null,
-                    error: { code: -32029, message: msg, data: { ok: false, status: 429, code: 'DAILY_LIMIT_EXCEEDED', error: msg, quota } },
-                },
-                429,
-                quotaHeaders(quota)
-            );
-        }
-
-        return handleMcpJsonRpc(request, env, ctx, auth, quota, parsedBody);
+        return handleMcpJsonRpc(request, env, ctx, auth, null, parsedBody);
     } catch (e) {
         console.error('[ai-agent:mcp-router]', e?.message || e);
         const detail = sanitizeErrorDetail(e);
